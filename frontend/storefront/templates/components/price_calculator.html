@@ -2237,20 +2237,40 @@
         if (!window._lgDockInteractionBound) {
             window._lgDockInteractionBound = true;
             window._lgUserInteractedCalc = false;
-            const calcWrapEl = document.getElementById('calculator');
-            const markCalcInteracted = () => { window._lgUserInteractedCalc = true; };
-            if (calcWrapEl) {
-                calcWrapEl.addEventListener('pointerdown', markCalcInteracted, { once: true, passive: true });
-                calcWrapEl.addEventListener('input', markCalcInteracted, { once: true, passive: true });
-                calcWrapEl.addEventListener('change', markCalcInteracted, { once: true, passive: true });
+            const dockNode = document.getElementById('lgMobileCalcDock');
+            const formNode = document.getElementById('quoteCalculatorForm');
+            const tabBarNode = document.querySelector('#calculator .category-tab-bar');
+            const markCalcInteracted = (ev) => {
+                if (dockNode && ev && ev.target && dockNode.contains(ev.target)) return;
+                window._lgUserInteractedCalc = true;
+            };
+            [formNode, tabBarNode].forEach((el) => {
+                if (!el) return;
+                el.addEventListener('pointerdown', markCalcInteracted, { passive: true });
+                el.addEventListener('input', markCalcInteracted, { passive: true });
+                el.addEventListener('change', markCalcInteracted, { passive: true });
+            });
+            const submitNode = document.getElementById('btnSubmitForm');
+            if (submitNode && dockNode && 'IntersectionObserver' in window) {
+                const submitObs = new IntersectionObserver((entries) => {
+                    entries.forEach((entry) => {
+                        dockNode.classList.toggle('hide-near-submit', entry.isIntersecting);
+                    });
+                }, { threshold: 0.2 });
+                submitObs.observe(submitNode);
             }
             window.lgHandleMobileDockClick = function() {
                 if (window._lgUserInteractedCalc) {
                     const submitEl = document.getElementById('btnSubmitForm');
                     if (submitEl) submitEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 } else {
-                    const calcSec = document.getElementById('calculator');
-                    if (calcSec) calcSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    const targetEl = document.querySelector('#calculator .category-tab-container')
+                        || document.getElementById('stepQtyTitle')
+                        || document.getElementById('calculator');
+                    if (targetEl) {
+                        const top = targetEl.getBoundingClientRect().top + window.scrollY - 84;
+                        window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+                    }
                 }
             };
         }
