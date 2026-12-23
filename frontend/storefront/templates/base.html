@@ -291,26 +291,9 @@
 
             <nav class="nav" id="mainNav" role="navigation" aria-label="Menu chính">
                 <a href="/" class="{{ 'nav-active' if page_section == 'home' else '' }}">Trang chủ</a>
-                <div class="nav-dropdown {{ 'nav-active' if page_section == 'products' or not page_section else '' }}" id="navProductsDropdown">
-                    <a href="/san-pham" class="nav-dropdown-trigger" id="navProductsTrigger" aria-haspopup="true" aria-expanded="false">
-                        <span>Sản phẩm</span>
-                        <svg class="nav-caret" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                    </a>
-                    <div class="nav-dropdown-menu" role="menu" aria-label="Danh mục sản phẩm">
-                        <a href="/san-pham/day-deo-the" role="menuitem">
-                            <i data-lucide="tag"></i>
-                            <span>Dây đeo thẻ in theo yêu cầu</span>
-                        </a>
-                        <a href="/san-pham/the-nhua-pvc" role="menuitem">
-                            <i data-lucide="credit-card"></i>
-                            <span>Thẻ nhựa PVC in theo yêu cầu</span>
-                        </a>
-                        <a href="/san-pham/vo-dung-the" role="menuitem">
-                            <i data-lucide="archive"></i>
-                            <span>Vỏ đựng thẻ (Card holder)</span>
-                        </a>
-                    </div>
-                </div>
+                <a href="/san-pham/day-deo-the" class="{{ 'nav-active' if request.path.startswith('/san-pham/day-deo-the') else '' }}">Dây đeo thẻ</a>
+                <a href="/san-pham/the-nhua-pvc" class="{{ 'nav-active' if request.path.startswith('/san-pham/the-nhua-pvc') else '' }}">Thẻ nhựa PVC</a>
+                <a href="/san-pham/vo-dung-the" class="{{ 'nav-active' if request.path.startswith('/san-pham/vo-dung-the') else '' }}">Vỏ đựng thẻ</a>
                 <a href="/bao-gia" class="{{ 'nav-active' if page_section == 'calculator' else '' }}">Báo giá</a>
                 <a href="/quy-trinh" class="{{ 'nav-active' if page_section == 'process' else '' }}">Quy trình</a>
                 <a href="/cau-hoi-thuong-gap" class="{{ 'nav-active' if page_section == 'faq' else '' }}">FAQ</a>
