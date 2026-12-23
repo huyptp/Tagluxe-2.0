@@ -59,7 +59,8 @@ def index(page='home'):
 
     path, title, description = PAGES.get(page, ('/', None, None))
     return render_template('index.html', page_section=page, page_path=path, page_title=title, page_description=description,
-                           accessory_catalog=get_accessories_catalog() if page in ('home', 'calculator') else {},
+                           accessory_catalog=get_accessories_catalog() if page in ('home', 'products', 'calculator') else {},
+                           demo_cfg=demo_cfg,
                            lanyards=lanyards,
                            accessories=accessories,
                            pvc_product=pvc_product,

@@ -111,533 +111,437 @@
 {% endblock %}
 
 {% block content %}
+{% set zalo_svg %}
+<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 50 50" fill="none" style="display:inline-block; vertical-align:middle; width:18px; height:18px; border-radius:4px; flex-shrink:0;"><path fill-rule="evenodd" clip-rule="evenodd" d="M22.782 0.166H27.199C33.265 0.166 36.81 1.057 39.957 2.744C43.104 4.431 45.588 6.896 47.256 10.043C48.943 13.19 49.834 16.735 49.834 22.801V27.199C49.834 33.265 48.943 36.81 47.256 39.957C45.568 43.104 43.104 45.588 39.957 47.256C36.81 48.943 33.265 49.834 27.199 49.834H22.801C16.735 49.834 13.19 48.943 10.043 47.256C6.896 45.569 4.412 43.104 2.744 39.957C1.057 36.81 0.166 33.265 0.166 27.199V22.801C0.166 16.735 1.057 13.19 2.744 10.043C4.431 6.896 6.896 4.412 10.043 2.744C13.171 1.057 16.735 0.166 22.782 0.166Z" fill="#0068FF"/><path fill-rule="evenodd" clip-rule="evenodd" d="M7.779 43.589C10.102 43.846 13.006 43.184 15.068 42.182C24.022 47.132 38.02 46.895 46.492 41.473C46.821 40.98 47.128 40.468 47.413 39.936C49.106 36.778 50 33.22 50 27.132V22.718C50 16.629 49.106 13.071 47.413 9.913C45.738 6.754 43.246 4.281 40.088 2.588C36.929 0.894 33.371 0 27.283 0H22.85C17.664 0 14.298 0.653 11.47 1.899C11.315 2.037 11.164 2.178 11.015 2.321C2.717 10.32 2.087 27.659 9.123 37.078C10.233 38.718 9.187 41.515 7.551 43.152C7.284 43.399 7.379 43.551 7.779 43.589Z" fill="white"/><path d="M20.563 17H10.838V19.085H17.587L10.933 27.332C10.724 27.635 10.573 27.919 10.573 28.564V29.095H19.748C20.203 29.095 20.582 28.716 20.582 28.261V27.142H13.492L19.748 19.294C20.487 18.289 20.563 17.834 20.563 17.284V17Z" fill="#0068FF"/><path d="M32.942 29.095H34.326V17H32.24V28.393C32.24 28.772 32.544 29.095 32.942 29.095Z" fill="#0068FF"/><path d="M25.814 19.692C23.198 19.692 21.075 21.816 21.075 24.432C21.075 27.048 23.198 29.171 25.814 29.171C28.43 29.171 30.553 27.048 30.553 24.432C30.572 21.816 28.449 19.692 25.814 19.692ZM25.814 27.218C24.278 27.218 23.027 25.967 23.027 24.432C23.027 22.896 24.278 21.645 25.814 21.645C27.35 21.645 28.601 22.896 28.601 24.432C28.601 25.967 27.368 27.218 25.814 27.218Z" fill="#0068FF"/><path d="M40.487 19.616C37.852 19.616 35.71 21.758 35.71 24.393C35.71 27.028 37.852 29.171 40.487 29.171C43.122 29.171 45.264 27.028 45.264 24.393C45.264 21.758 43.122 19.616 40.487 19.616ZM40.487 27.218C38.932 27.218 37.681 25.967 37.681 24.412C37.681 22.858 38.932 21.607 40.487 21.607C42.041 21.607 43.292 22.858 43.292 24.412C43.292 25.967 42.041 27.218 40.487 27.218Z" fill="#0068FF"/><path d="M29.456 29.094H30.575V19.957H28.622V28.279C28.622 28.715 29.001 29.094 29.456 29.094Z" fill="#0068FF"/></svg>
+{% endset %}
+
 {% if page_section != 'home' %}
-<section class="section page-intro"><div class="container"><a href="/" style="font-size:13px;color:#777">Trang chủ</a><span aria-hidden="true"> / </span><span>{{ page_title }}</span><h1 style="font-size:clamp(26px,4vw,38px);margin:16px 0 10px">{{ page_title }}</h1><p style="color:#666;max-width:760px">{{ page_description }}</p></div></section>
-{% endif %}
-<!-- ===== HERO SECTION ===== -->
-{% if page_section in ['home','home'] %}
-<section class="hero" aria-label="Giới thiệu TagLuxe">
-    <div class="container hero-inner{% if not hero_images %} hero-inner-no-images{% endif %}">
-        <div class="hero-content" data-aos="fade-right">
-            <div class="badge" role="text">TagLuxe — In Dây Đeo Thẻ Theo Yêu Cầu</div>
-            <h1>In dây đeo thẻ theo yêu cầu — <span class="text-primary">Đeo nhận diện, tỏa thương hiệu</span></h1>
-            <p>
-                TagLuxe giúp doanh nghiệp, trường học, câu lạc bộ và sự kiện có bộ dây đeo thẻ chỉnh chu, đồng bộ thương hiệu.
-                In từ <strong>10 dây</strong>, <strong>hỗ trợ thiết kế cơ bản</strong>, giao toàn quốc.
-            </p>
-            <div class="hero-actions">
-                <a href="https://zalo.me/0343019097" target="_blank" rel="noopener" onclick="return openZaloPicker(event)" class="btn btn-primary" aria-label="Tư vấn đặt in dây đeo thẻ qua Zalo">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 50 50" fill="none" style="display:inline-block; vertical-align:middle; width:18px; height:18px; border-radius:4px; flex-shrink:0;"><path fill-rule="evenodd" clip-rule="evenodd" d="M22.782 0.166H27.199C33.265 0.166 36.81 1.057 39.957 2.744C43.104 4.431 45.588 6.896 47.256 10.043C48.943 13.19 49.834 16.735 49.834 22.801V27.199C49.834 33.265 48.943 36.81 47.256 39.957C45.568 43.104 43.104 45.588 39.957 47.256C36.81 48.943 33.265 49.834 27.199 49.834H22.801C16.735 49.834 13.19 48.943 10.043 47.256C6.896 45.569 4.412 43.104 2.744 39.957C1.057 36.81 0.166 33.265 0.166 27.199V22.801C0.166 16.735 1.057 13.19 2.744 10.043C4.431 6.896 6.896 4.412 10.043 2.744C13.171 1.057 16.735 0.166 22.782 0.166Z" fill="#0068FF"/><path fill-rule="evenodd" clip-rule="evenodd" d="M7.779 43.589C10.102 43.846 13.006 43.184 15.068 42.182C24.022 47.132 38.02 46.895 46.492 41.473C46.821 40.98 47.128 40.468 47.413 39.936C49.106 36.778 50 33.22 50 27.132V22.718C50 16.629 49.106 13.071 47.413 9.913C45.738 6.754 43.246 4.281 40.088 2.588C36.929 0.894 33.371 0 27.283 0H22.85C17.664 0 14.298 0.653 11.47 1.899C11.315 2.037 11.164 2.178 11.015 2.321C2.717 10.32 2.087 27.659 9.123 37.078C9.131 37.092 9.139 37.106 9.149 37.12C10.233 38.718 9.187 41.515 7.551 43.152C7.284 43.399 7.379 43.551 7.779 43.589Z" fill="white"/><path d="M20.563 17H10.838V19.085H17.587L10.933 27.332C10.724 27.635 10.573 27.919 10.573 28.564V29.095H19.748C20.203 29.095 20.582 28.716 20.582 28.261V27.142H13.492L19.748 19.294C19.843 19.18 20.013 18.972 20.089 18.877L20.127 18.82C20.487 18.289 20.563 17.834 20.563 17.284V17Z" fill="#0068FF"/><path d="M32.942 29.095H34.326V17H32.24V28.393C32.24 28.772 32.544 29.095 32.942 29.095Z" fill="#0068FF"/><path d="M25.814 19.692C23.198 19.692 21.075 21.816 21.075 24.432C21.075 27.048 23.198 29.171 25.814 29.171C28.43 29.171 30.553 27.048 30.553 24.432C30.572 21.816 28.449 19.692 25.814 19.692ZM25.814 27.218C24.278 27.218 23.027 25.967 23.027 24.432C23.027 22.896 24.278 21.645 25.814 21.645C27.35 21.645 28.601 22.896 28.601 24.432C28.601 25.967 27.368 27.218 25.814 27.218Z" fill="#0068FF"/><path d="M40.487 19.616C37.852 19.616 35.71 21.758 35.71 24.393C35.71 27.028 37.852 29.171 40.487 29.171C43.122 29.171 45.264 27.028 45.264 24.393C45.264 21.758 43.122 19.616 40.487 19.616ZM40.487 27.218C38.932 27.218 37.681 25.967 37.681 24.412C37.681 22.858 38.932 21.607 40.487 21.607C42.041 21.607 43.292 22.858 43.292 24.412C43.292 25.967 42.041 27.218 40.487 27.218Z" fill="#0068FF"/><path d="M29.456 29.094H30.575V19.957H28.622V28.279C28.622 28.715 29.001 29.094 29.456 29.094Z" fill="#0068FF"/></svg> Tư vấn qua Zalo
-                </a>
-                <a href="/bao-gia" class="btn btn-outline" aria-label="Tính giá nhanh">
-                    <i data-lucide="calculator"></i> Tính giá nhanh
-                </a>
-                <a href="https://www.facebook.com/Tagluxe.indaydeothe" target="_blank" rel="noopener" class="btn btn-secondary" aria-label="Fanpage TagLuxe">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; vertical-align:middle; width:18px; height:18px;"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg> Fanpage TagLuxe
-                </a>
-            </div>
-
-            <div class="hero-features">
-                <div class="feature"><i data-lucide="check-circle"></i> Nhận in từ 10 dây</div>
-                <div class="feature"><i data-lucide="check-circle"></i> Hỗ trợ thiết kế cơ bản</div>
-                <div class="feature"><i data-lucide="check-circle"></i> Có VAT</div>
-                <div class="feature"><i data-lucide="check-circle"></i> Giao hàng toàn quốc</div>
-            </div>
+<div class="lg-subpage-hero">
+    <div class="container">
+        <div class="lg-breadcrumb">
+            <a href="/">Trang chủ</a>
+            <span aria-hidden="true">/</span>
+            <span style="color:#050506;">{{ page_title }}</span>
         </div>
-        {% if hero_images %}
-        <div class="hero-image hero-marquee-wrapper" data-aos="fade-left">
-            <div class="hero-marquee-track">
-                {% for img in hero_images %}
-                <div class="hero-marquee-item">
-                    <img src="{{ url_for('static', filename='uploads/' + img) }}"
-                         alt="Dây đeo thẻ in theo yêu cầu TagLuxe - Mẫu {{ loop.index }}"
-                         {% if loop.first %}loading="eager" fetchpriority="high"{% else %}loading="lazy"{% endif %}
-                         width="400" height="400">
-                </div>
-                {% endfor %}
-                {% for img in hero_images %}
-                <div class="hero-marquee-item">
-                    <img src="{{ url_for('static', filename='uploads/' + img) }}"
-                         alt="Dây đeo thẻ in theo yêu cầu TagLuxe - Mẫu {{ loop.index }}"
-                         loading="lazy" width="400" height="400">
-                </div>
-                {% endfor %}
-            </div>
-        </div>
-        {% endif %}
-    </div>
-</section>
-{% endif %}
-
-{% if page_section == 'home' %}
-<!-- ===== USP STRIP ===== -->
-<div class="usp-strip" aria-label="Điểm nổi bật của TagLuxe">
-    <div class="container usp-inner">
-        <div class="usp-item"><i data-lucide="shield-check"></i> Lụa Satin cao cấp</div>
-        <div class="usp-item"><i data-lucide="clock"></i> Sản xuất 2-4 ngày</div>
-        <div class="usp-item"><i data-lucide="palette"></i> In sắc nét bền màu</div>
-        <div class="usp-item"><i data-lucide="truck"></i> Giao toàn quốc</div>
-        <div class="usp-item"><i data-lucide="file-text"></i> Có VAT</div>
     </div>
 </div>
-
 {% endif %}
-<!-- ===== LANYARD PRODUCTS ===== -->
-{% if page_section in ['home','products'] %}
-<section id="products" class="section bg-light" aria-label="Dây đeo thẻ in theo yêu cầu">
-    <style>
-        .lanyard-marquee-container {
-            position: relative;
-            margin: 20px 0 10px 0;
-            width: 100%;
-            overflow: hidden;
-        }
-        .double-marquee-rows {
-            display: flex !important;
-            flex-direction: column !important;
-            gap: 12px !important;
-            width: 100% !important;
-            overflow: hidden !important;
-        }
-        .lanyard-marquee-wrapper {
-            overflow: hidden !important;
-            position: relative !important;
-            border-radius: 16px !important;
-            padding: 6px 0 !important;
-            width: 100% !important;
-            mask-image: linear-gradient(to right, transparent, black 2.5%, black 97.5%, transparent) !important;
-            -webkit-mask-image: linear-gradient(to right, transparent, black 2.5%, black 97.5%, transparent) !important;
-        }
-        .lanyard-marquee-track {
-            display: flex !important;
-            flex-direction: row !important;
-            flex-wrap: nowrap !important;
-            align-items: stretch !important;
-            gap: 12px !important;
-            width: max-content !important;
-            will-change: transform !important;
-        }
-        .marquee-track-forward {
-            animation: lanyardMarqueeScroll 45s linear infinite !important;
-        }
-        .marquee-track-reverse {
-            animation: lanyardMarqueeScrollReverse 48s linear infinite !important;
-        }
-        .lanyard-marquee-wrapper:hover .lanyard-marquee-track {
-            animation-play-state: paused !important;
-        }
-        .lanyard-marquee-card {
-            flex-shrink: 0 !important;
-            width: 190px !important;
-            background: #ffffff !important;
-            border: 1px solid #e5e7eb !important;
-            border-radius: 14px !important;
-            overflow: hidden !important;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.04) !important;
-            text-decoration: none !important;
-            color: inherit !important;
-            display: flex !important;
-            flex-direction: column !important;
-            transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease !important;
-        }
-        .lanyard-marquee-card:hover {
-            transform: translateY(-4px) !important;
-            box-shadow: 0 10px 22px rgba(0, 0, 0, 0.08) !important;
-            border-color: #2563eb !important;
-        }
-        @keyframes lanyardMarqueeScroll {
-            0% { transform: translateX(0); }
-            100% { transform: translateX(-50%); }
-        }
-        @keyframes lanyardMarqueeScrollReverse {
-            0% { transform: translateX(-50%); }
-            100% { transform: translateX(0); }
-        }
-        @media (max-width: 768px) {
-            .lanyard-marquee-card {
-                width: 165px !important;
-            }
-        }
-    </style>
-    <div class="container">
-        <div class="section-header" data-aos="fade-up">
-            <h2>Dây Đeo Thẻ In Theo Yêu Cầu</h2>
-            <p>Công nghệ in chuyển nhiệt cao cấp bền màu, in ấn sắc nét theo yêu cầu riêng. Phù hợp cho doanh nghiệp, trường học, sự kiện và fandom.</p>
-        </div>
 
-        <!-- Băng chuyền ảnh dây đeo chạy tự động (2 hàng song song ngược chiều, hover tạm dừng) -->
-        {% set half_len = (lanyard_photos|length // 2) + 1 %}
-        {% set lan_row1 = lanyard_photos[:half_len] %}
-        {% set lan_row2 = lanyard_photos[half_len:] %}
-        <div class="lanyard-marquee-container" data-aos="fade-up">
-            <div class="double-marquee-rows">
-                <!-- Hàng 1: Chạy từ Phải sang Trái -->
-                <div class="lanyard-marquee-wrapper">
-                    <div class="lanyard-marquee-track marquee-track-forward">
-                        {% for photo in lan_row1 %}
-                        <a href="{{ product_path(photo.product_id) }}" class="lanyard-marquee-card" aria-label="{{ photo.product_name }}">
-                            <div class="lanyard-card-img">
-                                <img src="{{ url_for('static', filename='uploads/' + photo.img) }}?v={{ asset_v }}"
-                                     alt="{{ photo.product_name }} - TagLuxe" loading="lazy">
-                            </div>
-                            <div class="lanyard-card-body">
-                                <span class="lanyard-card-name">{{ photo.product_name }}</span>
-                                <span class="lanyard-card-action">Xem chi tiết <i data-lucide="arrow-right"></i></span>
-                            </div>
-                        </a>
-                        {% endfor %}
-                        {% for photo in lan_row1 %}
-                        <a href="{{ product_path(photo.product_id) }}" class="lanyard-marquee-card" aria-label="{{ photo.product_name }}">
-                            <div class="lanyard-card-img">
-                                <img src="{{ url_for('static', filename='uploads/' + photo.img) }}?v={{ asset_v }}"
-                                     alt="{{ photo.product_name }} - TagLuxe" loading="lazy">
-                            </div>
-                            <div class="lanyard-card-body">
-                                <span class="lanyard-card-name">{{ photo.product_name }}</span>
-                                <span class="lanyard-card-action">Xem chi tiết <i data-lucide="arrow-right"></i></span>
-                            </div>
-                        </a>
-                        {% endfor %}
-                    </div>
+<!-- ===== HERO SECTION (MONOCHROME LIQUID GLASS) ===== -->
+{% if page_section == 'home' %}
+<section class="lg-stage lg-grain lg-hero" aria-label="Giới thiệu TagLuxe">
+    <div class="lg-bg-light">
+        <div class="lg-orb lg-orb-l1"></div>
+        <div class="lg-orb lg-orb-l2"></div>
+        <div class="lg-orb lg-orb-l3"></div>
+    </div>
+    <div class="container">
+        <div class="lg-hero-grid">
+            <div>
+                <div class="lg-eyebrow">
+                    <span class="lg-eyebrow-dot"></span>
+                    Xưởng in dây đeo thẻ • Lụa Satin 2 mặt
+                </div>
+                <h1 class="lg-hero-h1">In dây đeo thẻ theo yêu cầu — Đeo nhận diện, tỏa thương hiệu.</h1>
+                <p class="lg-hero-sub">
+                    TagLuxe sản xuất dây đeo lụa Satin, thẻ nhựa PVC và vỏ đựng thẻ đồng bộ cho doanh nghiệp, trường học, câu lạc bộ và sự kiện. Nhận in từ <strong>10 dây</strong>, hỗ trợ demo 2D cơ bản, giao toàn quốc.
+                </p>
+                <div class="lg-hero-ctas">
+                    <a href="/bao-gia" class="btn-lg-black" data-magnetic aria-label="Tính giá nhanh">
+                        <span class="btn-roll"><span>Tính giá nhanh</span><span>Tính giá nhanh</span></span>
+                        <span class="btn-arrow-pill">→</span>
+                    </a>
+                    <a href="https://zalo.me/0343019097" target="_blank" rel="noopener" onclick="return openZaloPicker(event)" class="btn-lg-glass" data-magnetic aria-label="Tư vấn qua Zalo">
+                        {{ zalo_svg }}
+                        <span class="btn-roll"><span>Tư vấn qua Zalo</span><span>Chat ngay trên Zalo</span></span>
+                    </a>
                 </div>
 
-                <!-- Hàng 2: Chạy ngược chiều từ Trái sang Phải -->
-                <div class="lanyard-marquee-wrapper">
-                    <div class="lanyard-marquee-track marquee-track-reverse">
-                        {% for photo in lan_row2 %}
-                        <a href="{{ product_path(photo.product_id) }}" class="lanyard-marquee-card" aria-label="{{ photo.product_name }}">
-                            <div class="lanyard-card-img">
-                                <img src="{{ url_for('static', filename='uploads/' + photo.img) }}?v={{ asset_v }}"
-                                     alt="{{ photo.product_name }} - TagLuxe" loading="lazy">
-                            </div>
-                            <div class="lanyard-card-body">
-                                <span class="lanyard-card-name">{{ photo.product_name }}</span>
-                                <span class="lanyard-card-action">Xem chi tiết <i data-lucide="arrow-right"></i></span>
-                            </div>
-                        </a>
-                        {% endfor %}
-                        {% for photo in lan_row2 %}
-                        <a href="{{ product_path(photo.product_id) }}" class="lanyard-marquee-card" aria-label="{{ photo.product_name }}">
-                            <div class="lanyard-card-img">
-                                <img src="{{ url_for('static', filename='uploads/' + photo.img) }}?v={{ asset_v }}"
-                                     alt="{{ photo.product_name }} - TagLuxe" loading="lazy">
-                            </div>
-                            <div class="lanyard-card-body">
-                                <span class="lanyard-card-name">{{ photo.product_name }}</span>
-                                <span class="lanyard-card-action">Xem chi tiết <i data-lucide="arrow-right"></i></span>
-                            </div>
-                        </a>
-                        {% endfor %}
-                    </div>
+                <div class="lg-surface lg-hero-stats tabular" data-glare>
+                    <div class="lg-h-stat"><strong>Từ 10 dây</strong><span>In số lượng ít</span></div>
+                    <div class="lg-h-stat"><strong>2–4 ngày</strong><span>Sản xuất nhanh</span></div>
+                    <div class="lg-h-stat"><strong>{{ lanyard_photos|length }}+ mẫu</strong><span>Ảnh xưởng thật</span></div>
+                    <div class="lg-h-stat"><strong>Có VAT</strong><span>Giao toàn quốc</span></div>
                 </div>
             </div>
-        </div>
 
-        <div class="text-center section-cta-group" style="margin-top:36px; display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:12px;" data-aos="fade-up">
-            <a href="https://zalo.me/0343019097" target="_blank" rel="noopener" onclick="return openZaloPicker(event)" class="btn btn-primary" style="font-size:1.05rem; padding:14px 32px;">
-                <i data-lucide="message-circle"></i> Tư vấn & Đặt hàng ngay
-            </a>
-            <a href="/bao-gia" class="btn btn-outline" style="font-size:1.05rem; padding:14px 28px;">
-                <i data-lucide="calculator"></i> Bảng tính giá dây đeo
-            </a>
+            {% if hero_images %}
+            <div class="lg-hero-stage">
+                <div class="lg-hero-shot tall">
+                    <img src="{{ url_for('static', filename='uploads/' + hero_images[0]) }}?v={{ asset_v }}"
+                         alt="Dây đeo thẻ in chuyển nhiệt thực tế TagLuxe" loading="eager" fetchpriority="high">
+                    <div class="lg-photo-chip">Ảnh thực tế tại xưởng</div>
+                    <div class="lg-photo-bar">
+                        <div>
+                            <strong>Dây đeo Satin in chuyển nhiệt</strong>
+                            <span>Màu sắc nét • Móc cua xoay 360°</span>
+                        </div>
+                        <a href="/bao-gia" class="btn-lg-white" style="padding:8px 14px; font-size:12px;">
+                            <span class="btn-roll"><span>Báo giá</span><span>Báo giá</span></span>
+                        </a>
+                    </div>
+                </div>
+                {% if hero_images|length > 1 %}
+                <div class="lg-hero-shot">
+                    <img src="{{ url_for('static', filename='uploads/' + hero_images[1]) }}?v={{ asset_v }}"
+                         alt="Mẫu dây đeo thẻ sự kiện TagLuxe" loading="eager">
+                    <div class="lg-photo-chip">Bản 2.0 cm chuẩn</div>
+                </div>
+                {% endif %}
+                {% if hero_images|length > 2 %}
+                <div class="lg-hero-shot">
+                    <img src="{{ url_for('static', filename='uploads/' + hero_images[2]) }}?v={{ asset_v }}"
+                         alt="Bộ dây đeo và thẻ nhân viên TagLuxe" loading="lazy">
+                    <div class="lg-photo-chip">In 2 mặt bền màu</div>
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
         </div>
     </div>
 </section>
+
+<!-- ===== LOOKBOOK INFINITE MARQUEE ===== -->
+<div class="lg-lookbook-strip" aria-label="Điểm nổi bật TagLuxe">
+    <div class="lg-marquee-track">
+        {% set strip_imgs = hero_images[:6] if hero_images else [] %}
+        {% set strip_labels = [
+            'Lụa Satin cao cấp — không xù lông',
+            'Nhận in từ 10 sợi • Giao toàn quốc',
+            'Hỗ trợ lên demo 2D miễn phí',
+            'Sản xuất nhanh 2–4 ngày làm việc',
+            'Thẻ nhựa PVC chuẩn ATM 0.76mm',
+            'Vỏ ABS In UV • ABS Trơn • Silicon Zip'
+        ] %}
+        {% for _ in range(2) %}
+            {% for label in strip_labels %}
+            <div class="lg-m-pill">
+                {% if strip_imgs and strip_imgs[loop.index0 % (strip_imgs|length)] %}
+                <img src="{{ url_for('static', filename='uploads/' + strip_imgs[loop.index0 % (strip_imgs|length)]) }}?v={{ asset_v }}" alt="" loading="lazy">
+                {% endif %}
+                <span>{{ label }}</span>
+            </div>
+            {% endfor %}
+        {% endfor %}
+    </div>
+</div>
 {% endif %}
 
-<!-- ===== THẺ NHỰA PVC ===== -->
+<!-- ===== DANH MỤC SẢN PHẨM (FULL-BLEED PHOTO + LIQUID GLASS BENTO) ===== -->
 {% if page_section in ['home','products'] %}
-<section id="the-nhua-pvc" class="section" aria-label="Thẻ nhựa PVC in theo yêu cầu">
-    <div id="accessories" style="position:relative; top:-80px;"></div>
+{% set lan_main_img = (hero_images[1] if hero_images|length > 1 else (hero_images[0] if hero_images else '')) %}
+{% set pvc_imgs = (pvc_product.images if pvc_product and pvc_product.images else []) %}
+{% set pvc_main_img = (pvc_imgs[0] if pvc_imgs else '') %}
+{% set holder_imgs = (holder_product.images if holder_product and holder_product.images else []) %}
+{% set holder_main_url = (holder_demo_cards[0].image_url if holder_demo_cards else (url_for('static', filename='uploads/' + holder_imgs[0]) if holder_imgs else '')) %}
+
+<section id="products" class="lg-stage lg-grain lg-sec" aria-label="Danh mục sản phẩm TagLuxe">
+    <div class="lg-bg-light">
+        <div class="lg-orb lg-orb-l2" style="top:10%; left:-100px; right:auto;"></div>
+        <div class="lg-orb lg-orb-l1" style="bottom:-120px; right:-80px; top:auto; left:auto;"></div>
+    </div>
     <div class="container">
-        <div class="section-header" data-aos="fade-up">
-            <h2>Thẻ Nhựa PVC In Theo Yêu Cầu</h2>
+        <div class="lg-sec-head">
+            <div>
+                <div class="lg-sec-kicker">01 / Danh mục sản phẩm</div>
+                {% if page_section == 'products' %}
+                <h1 class="lg-sec-h2">Trọn Bộ Nhận Diện Đeo Thẻ</h1>
+                {% else %}
+                <h2 class="lg-sec-h2">Trọn Bộ Nhận Diện Đeo Thẻ</h2>
+                {% endif %}
+                <p class="lg-sec-sub">In đồng bộ dây đeo thẻ, thẻ nhựa PVC và vỏ đựng thẻ theo nhận diện thương hiệu riêng.</p>
+            </div>
+            <a href="/bao-gia" class="btn-lg-glass" data-magnetic>
+                <span class="btn-roll"><span>Tính giá theo bộ</span><span>Tính giá theo bộ</span></span>
+                <span>→</span>
+            </a>
         </div>
-        <!-- Mẫu thẻ nhựa PVC thực tế (1 hàng trượt thủ công giống vỏ thẻ) -->
-        {% set pvc_imgs = (pvc_product.images if pvc_product and pvc_product.images else []) %}
-        {% if pvc_imgs %}
-        <div class="lanyard-gallery-container" data-aos="fade-up">
-            <div class="gallery-scroll-box" id="pvcGalleryBox">
-                <div class="gallery-scroll-row">
-                    {% for img in pvc_imgs %}
-                    <a href="{{ product_path(pvc_product.id if pvc_product else 'acc-1') }}" class="lanyard-marquee-card" aria-label="{{ pvc_product.name if pvc_product else 'Thẻ nhựa PVC' }}">
-                        <div class="lanyard-card-img">
-                            <img src="{{ url_for('static', filename='uploads/' + img) }}?v={{ asset_v }}"
-                                 alt="Mẫu thẻ nhựa PVC {{ loop.index }} - TagLuxe" loading="lazy">
+
+        <div class="lg-bento-grid">
+            <!-- Card 01: Dây đeo thẻ -->
+            <a href="{{ product_path(lanyards[0].id if lanyards else 'lan-1') }}" class="lg-bento-card featured">
+                {% if lan_main_img %}
+                <img src="{{ url_for('static', filename='uploads/' + lan_main_img) }}?v={{ asset_v }}" alt="Dây đeo thẻ in chuyển nhiệt TagLuxe" loading="lazy">
+                {% endif %}
+                <div class="lg-bento-sheet">
+                    <div class="lg-bento-row">
+                        <div>
+                            <div class="lg-bento-idx">01 — CHỦ LỰC • TỪ 10 DÂY</div>
+                            <div class="lg-bento-title">{{ lanyards[0].name if lanyards else 'Dây Đeo Thẻ In Chuyển Nhiệt' }}</div>
+                            <div class="lg-bento-desc">Lụa Satin in 2 mặt sắc nét, bản 1.5 / 2.0 / 2.5 cm, tùy chọn móc cua và khóa an toàn.</div>
+                            <div class="lg-bento-tags">
+                                <span class="lg-bento-tag">Doanh nghiệp</span>
+                                <span class="lg-bento-tag">Trường học &amp; CLB</span>
+                                <span class="lg-bento-tag">Sự kiện</span>
+                            </div>
                         </div>
-                        <div class="lanyard-card-body">
-                            <span class="lanyard-card-name">{{ pvc_product.name if pvc_product else 'Thẻ nhựa PVC' }}</span>
-                            <span class="lanyard-card-action">Xem chi tiết <i data-lucide="arrow-right"></i></span>
-                        </div>
-                    </a>
-                    {% endfor %}
+                        <div class="lg-bento-go">→</div>
+                    </div>
                 </div>
+            </a>
+
+            <!-- Card 02: Thẻ nhựa PVC -->
+            <a href="{{ product_path(pvc_product.id if pvc_product else 'acc-1') }}" class="lg-bento-card" id="the-nhua-pvc">
+                {% if pvc_main_img %}
+                <img src="{{ url_for('static', filename='uploads/' + pvc_main_img) }}?v={{ asset_v }}" alt="Thẻ nhựa PVC in theo yêu cầu TagLuxe" loading="lazy">
+                {% endif %}
+                <div class="lg-bento-sheet">
+                    <div class="lg-bento-row">
+                        <div>
+                            <div class="lg-bento-idx">02 — THẺ NHÂN VIÊN / SỰ KIỆN</div>
+                            <div class="lg-bento-title">Thẻ Nhựa PVC Cao Cấp</div>
+                            <div class="lg-bento-tags">
+                                <span class="lg-bento-tag">Chuẩn ATM 0.76mm</span>
+                                <span class="lg-bento-tag">Chống nước</span>
+                                <span class="lg-bento-tag">Đục lỗ theo yêu cầu</span>
+                            </div>
+                        </div>
+                        <div class="lg-bento-go">→</div>
+                    </div>
+                </div>
+            </a>
+
+            <!-- Card 03: Vỏ đựng thẻ -->
+            <a href="{{ product_path(holder_product.id if holder_product else 'acc-2') }}" class="lg-bento-card" id="vo-dung-the">
+                {% if holder_main_url %}
+                <img src="{{ holder_main_url }}?v={{ asset_v }}" alt="Vỏ đựng thẻ ABS &amp; Silicon TagLuxe" loading="lazy">
+                {% endif %}
+                <div class="lg-bento-sheet">
+                    <div class="lg-bento-row">
+                        <div>
+                            <div class="lg-bento-idx">03 — BẢO VỆ THẺ DỌC &amp; NGANG</div>
+                            <div class="lg-bento-title">Vỏ Đựng Thẻ ABS &amp; Silicon</div>
+                            <div class="lg-bento-tags">
+                                <span class="lg-bento-tag">ABS In UV</span>
+                                <span class="lg-bento-tag">ABS Trơn</span>
+                                <span class="lg-bento-tag">Silicon Zip</span>
+                            </div>
+                        </div>
+                        <div class="lg-bento-go">→</div>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+        <!-- Horizontal Lookbook Rail of real lanyard samples -->
+        {% if lanyard_photos %}
+        <div class="lg-gallery-rail-wrap">
+            <div class="lg-gallery-rail-head">
+                <h3>Bộ sưu tập {{ lanyard_photos|length }} mẫu dây đeo đã sản xuất</h3>
+                <a href="{{ product_path(lanyards[0].id if lanyards else 'lan-1') }}" style="font-size:13px; font-weight:700; color:#050506; text-decoration:none;">Xem chi tiết →</a>
+            </div>
+            <div class="lg-gallery-rail gallery-scroll-box">
+                {% for photo in lanyard_photos %}
+                <a href="{{ product_path(photo.product_id) }}" class="lg-rail-card" aria-label="Mẫu dây đeo số {{ loop.index }}">
+                    <img src="{{ url_for('static', filename='uploads/' + photo.img) }}?v={{ asset_v }}"
+                         alt="Mẫu dây đeo thẻ số {{ loop.index }} - TagLuxe" loading="lazy">
+                    <div class="lg-rail-cap">
+                        <span>Mẫu #{{ '%02d'|format(loop.index) }}</span>
+                        <span>→</span>
+                    </div>
+                </a>
+                {% endfor %}
             </div>
         </div>
         {% endif %}
 
-        <div class="text-center section-cta-group" style="margin-top:36px; display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:12px;" data-aos="fade-up">
-            <a href="https://zalo.me/0343019097" target="_blank" rel="noopener" onclick="return openZaloPicker(event)" class="btn btn-primary" style="font-size:1.05rem; padding:14px 32px;">
-                <i data-lucide="message-circle"></i> Tư vấn & Đặt hàng ngay
-            </a>
-            <a href="/bao-gia?cat=pvc" class="btn btn-outline" style="font-size:1.05rem; padding:14px 28px;">
-                <i data-lucide="calculator"></i> Bảng tính giá thẻ PVC
-            </a>
-        </div>
-    </div>
-</section>
-{% endif %}
-
-<!-- ===== VỎ ĐỰNG THẺ ===== -->
-{% if page_section in ['home','products'] %}
-<section id="vo-dung-the" class="section bg-light" aria-label="Vỏ đựng thẻ in theo yêu cầu">
-    <div class="container">
-        <div class="section-header" data-aos="fade-up">
-            <h2>Vỏ Đựng Thẻ (Card Holder) In Theo Yêu Cầu</h2>
-            <p>Vỏ đựng thẻ nhựa ABS cao cấp, chống trầy xước và bảo vệ thẻ nhân viên, thẻ sự kiện bền đẹp. Đa dạng màu sắc thời trang, hỗ trợ in logo thương hiệu theo yêu cầu.</p>
-        </div>
-
-        <!-- Mẫu vỏ đựng thẻ thực tế (1 hàng trượt thủ công) -->
-        {% set holder_imgs = (holder_product.images if holder_product and holder_product.images else []) %}
-        {% if holder_demo_cards or holder_imgs %}
-        <div class="lanyard-gallery-container" data-aos="fade-up">
-            <div class="gallery-scroll-box" id="holderGalleryBox">
-                <div class="gallery-scroll-row">
-                    {% if holder_demo_cards %}
-                    {% for card in holder_demo_cards %}
-                    <a href="{{ product_path(holder_product.id if holder_product else 'acc-2') }}" class="lanyard-marquee-card" aria-label="{{ card.name }}">
-                        <div class="lanyard-card-img">
-                            <img src="{{ card.image_url }}?v={{ asset_v }}"
-                                 alt="{{ card.name }} - TagLuxe" loading="lazy">
-                        </div>
-                        <div class="lanyard-card-body">
-                            <span class="lanyard-card-name">{{ card.name }}</span>
-                            <span class="lanyard-card-action">Xem chi tiết <i data-lucide="arrow-right"></i></span>
-                        </div>
-                    </a>
-                    {% endfor %}
-                    {% endif %}
-                    {% for img in holder_imgs %}
-                    <a href="{{ product_path(holder_product.id if holder_product else 'acc-2') }}" class="lanyard-marquee-card" aria-label="{{ holder_product.name if holder_product else 'Vỏ đựng thẻ' }}">
-                        <div class="lanyard-card-img">
-                            <img src="{{ url_for('static', filename='uploads/' + img) }}?v={{ asset_v }}"
-                                 alt="Mẫu vỏ đựng thẻ {{ loop.index }} - TagLuxe" loading="lazy">
-                        </div>
-                        <div class="lanyard-card-body">
-                            <span class="lanyard-card-name">{{ holder_product.name if holder_product else 'Vỏ đựng thẻ' }}</span>
-                            <span class="lanyard-card-action">Xem chi tiết <i data-lucide="arrow-right"></i></span>
-                        </div>
-                    </a>
-                    {% endfor %}
-                </div>
+        {% if page_section == 'products' and (pvc_imgs or holder_demo_cards or holder_imgs) %}
+        <div class="lg-gallery-rail-wrap">
+            <div class="lg-gallery-rail-head">
+                <h3>Mẫu thẻ nhựa PVC &amp; vỏ đựng thẻ thực tế</h3>
+                <a href="/bao-gia?cat=pvc" style="font-size:13px; font-weight:700; color:#050506; text-decoration:none;">Tính giá thẻ &amp; vỏ →</a>
+            </div>
+            <div class="lg-gallery-rail gallery-scroll-box">
+                {% for img in pvc_imgs %}
+                <a href="{{ product_path(pvc_product.id if pvc_product else 'acc-1') }}" class="lg-rail-card">
+                    <img src="{{ url_for('static', filename='uploads/' + img) }}?v={{ asset_v }}" alt="Mẫu thẻ PVC {{ loop.index }}" loading="lazy">
+                    <div class="lg-rail-cap"><span>Thẻ PVC #{{ '%02d'|format(loop.index) }}</span><span>→</span></div>
+                </a>
+                {% endfor %}
+                {% for card in holder_demo_cards %}
+                <a href="{{ product_path(holder_product.id if holder_product else 'acc-2') }}" class="lg-rail-card">
+                    <img src="{{ card.image_url }}?v={{ asset_v }}" alt="{{ card.name }}" loading="lazy">
+                    <div class="lg-rail-cap"><span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ card.name }}</span><span>→</span></div>
+                </a>
+                {% endfor %}
             </div>
         </div>
         {% endif %}
+    </div>
+</section>
 
-        <div class="text-center section-cta-group" style="margin-top:36px; display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:12px;" data-aos="fade-up">
-            <a href="https://zalo.me/0343019097" target="_blank" rel="noopener" onclick="return openZaloPicker(event)" class="btn btn-primary" style="font-size:1.05rem; padding:14px 32px;">
-                <i data-lucide="message-circle"></i> Tư vấn & Đặt hàng ngay
-            </a>
-            <a href="/bao-gia?cat=holder" class="btn btn-outline" style="font-size:1.05rem; padding:14px 28px;">
-                <i data-lucide="calculator"></i> Bảng tính giá vỏ thẻ
-            </a>
+<!-- ===== DARK LIQUID GLASS: CẬN CẢNH CHẤT LIỆU & PHỤ KIỆN ===== -->
+{% set raw_accs = accessory_catalog.get('raw_list', []) if accessory_catalog else [] %}
+{% set acc_map = {} %}
+{% for a in raw_accs %}{% set _ = acc_map.update({a.id: a}) %}{% endfor %}
+{% set img_lanyard_craft = (demo_cfg.get('lanyard_default', {}).get('image') if demo_cfg else '') or url_for('static', filename='uploads/demo_lanyard_20_71df0b6c.jpg') %}
+{% set img_hook_craft = (acc_map.get('black_hook', {}).get('image') if acc_map.get('black_hook') else '') or url_for('static', filename='uploads/acc_black_hook_11193e93.jpg') %}
+{% set img_break_craft = (acc_map.get('breakaway', {}).get('image') if acc_map.get('breakaway') else '') or url_for('static', filename='uploads/acc_breakaway_f315a6d3.jpg') %}
+{% set img_quick_craft = (acc_map.get('quick_release', {}).get('image') if acc_map.get('quick_release') else '') or url_for('static', filename='uploads/acc_quick_release_b3dc0c54.jpg') %}
+
+<section id="chat-lieu" class="lg-stage lg-craft-sec" aria-label="Cận cảnh chất liệu và phụ kiện TagLuxe">
+    <div class="lg-orb lg-orb-d1"></div>
+    <div class="lg-orb lg-orb-d2"></div>
+    <div class="container">
+        <div class="lg-sec-head">
+            <div>
+                <div class="lg-sec-kicker">02 / Cận cảnh chất liệu &amp; phụ kiện</div>
+                <h2 class="lg-sec-h2">Chi Tiết Hoàn Thiện Tại Xưởng</h2>
+            </div>
+            <span style="font-size:13px; color:rgba(255,255,255,0.58);">Ảnh chụp thật từ kho phụ kiện TagLuxe</span>
+        </div>
+
+        <div class="lg-craft-grid">
+            <div class="lg-dark lg-craft-card" data-glare>
+                <div class="lg-craft-thumb">
+                    <img src="{{ img_lanyard_craft }}?v={{ asset_v }}" alt="Bản rộng dây đeo 1.5 / 2.0 / 2.5 cm" loading="lazy">
+                    <span class="lg-craft-num">01</span>
+                </div>
+                <div class="lg-craft-copy">
+                    <h3>Bản rộng 1.5 / 2.0 / 2.5 cm</h3>
+                    <p>Lụa Satin dệt mịn, in chuyển nhiệt thấm sợi không bong tróc, lên màu sắc nét.</p>
+                </div>
+            </div>
+
+            <div class="lg-dark lg-craft-card" data-glare>
+                <div class="lg-craft-thumb contain">
+                    <img src="{{ img_hook_craft }}?v={{ asset_v }}" alt="Móc cua kim loại xoay 360 độ" loading="lazy">
+                    <span class="lg-craft-num">02</span>
+                </div>
+                <div class="lg-craft-copy">
+                    <h3>Móc cua kim loại</h3>
+                    <p>Trục xoay 360° chống xoắn dây khi đeo, có tùy chọn màu bạc hoặc đen nhám.</p>
+                </div>
+            </div>
+
+            <div class="lg-dark lg-craft-card" data-glare>
+                <div class="lg-craft-thumb contain">
+                    <img src="{{ img_break_craft }}?v={{ asset_v }}" alt="Khóa an toàn Breakaway sau gáy" loading="lazy">
+                    <span class="lg-craft-num">03</span>
+                </div>
+                <div class="lg-craft-copy">
+                    <h3>Khóa an toàn (Breakaway)</h3>
+                    <p>Tự tách rời khi bị giật mạnh, chuẩn an toàn cho nhà máy, trường học &amp; sự kiện.</p>
+                </div>
+            </div>
+
+            <div class="lg-dark lg-craft-card" data-glare>
+                <div class="lg-craft-thumb contain">
+                    <img src="{{ img_quick_craft }}?v={{ asset_v }}" alt="Khóa nối tháo rời nhanh" loading="lazy">
+                    <span class="lg-craft-num">04</span>
+                </div>
+                <div class="lg-craft-copy">
+                    <h3>Khóa nối tháo nhanh</h3>
+                    <p>Tháo rời phần thẻ quẹt thang máy hoặc chấm công chỉ với một thao tác bấm nhẹ.</p>
+                </div>
+            </div>
         </div>
     </div>
 </section>
 {% endif %}
 
-<!-- ===== PROCESS ===== -->
+<!-- ===== PROCESS (MONOCHROME LIQUID GLASS) ===== -->
 {% if page_section in ['home','process'] %}
-<section id="process" class="section bg-light" style="padding: 90px 20px; position: relative; overflow: hidden;" aria-label="Quy trình đặt in dây đeo thẻ">
-    <style>
-        .process-header-badge {
-            display: inline-block;
-            padding: 6px 18px;
-            background: rgba(37, 99, 235, 0.08);
-            border: 1px solid rgba(37, 99, 235, 0.2);
-            color: #2563eb;
-            border-radius: 20px;
-            font-size: 0.78rem;
-            font-weight: 700;
-            letter-spacing: 1.5px;
-            margin-bottom: 14px;
-            text-transform: uppercase;
-        }
-        .process-flow-container {
-            position: relative;
-            margin-top: 52px;
-        }
-        .process-line-track {
-            position: absolute;
-            top: 26px;
-            left: 5%;
-            right: 5%;
-            height: 2px;
-            background: linear-gradient(90deg, rgba(37, 99, 235, 0.05) 0%, rgba(37, 99, 235, 0.25) 50%, rgba(37, 99, 235, 0.05) 100%);
-            z-index: 1;
-        }
-        .process-timeline-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 24px;
-            position: relative;
-            z-index: 2;
-        }
-        .process-step-item {
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 16px;
-            padding: 24px 20px 22px;
-            position: relative;
-            text-align: left;
-            transition: all 0.35s ease;
-            box-shadow: 0 4px 18px rgba(0, 0, 0, 0.03);
-        }
-        .process-step-item:hover {
-            transform: translateY(-5px);
-            border-color: rgba(37, 99, 235, 0.4);
-            box-shadow: 0 16px 36px rgba(37, 99, 235, 0.08);
-        }
-        .step-meta-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 16px;
-            padding-bottom: 12px;
-            border-bottom: 1px solid #f1f5f9;
-        }
-        .step-badge-num {
-            font-size: 1.45rem;
-            font-weight: 800;
-            color: #2563eb;
-            line-height: 1;
-            letter-spacing: -0.5px;
-        }
-        .step-inline-icon {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            color: #64748b;
-            transition: color 0.25s ease;
-        }
-        .step-inline-icon svg, .step-inline-icon i {
-            width: 22px;
-            height: 22px;
-        }
-        .process-step-item:hover .step-inline-icon {
-            color: #2563eb;
-        }
-        .step-title {
-            font-size: 1.12rem;
-            font-weight: 700;
-            color: #0f172a;
-            margin: 0 0 8px 0;
-            line-height: 1.35;
-        }
-        .step-desc {
-            font-size: 0.9rem;
-            color: #64748b;
-            line-height: 1.55;
-            margin: 0;
-        }
-        @media (max-width: 992px) {
-            .process-line-track { display: none; }
-            .process-timeline-grid {
-                grid-template-columns: repeat(2, 1fr);
-                gap: 18px;
-            }
-        }
-        @media (max-width: 576px) {
-            .process-timeline-grid {
-                grid-template-columns: 1fr;
-                gap: 16px;
-            }
-            .process-step-item {
-                padding: 20px 18px;
-            }
-        }
-    </style>
-
+<section id="process" class="lg-stage lg-grain lg-sec" aria-label="Quy trình đặt in dây đeo thẻ">
+    <div class="lg-bg-light">
+        <div class="lg-orb lg-orb-l1" style="top:-60px; right:5%; left:auto;"></div>
+    </div>
     <div class="container">
-        <div class="section-header text-center" data-aos="fade-up">
-            <span class="process-header-badge">QUY TRÌNH 4 BƯỚC ĐƠN GIẢN</span>
-            <h2 style="color: #0f172a; font-size: 2.3rem; font-weight: 800; margin-bottom: 12px;">Quy trình đặt in dây đeo thẻ tại TagLuxe</h2>
-            <p style="color: #64748b; font-size: 1.05rem; max-width: 600px; margin: 0 auto;">Chỉ cần nhắn tin — chúng tôi lo phần còn lại. Đơn giản, nhanh chóng và chuyên nghiệp.</p>
+        <div class="lg-sec-head">
+            <div>
+                <div class="lg-sec-kicker">Quy trình 4 bước đơn giản</div>
+                {% if page_section == 'process' %}
+                <h1 class="lg-sec-h2">Quy Trình Đặt In Tại TagLuxe</h1>
+                {% else %}
+                <h2 class="lg-sec-h2">Quy Trình Đặt In Tại TagLuxe</h2>
+                {% endif %}
+                <p class="lg-sec-sub">Chỉ cần gửi logo và số lượng — TagLuxe hỗ trợ từ bản demo 2D đến thành phẩm giao tận tay.</p>
+            </div>
+            <a href="/bao-gia" class="btn-lg-black" data-magnetic>
+                <span class="btn-roll"><span>Bắt đầu tính giá</span><span>Bắt đầu tính giá</span></span>
+                <span class="btn-arrow-pill">→</span>
+            </a>
         </div>
 
-        <div class="process-flow-container">
-            <div class="process-line-track" aria-hidden="true"></div>
-            <div class="process-timeline-grid">
-                <div class="process-step-item" data-aos="fade-up" data-aos-delay="100">
-                    <div class="step-meta-row">
-                        <span class="step-badge-num">01</span>
-                        <span class="step-inline-icon"><i data-lucide="message-square"></i></span>
-                    </div>
-                    <h3 class="step-title">Gửi Nhu Cầu</h3>
-                    <p class="step-desc">Nhắn tin qua Zalo hoặc Fanpage TagLuxe với số lượng dây &amp; ý tưởng thiết kế của bạn.</p>
+        <div class="lg-process-grid">
+            <div class="lg-surface lg-process-card" data-glare>
+                <div class="lg-proc-top">
+                    <span class="lg-proc-num">01</span>
+                    <span class="lg-proc-icon"><i data-lucide="message-square"></i></span>
                 </div>
+                <h3>Gửi Nhu Cầu</h3>
+                <p>Nhắn tin qua Zalo hoặc gửi yêu cầu kèm số lượng dây, bản rộng &amp; ý tưởng logo của bạn.</p>
+            </div>
 
-                <div class="process-step-item" data-aos="fade-up" data-aos-delay="200">
-                    <div class="step-meta-row">
-                        <span class="step-badge-num">02</span>
-                        <span class="step-inline-icon"><i data-lucide="wallet"></i></span>
-                    </div>
-                    <h3 class="step-title">Nhận Cọc &amp; Lên Demo</h3>
-                    <p class="step-desc">TagLuxe báo giá chi tiết, nhận tiền đặt cọc và hỗ trợ lên thiết kế demo 2D cơ bản.</p>
+            <div class="lg-surface lg-process-card" data-glare>
+                <div class="lg-proc-top">
+                    <span class="lg-proc-num">02</span>
+                    <span class="lg-proc-icon"><i data-lucide="wallet"></i></span>
                 </div>
+                <h3>Nhận Cọc &amp; Lên Demo</h3>
+                <p>TagLuxe báo giá chi tiết, nhận đặt cọc và hỗ trợ dựng thiết kế demo 2D cơ bản chuẩn kích thước.</p>
+            </div>
 
-                <div class="process-step-item" data-aos="fade-up" data-aos-delay="300">
-                    <div class="step-meta-row">
-                        <span class="step-badge-num">03</span>
-                        <span class="step-inline-icon"><i data-lucide="edit-3"></i></span>
-                    </div>
-                    <h3 class="step-title">Chỉnh Sửa &amp; Duyệt Mẫu</h3>
-                    <p class="step-desc">Hỗ trợ chỉnh sửa thiết kế theo yêu cầu sau khi lên demo cho đến khi khách duyệt mẫu cuối cùng.</p>
+            <div class="lg-surface lg-process-card" data-glare>
+                <div class="lg-proc-top">
+                    <span class="lg-proc-num">03</span>
+                    <span class="lg-proc-icon"><i data-lucide="edit-3"></i></span>
                 </div>
+                <h3>Chỉnh Sửa &amp; Duyệt Mẫu</h3>
+                <p>Chỉnh sửa bố cục, màu sắc trực tiếp theo góp ý cho đến khi bạn duyệt mẫu in cuối cùng.</p>
+            </div>
 
-                <div class="process-step-item" data-aos="fade-up" data-aos-delay="400">
-                    <div class="step-meta-row">
-                        <span class="step-badge-num">04</span>
-                        <span class="step-inline-icon"><i data-lucide="truck"></i></span>
-                    </div>
-                    <h3 class="step-title">Sản Xuất &amp; Giao Hàng</h3>
-                    <p class="step-desc">Sản xuất và hoàn thiện chuẩn mẫu trong 2-4 ngày, đóng gói cẩn thận &amp; giao toàn quốc.</p>
+            <div class="lg-surface lg-process-card" data-glare>
+                <div class="lg-proc-top">
+                    <span class="lg-proc-num">04</span>
+                    <span class="lg-proc-icon"><i data-lucide="truck"></i></span>
                 </div>
+                <h3>Sản Xuất &amp; Giao Hàng</h3>
+                <p>Sản xuất chuẩn mẫu trong 2–4 ngày làm việc, kiểm tra từng sợi, đóng gói cẩn thận &amp; giao toàn quốc.</p>
             </div>
         </div>
     </div>
 </section>
 {% endif %}
 
-<!-- ===== TESTIMONIALS (social proof + SEO) ===== -->
-{% if page_section in ['home','home'] %}
-<section id="danh-gia" class="section" aria-label="Đánh giá khách hàng TagLuxe">
+<!-- ===== TESTIMONIALS ===== -->
+{% if page_section == 'home' %}
+<section id="danh-gia" class="lg-stage lg-sec" style="background:#FFFFFF; border-top:1px solid rgba(0,0,0,0.06);" aria-label="Đánh giá khách hàng TagLuxe">
     <div class="container">
-        <div class="section-header" data-aos="fade-up">
-            <h2>Khách hàng nói về TagLuxe</h2>
-            <p>Hơn 500+ đơn hàng hoàn thành. Khách hàng từ doanh nghiệp, trường học, câu lạc bộ và cộng đồng fandom.</p>
+        <div class="lg-sec-head">
+            <div>
+                <div class="lg-sec-kicker">Phản hồi thực tế</div>
+                <h2 class="lg-sec-h2">Khách Hàng Nói Về TagLuxe</h2>
+                <p class="lg-sec-sub">Hơn 500+ đơn hàng hoàn thành cho doanh nghiệp, trường học, câu lạc bộ và cộng đồng sự kiện.</p>
+            </div>
         </div>
-        <div class="testimonial-grid" data-aos="fade-up">
-            <div class="testimonial-card">
-                <div class="testimonial-stars">★★★★★</div>
-                <p class="testimonial-text">"In lụa satin rất đẹp, màu sắc chuẩn y bản demo. Giao hàng nhanh, đóng gói cẩn thận. Shop rất nhiệt tình tư vấn. Sẽ quay lại lần sau!"</p>
-                <div class="testimonial-author">
+        <div class="lg-testimonial-grid">
+            <div class="lg-surface lg-testimonial-card" data-glare>
+                <div>
+                    <div class="lg-stars">★★★★★</div>
+                    <p class="lg-t-text" style="margin-top:12px;">"In lụa satin rất đẹp, màu sắc chuẩn y bản demo. Giao hàng nhanh, đóng gói cẩn thận. Shop rất nhiệt tình tư vấn. Sẽ quay lại lần sau!"</p>
+                </div>
+                <div class="lg-t-author">
                     <strong>Chị Minh Thư</strong>
                     <span>Trường THPT, TP.HCM</span>
                 </div>
             </div>
-            <div class="testimonial-card">
-                <div class="testimonial-stars">★★★★★</div>
-                <p class="testimonial-text">"Đặt 200 dây đeo cho sự kiện hội nghị, sản xuất đúng hẹn, chất lượng vượt kỳ vọng. Màu logo chuẩn, không bị lem hay phai. Rất hài lòng."</p>
-                <div class="testimonial-author">
+            <div class="lg-surface lg-testimonial-card" data-glare>
+                <div>
+                    <div class="lg-stars">★★★★★</div>
+                    <p class="lg-t-text" style="margin-top:12px;">"Đặt 200 dây đeo cho sự kiện hội nghị, sản xuất đúng hẹn, chất lượng vượt kỳ vọng. Màu logo chuẩn, không bị lem hay phai. Rất hài lòng."</p>
+                </div>
+                <div class="lg-t-author">
                     <strong>Anh Quốc Hùng</strong>
                     <span>Công ty TNHH, Hà Nội</span>
                 </div>
             </div>
-            <div class="testimonial-card">
-                <div class="testimonial-stars">★★★★★</div>
-                <p class="testimonial-text">"Mình đặt dây đeo cho fanclub, shop tư vấn nhiệt tình từ chất liệu đến màu sắc. Ảnh demo cực đẹp, sản phẩm thật y hệt. Cả nhóm đều thích!"</p>
-                <div class="testimonial-author">
+            <div class="lg-surface lg-testimonial-card" data-glare>
+                <div>
+                    <div class="lg-stars">★★★★★</div>
+                    <p class="lg-t-text" style="margin-top:12px;">"Mình đặt dây đeo cho fanclub, shop tư vấn nhiệt tình từ chất liệu đến màu sắc. Ảnh demo cực đẹp, sản phẩm thật y hệt. Cả nhóm đều thích!"</p>
+                </div>
+                <div class="lg-t-author">
                     <strong>Bạn Ngọc Linh</strong>
                     <span>Fandom, TP.HCM</span>
                 </div>
@@ -650,92 +554,240 @@
 <!-- ===== BÁO GIÁ NHANH & TÍNH PHÍ TỰ ĐỘNG ===== -->
 {% if page_section in ['home','calculator'] %}{% include 'components/price_calculator.html' %}{% endif %}
 
-<!-- ===== FAQ SECTION (giúp lên top Google) ===== -->
+<!-- ===== FAQ SECTION (Accessible Native Buttons) ===== -->
 {% if page_section in ['home','faq'] %}
-<section id="faq" class="section bg-light" aria-label="Câu hỏi thường gặp về in dây đeo thẻ">
+<section id="faq" class="lg-stage lg-grain lg-sec" aria-label="Câu hỏi thường gặp">
+    <div class="lg-bg-light">
+        <div class="lg-orb lg-orb-l3" style="top:-80px; right:10%; left:auto;"></div>
+    </div>
     <div class="container">
-        <div class="section-header" data-aos="fade-up">
-            <h2>Câu hỏi thường gặp về in dây đeo thẻ</h2>
-            <p>Giải đáp nhanh các thắc mắc phổ biến khi đặt in dây đeo thẻ tại TagLuxe.</p>
+        <div class="lg-sec-head">
+            <div>
+                <div class="lg-sec-kicker">Giải đáp nhanh</div>
+                {% if page_section == 'faq' %}
+                <h1 class="lg-sec-h2">Câu Hỏi Thường Gặp</h1>
+                {% else %}
+                <h2 class="lg-sec-h2">Câu Hỏi Thường Gặp</h2>
+                {% endif %}
+                <p class="lg-sec-sub">Thông tin về số lượng tối thiểu, thiết kế demo 2D, thẻ nhựa PVC, vỏ thẻ, VAT và giao hàng.</p>
+            </div>
         </div>
-        <div class="faq-list" data-aos="fade-up">
-            <details class="faq-item">
-                <summary><h3>Đặt in dây đeo thẻ số lượng tối thiểu là bao nhiêu?</h3></summary>
-                <p>TagLuxe nhận in dây đeo thẻ từ <strong>10 dây</strong> trở lên. Phù hợp cho cả câu lạc bộ nhỏ lẫn doanh nghiệp lớn.</p>
-            </details>
-            <details class="faq-item">
-                <summary><h3>Phí thiết kế demo có mất tiền không?</h3></summary>
-                <p>TagLuxe <strong>hỗ trợ thiết kế demo 2D cơ bản</strong> cho khách hàng trước khi đưa vào sản xuất.</p>
-            </details>
-            <details class="faq-item">
-                <summary><h3>Thời gian sản xuất dây đeo thẻ là bao lâu?</h3></summary>
-                <p>Thông thường <strong>2-4 ngày làm việc</strong> từ khi duyệt mẫu. Có dịch vụ in gấp 1-2 ngày tùy yêu cầu.</p>
-            </details>
-            <details class="faq-item">
-                <summary><h3>TagLuxe có hỗ trợ xuất hóa đơn VAT không?</h3></summary>
-                <p><strong>Có.</strong> TagLuxe hỗ trợ xuất hóa đơn VAT đầy đủ cho doanh nghiệp và tổ chức có yêu cầu.</p>
-            </details>
-            <details class="faq-item">
-                <summary><h3>In dây đeo thẻ với logo phức tạp, nhiều màu có được không?</h3></summary>
-                <p><strong>Được.</strong> TagLuxe in ấn sắc nét theo yêu cầu trên chất liệu <strong>Lụa Satin Cao Cấp</strong>, màu sắc chân thực, bền đẹp đến từng chi tiết nhỏ, kể cả hình ảnh gradient hay logo thương hiệu phức tạp.</p>
-            </details>
-            <details class="faq-item">
-                <summary><h3>TagLuxe giao hàng ở đâu?</h3></summary>
-                <p>TagLuxe giao hàng <strong>toàn quốc</strong> qua đơn vị vận chuyển. Miễn phí giao hàng nội thành TP.HCM cho đơn từ 100 dây.</p>
-            </details>
+
+        <div class="lg-faq-list">
+            {% set faqs = [
+                ('Đặt in dây đeo thẻ số lượng tối thiểu là bao nhiêu?', 'TagLuxe nhận in dây đeo thẻ từ <strong>10 dây</strong> trở lên. Phù hợp cho cả câu lạc bộ nhỏ, sự kiện ngắn ngày lẫn doanh nghiệp lớn.'),
+                ('Phí thiết kế demo 2D có mất tiền không?', 'TagLuxe <strong>hỗ trợ thiết kế demo 2D cơ bản miễn phí</strong> để bạn duyệt bố cục và màu sắc trước khi đưa vào sản xuất.'),
+                ('Thời gian sản xuất dây đeo thẻ, thẻ PVC và vỏ thẻ là bao lâu?', 'Thông thường <strong>2–4 ngày làm việc</strong> từ khi duyệt mẫu cuối cùng. Có hỗ trợ làm gấp 1–2 ngày tùy tiến độ sự kiện.'),
+                ('Thẻ nhựa PVC và vỏ đựng thẻ có in theo thiết kế riêng không?', '<strong>Có.</strong> Thẻ nhựa PVC 4 lớp chuẩn ATM (0.76mm) in 2 mặt chống nước, hỗ trợ đục lỗ oval/tròn. Vỏ nhựa ABS hỗ trợ in UV logo riêng từ 20 cái, kèm lựa chọn ABS trơn và Silicon khóa zip.'),
+                ('TagLuxe có hỗ trợ xuất hóa đơn VAT không?', '<strong>Có.</strong> TagLuxe hỗ trợ xuất hóa đơn VAT đầy đủ theo đúng quy định cho doanh nghiệp, trường học và tổ chức.'),
+                ('TagLuxe giao hàng ở những khu vực nào?', 'TagLuxe phục vụ tại <strong>TP.HCM, Hà Nội</strong> và giao hàng <strong>toàn quốc</strong> qua các đơn vị vận chuyển uy tín (1–3 ngày tùy tỉnh thành).')
+            ] %}
+            {% for q, a in faqs %}
+            <div class="lg-surface lg-faq-item {{ 'open' if loop.first else '' }}">
+                <button type="button" class="lg-faq-btn" aria-expanded="{{ 'true' if loop.first else 'false' }}" onclick="toggleLgFaq(this)">
+                    <span>{{ q }}</span>
+                    <span class="lg-faq-plus" aria-hidden="true">+</span>
+                </button>
+                <div class="lg-faq-body">{{ a | safe }}</div>
+            </div>
+            {% endfor %}
         </div>
     </div>
 </section>
 {% endif %}
 
+<!-- ===== TRANG LIÊN HỆ (/lien-he) ===== -->
+{% if page_section == 'contact' %}
+<section id="lien-he-section" class="lg-stage lg-grain lg-sec" style="padding-top:16px;" aria-label="Liên hệ xưởng in TagLuxe">
+    <div class="lg-bg-light">
+        <div class="lg-orb lg-orb-l1"></div>
+        <div class="lg-orb lg-orb-l2"></div>
+    </div>
+    <div class="container">
+        <div class="lg-sec-head">
+            <div>
+                <div class="lg-sec-kicker">Liên hệ trực tiếp</div>
+                <h1 class="lg-sec-h2">Liên Hệ Xưởng In TagLuxe</h1>
+                <p class="lg-sec-sub">Gửi logo hoặc ý tưởng để nhận bản dựng demo 2D cơ bản miễn phí. Phục vụ TP.HCM, Hà Nội và giao hàng toàn quốc.</p>
+            </div>
+        </div>
+
+        <div class="lg-contact-grid">
+            <div>
+                <div class="lg-zalo-card">
+                    <div class="lg-sec-kicker" style="color:rgba(255,255,255,0.54);">Phản hồi nhanh nhất</div>
+                    <h3>Tư Vấn Trực Tiếp Qua Zalo</h3>
+                    <p>Nhắn trực tiếp để gửi file logo, xem ảnh mẫu thực tế theo ngành và nhận báo giá chính xác.</p>
+                    <div class="lg-zalo-rows">
+                        <a class="lg-zalo-row" href="https://zalo.me/0343019097" target="_blank" rel="noopener">
+                            <div style="display:flex; align-items:center; gap:12px;">
+                                {{ zalo_svg }}
+                                <div>
+                                    <strong style="display:block; font-size:14.5px;">Zalo Quốc Huy</strong>
+                                    <span class="tabular" style="font-size:13px; color:rgba(255,255,255,0.74);">0343 019 097</span>
+                                </div>
+                            </div>
+                            <span class="btn-lg-white" style="padding:8px 14px; font-size:12px;">Nhắn Zalo →</span>
+                        </a>
+                        <a class="lg-zalo-row" href="https://zalo.me/0355314012" target="_blank" rel="noopener">
+                            <div style="display:flex; align-items:center; gap:12px;">
+                                {{ zalo_svg }}
+                                <div>
+                                    <strong style="display:block; font-size:14.5px;">Zalo Thanh Thảo</strong>
+                                    <span class="tabular" style="font-size:13px; color:rgba(255,255,255,0.74);">0355 314 012</span>
+                                </div>
+                            </div>
+                            <span class="btn-lg-white" style="padding:8px 14px; font-size:12px;">Nhắn Zalo →</span>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="lg-surface lg-meta-card" data-glare>
+                    <div class="lg-meta-row"><span>Cơ sở TP.HCM</span><span>32 Đường số 2, P. Tăng Nhơn Phú</span></div>
+                    <div class="lg-meta-row"><span>Cơ sở Hà Nội</span><span>51 Ngõ 1 Nguỵ Như Kon Tum, Thanh Xuân</span></div>
+                    <div class="lg-meta-row"><span>Fanpage</span><a href="https://www.facebook.com/Tagluxe.indaydeothe" target="_blank" rel="noopener">Tagluxe.indaydeothe →</a></div>
+                    <div class="lg-meta-row"><span>Threads</span><a href="https://www.threads.com/@tagluxe2005" target="_blank" rel="noopener">@tagluxe2005 →</a></div>
+                    <div class="lg-meta-row"><span>TikTok</span><a href="https://www.tiktok.com/@shop.in.day.deo" target="_blank" rel="noopener">@shop.in.day.deo →</a></div>
+                    <div class="lg-meta-row"><span>Giờ làm việc</span><span>08:00 – 21:00 (Thứ 2 – Thứ 7)</span></div>
+                    <div class="lg-meta-row"><span>Hóa đơn VAT</span><span>Hỗ trợ xuất VAT đầy đủ</span></div>
+                </div>
+            </div>
+
+            <form id="contactDemoForm" class="lg-surface lg-contact-form" data-glare enctype="multipart/form-data">
+                <h3>Gửi Yêu Cầu Tư Vấn &amp; Demo 2D</h3>
+                <p class="sub">Điền nhanh thông tin bên dưới, đội ngũ TagLuxe sẽ liên hệ lại qua Zalo kèm phương án thiết kế.</p>
+
+                <div id="contactFormStatus" class="lg-form-status" role="status" aria-live="polite"></div>
+
+                <div class="lg-form-2col">
+                    <div class="lg-field">
+                        <label for="cName">Họ tên / Doanh nghiệp *</label>
+                        <input id="cName" name="customer_name" type="text" placeholder="VD: Minh Anh — Công ty ABC" required>
+                    </div>
+                    <div class="lg-field">
+                        <label for="cPhone">Số điện thoại / Zalo *</label>
+                        <input id="cPhone" name="phone" type="tel" placeholder="VD: 09xx xxx xxx" required>
+                    </div>
+                </div>
+
+                <div class="lg-form-2col">
+                    <div class="lg-field">
+                        <label for="cCat">Sản phẩm quan tâm</label>
+                        <select id="cCat" name="product_category">
+                            <option value="Dây đeo thẻ + Thẻ PVC + Vỏ đựng">Dây đeo thẻ + Thẻ PVC + Vỏ đựng</option>
+                            <option value="Dây đeo thẻ in chuyển nhiệt">Dây đeo thẻ in chuyển nhiệt</option>
+                            <option value="Thẻ nhựa PVC">Thẻ nhựa PVC</option>
+                            <option value="Vỏ đựng thẻ ABS / Silicon">Vỏ đựng thẻ ABS / Silicon</option>
+                        </select>
+                    </div>
+                    <div class="lg-field">
+                        <label for="cQty">Số lượng dự kiến</label>
+                        <input id="cQty" name="quantity_range" type="text" placeholder="VD: 100 bộ">
+                    </div>
+                </div>
+
+                <div class="lg-field">
+                    <label for="cNotes">Ghi chú quy cách &amp; ngày cần hàng</label>
+                    <textarea id="cNotes" name="notes" rows="3" placeholder="VD: In logo 2 mặt, móc cua đen nhám, cần nhận hàng trước thứ 6..."></textarea>
+                </div>
+
+                <label class="lg-drop-zone" for="cFiles">
+                    <strong style="display:block; font-size:13.5px; color:#050506;" id="cFileLabel">Đính kèm file logo / thiết kế (không bắt buộc)</strong>
+                    <span style="font-size:12px; color:#5C5C62;">Hỗ trợ PNG, JPG, PDF, AI, PSD, ZIP • Tối đa 16 MB</span>
+                    <input id="cFiles" name="files" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.pdf,.ai,.psd,.zip,.rar" style="display:none;">
+                </label>
+
+                <button type="submit" id="contactSubmitBtn" class="btn-lg-black" style="width:100%; padding:15px 24px;" data-magnetic>
+                    <span class="btn-roll"><span id="contactSubmitTxt">Gửi Yêu Cầu Tư Vấn</span><span>Gửi Yêu Cầu Tư Vấn</span></span>
+                    <span class="btn-arrow-pill">→</span>
+                </button>
+            </form>
+        </div>
+    </div>
+</section>
+{% endif %}
 {% endblock %}
 
 {% block extra_js %}
 <script>
-// Smooth scroll cho FAQ
-document.querySelectorAll('.faq-item').forEach(item => {
-    item.addEventListener('toggle', function() {
-        if (this.open) {
-            document.querySelectorAll('.faq-item').forEach(other => {
-                if (other !== this) other.removeAttribute('open');
-            });
-        }
+window.toggleLgFaq = function(btn) {
+    var item = btn.closest('.lg-faq-item');
+    if (!item) return;
+    var isOpen = item.classList.contains('open');
+    document.querySelectorAll('.lg-faq-item.open').forEach(function(other) {
+        other.classList.remove('open');
+        var ob = other.querySelector('.lg-faq-btn');
+        if (ob) ob.setAttribute('aria-expanded', 'false');
     });
-});
-
-// Hero Auto Slider
-let currentHeroIndex = 0;
-const heroSlides = document.querySelectorAll('.hero-slide');
-const heroDots = document.querySelectorAll('.hero-slider-dots .dot');
-const totalHeroSlides = heroSlides.length;
-
-function showHeroSlide(index) {
-    if (totalHeroSlides === 0) return;
-    heroSlides.forEach(s => s.classList.remove('active'));
-    heroDots.forEach(d => d.classList.remove('active'));
-    
-    currentHeroIndex = (index + totalHeroSlides) % totalHeroSlides;
-    heroSlides[currentHeroIndex].classList.add('active');
-    if (heroDots[currentHeroIndex]) heroDots[currentHeroIndex].classList.add('active');
-}
-
-window.setHeroSlide = function(index) {
-    showHeroSlide(index);
-    resetHeroTimer();
+    if (!isOpen) {
+        item.classList.add('open');
+        btn.setAttribute('aria-expanded', 'true');
+    }
 };
 
-let heroTimer = setInterval(() => {
-    showHeroSlide(currentHeroIndex + 1);
-}, 3500);
+// Contact page form submission wired directly to /api/request-demo
+(function() {
+    var form = document.getElementById('contactDemoForm');
+    if (!form) return;
+    var fileInput = document.getElementById('cFiles');
+    var fileLabel = document.getElementById('cFileLabel');
+    var statusBox = document.getElementById('contactFormStatus');
+    var submitBtn = document.getElementById('contactSubmitBtn');
+    var submitTxt = document.getElementById('contactSubmitTxt');
 
-function resetHeroTimer() {
-    clearInterval(heroTimer);
-    heroTimer = setInterval(() => {
-        showHeroSlide(currentHeroIndex + 1);
-    }, 3500);
-}
+    if (fileInput && fileLabel) {
+        fileInput.addEventListener('change', function() {
+            if (this.files && this.files.length > 0) {
+                var names = Array.prototype.map.call(this.files, function(f) { return f.name; }).join(', ');
+                fileLabel.textContent = 'Đã chọn (' + this.files.length + ' tệp): ' + names;
+            } else {
+                fileLabel.textContent = 'Đính kèm file logo / thiết kế (không bắt buộc)';
+            }
+        });
+    }
 
-if (window.lucide) {
+    form.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        if (statusBox) { statusBox.className = 'lg-form-status'; statusBox.textContent = ''; }
+        if (submitBtn) submitBtn.disabled = true;
+        if (submitTxt) submitTxt.textContent = 'Đang gửi yêu cầu...';
+
+        try {
+            var fd = new FormData(form);
+            var reqId = 'contact_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+            fd.append('request_id', reqId);
+            var res = await fetch('/api/request-demo', {
+                method: 'POST',
+                headers: { 'X-Request-ID': reqId },
+                body: fd
+            });
+            var json = await res.json().catch(function() { return {}; });
+            if (res.ok && json.success) {
+                if (statusBox) {
+                    statusBox.className = 'lg-form-status ok';
+                    statusBox.textContent = json.message || 'Đã gửi yêu cầu thành công! Đội ngũ TagLuxe sẽ liên hệ qua Zalo trong ít phút.';
+                }
+                form.reset();
+                if (fileLabel) fileLabel.textContent = 'Đính kèm file logo / thiết kế (không bắt buộc)';
+            } else {
+                if (statusBox) {
+                    statusBox.className = 'lg-form-status err';
+                    statusBox.textContent = json.message || 'Vui lòng kiểm tra lại số điện thoại và thông tin liên hệ.';
+                }
+            }
+        } catch (err) {
+            if (statusBox) {
+                statusBox.className = 'lg-form-status err';
+                statusBox.textContent = 'Không thể kết nối máy chủ. Bạn vui lòng nhắn trực tiếp qua Zalo Quốc Huy (0343 019 097).';
+            }
+        } finally {
+            if (submitBtn) submitBtn.disabled = false;
+            if (submitTxt) submitTxt.textContent = 'Gửi Yêu Cầu Tư Vấn';
+        }
+    });
+})();
+
+if (window.lucide && lucide.createIcons) {
     lucide.createIcons();
 }
 </script>
