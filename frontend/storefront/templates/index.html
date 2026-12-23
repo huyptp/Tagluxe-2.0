@@ -168,9 +168,11 @@
             {% if hero_images %}
             <div class="lg-hero-stage">
                 <div class="lg-hero-shot tall">
-                    <img src="{{ url_for('static', filename='uploads/' + hero_images[0]) }}?v={{ asset_v }}"
-                         alt="Dây đeo thẻ in chuyển nhiệt thực tế TagLuxe" loading="eager" fetchpriority="high">
-                    <div class="lg-photo-chip">Ảnh thực tế tại xưởng</div>
+                    <div class="lg-hero-shot-media">
+                        <img src="{{ url_for('static', filename='uploads/' + hero_images[0]) }}?v={{ asset_v }}"
+                             alt="Dây đeo thẻ in chuyển nhiệt thực tế TagLuxe" loading="eager" fetchpriority="high">
+                        <div class="lg-photo-chip">Ảnh thực tế tại xưởng</div>
+                    </div>
                     <div class="lg-photo-bar">
                         <div>
                             <strong>Dây đeo Satin in chuyển nhiệt</strong>
@@ -182,17 +184,23 @@
                     </div>
                 </div>
                 {% if hero_images|length > 1 %}
-                <div class="lg-hero-shot">
-                    <img src="{{ url_for('static', filename='uploads/' + hero_images[1]) }}?v={{ asset_v }}"
-                         alt="Mẫu dây đeo thẻ sự kiện TagLuxe" loading="eager">
-                    <div class="lg-photo-chip">Bản 2.0 cm chuẩn</div>
-                </div>
-                {% endif %}
-                {% if hero_images|length > 2 %}
-                <div class="lg-hero-shot">
-                    <img src="{{ url_for('static', filename='uploads/' + hero_images[2]) }}?v={{ asset_v }}"
-                         alt="Bộ dây đeo và thẻ nhân viên TagLuxe" loading="lazy">
-                    <div class="lg-photo-chip">In 2 mặt bền màu</div>
+                <div class="lg-hero-side">
+                    <div class="lg-hero-shot">
+                        <div class="lg-hero-shot-media">
+                            <img src="{{ url_for('static', filename='uploads/' + hero_images[1]) }}?v={{ asset_v }}"
+                                 alt="Mẫu dây đeo thẻ sự kiện TagLuxe" loading="eager">
+                            <div class="lg-photo-chip">Bản 2.0 cm chuẩn</div>
+                        </div>
+                    </div>
+                    {% if hero_images|length > 2 %}
+                    <div class="lg-hero-shot">
+                        <div class="lg-hero-shot-media">
+                            <img src="{{ url_for('static', filename='uploads/' + hero_images[2]) }}?v={{ asset_v }}"
+                                 alt="Bộ dây đeo và thẻ nhân viên TagLuxe" loading="lazy">
+                            <div class="lg-photo-chip">In 2 mặt bền màu</div>
+                        </div>
+                    </div>
+                    {% endif %}
                 </div>
                 {% endif %}
             </div>
@@ -227,11 +235,11 @@
 </div>
 {% endif %}
 
-<!-- ===== DANH MỤC SẢN PHẨM (FULL-BLEED PHOTO + LIQUID GLASS BENTO) ===== -->
+<!-- ===== DANH MỤC SẢN PHẨM (FULL UNCROPPED PHOTO + LIQUID GLASS SHOWCASE) ===== -->
 {% if page_section in ['home','products'] %}
 {% set lan_main_img = (hero_images[1] if hero_images|length > 1 else (hero_images[0] if hero_images else '')) %}
 {% set pvc_imgs = (pvc_product.images if pvc_product and pvc_product.images else []) %}
-{% set pvc_main_img = (pvc_imgs[0] if pvc_imgs else '') %}
+{% set pvc_main_img = (pvc_imgs[2] if pvc_imgs|length > 2 else (pvc_imgs[0] if pvc_imgs else '')) %}
 {% set holder_imgs = (holder_product.images if holder_product and holder_product.images else []) %}
 {% set holder_main_url = (holder_demo_cards[0].image_url if holder_demo_cards else (url_for('static', filename='uploads/' + holder_imgs[0]) if holder_imgs else '')) %}
 
@@ -259,10 +267,12 @@
 
         <div class="lg-bento-grid">
             <!-- Card 01: Dây đeo thẻ -->
-            <a href="{{ product_path(lanyards[0].id if lanyards else 'lan-1') }}" class="lg-bento-card featured">
-                {% if lan_main_img %}
-                <img src="{{ url_for('static', filename='uploads/' + lan_main_img) }}?v={{ asset_v }}" alt="Dây đeo thẻ in chuyển nhiệt TagLuxe" loading="lazy">
-                {% endif %}
+            <a href="{{ product_path(lanyards[0].id if lanyards else 'lan-1') }}" class="lg-bento-card">
+                <div class="lg-bento-media">
+                    {% if lan_main_img %}
+                    <img src="{{ url_for('static', filename='uploads/' + lan_main_img) }}?v={{ asset_v }}" alt="Dây đeo thẻ in chuyển nhiệt TagLuxe" loading="lazy">
+                    {% endif %}
+                </div>
                 <div class="lg-bento-sheet">
                     <div class="lg-bento-row">
                         <div>
@@ -282,14 +292,17 @@
 
             <!-- Card 02: Thẻ nhựa PVC -->
             <a href="{{ product_path(pvc_product.id if pvc_product else 'acc-1') }}" class="lg-bento-card" id="the-nhua-pvc">
-                {% if pvc_main_img %}
-                <img src="{{ url_for('static', filename='uploads/' + pvc_main_img) }}?v={{ asset_v }}" alt="Thẻ nhựa PVC in theo yêu cầu TagLuxe" loading="lazy">
-                {% endif %}
+                <div class="lg-bento-media">
+                    {% if pvc_main_img %}
+                    <img src="{{ url_for('static', filename='uploads/' + pvc_main_img) }}?v={{ asset_v }}" alt="Thẻ nhựa PVC in theo yêu cầu TagLuxe" loading="lazy">
+                    {% endif %}
+                </div>
                 <div class="lg-bento-sheet">
                     <div class="lg-bento-row">
                         <div>
                             <div class="lg-bento-idx">02 — THẺ NHÂN VIÊN / SỰ KIỆN</div>
                             <div class="lg-bento-title">Thẻ Nhựa PVC Cao Cấp</div>
+                            <div class="lg-bento-desc">Chuẩn thẻ ATM 0.76mm in full màu 2 mặt chống nước, bo góc và đục lỗ đeo dây.</div>
                             <div class="lg-bento-tags">
                                 <span class="lg-bento-tag">Chuẩn ATM 0.76mm</span>
                                 <span class="lg-bento-tag">Chống nước</span>
@@ -303,14 +316,17 @@
 
             <!-- Card 03: Vỏ đựng thẻ -->
             <a href="{{ product_path(holder_product.id if holder_product else 'acc-2') }}" class="lg-bento-card" id="vo-dung-the">
-                {% if holder_main_url %}
-                <img src="{{ holder_main_url }}?v={{ asset_v }}" alt="Vỏ đựng thẻ ABS &amp; Silicon TagLuxe" loading="lazy">
-                {% endif %}
+                <div class="lg-bento-media">
+                    {% if holder_main_url %}
+                    <img src="{{ holder_main_url }}?v={{ asset_v }}" alt="Vỏ đựng thẻ ABS &amp; Silicon TagLuxe" loading="lazy">
+                    {% endif %}
+                </div>
                 <div class="lg-bento-sheet">
                     <div class="lg-bento-row">
                         <div>
                             <div class="lg-bento-idx">03 — BẢO VỆ THẺ DỌC &amp; NGANG</div>
                             <div class="lg-bento-title">Vỏ Đựng Thẻ ABS &amp; Silicon</div>
+                            <div class="lg-bento-desc">Bảo vệ thẻ không trầy xước, hỗ trợ in UV logo thương hiệu trực tiếp lên mặt vỏ.</div>
                             <div class="lg-bento-tags">
                                 <span class="lg-bento-tag">ABS In UV</span>
                                 <span class="lg-bento-tag">ABS Trơn</span>
@@ -333,8 +349,10 @@
             <div class="lg-gallery-rail gallery-scroll-box">
                 {% for photo in lanyard_photos %}
                 <a href="{{ product_path(photo.product_id) }}" class="lg-rail-card" aria-label="Mẫu dây đeo số {{ loop.index }}">
-                    <img src="{{ url_for('static', filename='uploads/' + photo.img) }}?v={{ asset_v }}"
-                         alt="Mẫu dây đeo thẻ số {{ loop.index }} - TagLuxe" loading="lazy">
+                    <div class="lg-rail-media">
+                        <img src="{{ url_for('static', filename='uploads/' + photo.img) }}?v={{ asset_v }}"
+                             alt="Mẫu dây đeo thẻ số {{ loop.index }} - TagLuxe" loading="lazy">
+                    </div>
                     <div class="lg-rail-cap">
                         <span>Mẫu #{{ '%02d'|format(loop.index) }}</span>
                         <span>→</span>
@@ -354,13 +372,17 @@
             <div class="lg-gallery-rail gallery-scroll-box">
                 {% for img in pvc_imgs %}
                 <a href="{{ product_path(pvc_product.id if pvc_product else 'acc-1') }}" class="lg-rail-card">
-                    <img src="{{ url_for('static', filename='uploads/' + img) }}?v={{ asset_v }}" alt="Mẫu thẻ PVC {{ loop.index }}" loading="lazy">
+                    <div class="lg-rail-media">
+                        <img src="{{ url_for('static', filename='uploads/' + img) }}?v={{ asset_v }}" alt="Mẫu thẻ PVC {{ loop.index }}" loading="lazy">
+                    </div>
                     <div class="lg-rail-cap"><span>Thẻ PVC #{{ '%02d'|format(loop.index) }}</span><span>→</span></div>
                 </a>
                 {% endfor %}
                 {% for card in holder_demo_cards %}
                 <a href="{{ product_path(holder_product.id if holder_product else 'acc-2') }}" class="lg-rail-card">
-                    <img src="{{ card.image_url }}?v={{ asset_v }}" alt="{{ card.name }}" loading="lazy">
+                    <div class="lg-rail-media">
+                        <img src="{{ card.image_url }}?v={{ asset_v }}" alt="{{ card.name }}" loading="lazy">
+                    </div>
                     <div class="lg-rail-cap"><span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ card.name }}</span><span>→</span></div>
                 </a>
                 {% endfor %}
@@ -506,7 +528,8 @@
 
 <!-- ===== TESTIMONIALS ===== -->
 {% if page_section == 'home' %}
-<section id="danh-gia" class="lg-stage lg-sec" style="background:#FFFFFF; border-top:1px solid rgba(0,0,0,0.06);" aria-label="Đánh giá khách hàng TagLuxe">
+<section id="danh-gia" class="lg-stage lg-grain lg-sec" style="border-top:1px solid rgba(0,0,0,0.07);" aria-label="Đánh giá khách hàng TagLuxe">
+    <div class="lg-bg-light"></div>
     <div class="container">
         <div class="lg-sec-head">
             <div>
