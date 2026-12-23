@@ -10,15 +10,15 @@
   --lg-muted: #45464C;
   --lg-subtle: #6E7078;
   --lg-white: #FFFFFF;
-  --lg-paper: #BDCAD7;
-  --lg-silver-noise: url('/static/images/silver_grain.png?v=20261223_lg5');
+  --lg-paper: #BDCFC4;
+  --lg-silver-noise: url('/static/images/silver_grain.png?v=20261223_lg6');
   --lg-silver-sheen:
-    radial-gradient(64% 48% at 14% 8%, rgba(244,249,255,0.88) 0%, rgba(244,249,255,0) 64%),
-    radial-gradient(56% 50% at 86% 24%, rgba(30,54,82,0.22) 0%, rgba(30,54,82,0) 68%),
-    radial-gradient(52% 48% at 50% 86%, rgba(235,244,252,0.68) 0%, rgba(235,244,252,0) 70%),
-    linear-gradient(128deg, #D5E0EB 0%, #B0C3D6 28%, #E1EBF4 52%, #9FB6CC 78%, #C3D3E2 100%);
-  --lg-glass-light: linear-gradient(135deg, rgba(255,255,255,0.70) 0%, rgba(246,250,255,0.36) 100%);
-  --lg-glass-strong: linear-gradient(135deg, rgba(255,255,255,0.84) 0%, rgba(245,249,255,0.54) 100%);
+    radial-gradient(64% 48% at 14% 8%, rgba(244,255,248,0.88) 0%, rgba(244,255,248,0) 64%),
+    radial-gradient(56% 50% at 86% 24%, rgba(24,64,42,0.22) 0%, rgba(24,64,42,0) 68%),
+    radial-gradient(52% 48% at 50% 86%, rgba(234,248,239,0.68) 0%, rgba(234,248,239,0) 70%),
+    linear-gradient(128deg, #D3E6DA 0%, #A9C9B6 28%, #E1F0E7 52%, #94BAA4 78%, #BFD8C8 100%);
+  --lg-glass-light: linear-gradient(135deg, rgba(255,255,255,0.70) 0%, rgba(246,253,249,0.36) 100%);
+  --lg-glass-strong: linear-gradient(135deg, rgba(255,255,255,0.84) 0%, rgba(244,252,247,0.54) 100%);
   --lg-glass-dark: linear-gradient(135deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.03) 100%);
   --lg-glass-dark-deep: linear-gradient(145deg, rgba(22,22,25,0.88) 0%, rgba(6,6,8,0.95) 100%);
   --lg-spec-light: inset 0 1px 0.5px rgba(255,255,255,0.96), inset 1px 0 0 rgba(255,255,255,0.62), inset 0 -1px 0 rgba(0,0,0,0.09);
@@ -26,14 +26,14 @@
   --lg-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --lg-bounce: cubic-bezier(0.34, 1.45, 0.64, 1);
 
-  /* Override legacy variables cleanly into strict monochrome over silver-blue */
+  /* Override legacy variables cleanly into strict monochrome over silver-green */
   --primary-color: #050506;
   --primary-light: #262629;
   --primary-dark: #000000;
   --secondary-color: #0B0B0D;
   --text-main: #0B0B0D;
-  --text-muted: #3D4550;
-  --bg-light: #BDCAD7;
+  --text-muted: #3A4740;
+  --bg-light: #BDCFC4;
   --bg-white: #FFFFFF;
   --border-color: rgba(0, 0, 0, 0.13);
 }
@@ -53,7 +53,7 @@ body {
   position: relative;
 }
 
-/* Global tactile silver-blue matte grain layer across the entire page */
+/* Global tactile silver-green matte grain layer across the entire page */
 body::before {
   content: "";
   position: fixed;
@@ -79,7 +79,7 @@ main, header, footer {
 .tabular { font-variant-numeric: tabular-nums; }
 section[id], div[id="calculator"] { scroll-margin-top: 96px; }
 
-/* ================= AMBIENT LIQUID SILVER-BLUE MATTE BACKDROP ================= */
+/* ================= AMBIENT LIQUID SILVER-GREEN MATTE BACKDROP ================= */
 .lg-stage {
   position: relative;
   overflow-x: clip;
@@ -102,17 +102,17 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
 }
 .lg-orb-l1 {
   width: 540px; height: 540px; top: -120px; left: -100px;
-  background: radial-gradient(circle, rgba(248,252,255,0.94) 0%, rgba(212,226,240,0.52) 54%, transparent 74%);
+  background: radial-gradient(circle, rgba(246,255,249,0.94) 0%, rgba(206,232,216,0.52) 54%, transparent 74%);
   animation: lgDriftA 16s ease-in-out infinite alternate;
 }
 .lg-orb-l2 {
   width: 500px; height: 500px; top: 18%; right: -80px;
-  background: radial-gradient(circle, rgba(46,78,112,0.28) 0%, rgba(62,96,132,0.08) 50%, transparent 72%);
+  background: radial-gradient(circle, rgba(34,82,56,0.28) 0%, rgba(52,102,74,0.08) 50%, transparent 72%);
   animation: lgDriftB 19s ease-in-out infinite alternate;
 }
 .lg-orb-l3 {
   width: 440px; height: 440px; bottom: -140px; left: 32%;
-  background: radial-gradient(circle, rgba(242,248,255,0.88) 0%, rgba(142,170,198,0.34) 54%, transparent 74%);
+  background: radial-gradient(circle, rgba(240,252,244,0.88) 0%, rgba(136,184,154,0.34) 54%, transparent 74%);
   animation: lgDriftC 14s ease-in-out infinite alternate;
 }
 .lg-orb-d1 {
@@ -502,8 +502,141 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
   font-size: 13px;
 }
 
-/* Hide legacy floating buttons that overlapped content */
-.floating-scroll-actions { display: none !important; }
+/* ================= PERSISTENT FLOATING CALCULATE PRICE BUTTON ================= */
+.floating-scroll-actions {
+  position: fixed !important;
+  right: 22px !important;
+  bottom: 22px !important;
+  z-index: 940 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-end !important;
+  gap: 10px !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  transform: none !important;
+  pointer-events: none !important;
+}
+.floating-scroll-actions .floating-action-btn {
+  pointer-events: auto !important;
+}
+.floating-calc-btn {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 9px !important;
+  padding: 13px 20px !important;
+  border-radius: 999px !important;
+  background: linear-gradient(180deg, rgba(28,30,34,0.92) 0%, rgba(5,5,6,0.96) 100%) !important;
+  backdrop-filter: blur(22px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
+  color: var(--lg-white) !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.01em !important;
+  text-decoration: none !important;
+  border: 1px solid rgba(255,255,255,0.28) !important;
+  box-shadow: inset 0 1px 0.5px rgba(255,255,255,0.36), 0 14px 34px rgba(0,0,0,0.28), 0 4px 12px rgba(0,0,0,0.16) !important;
+  overflow: hidden !important;
+  transition: transform 0.35s var(--lg-spring), box-shadow 0.35s var(--lg-spring), opacity 0.28s ease !important;
+}
+.floating-calc-btn::before {
+  content: "";
+  position: absolute;
+  top: -120%;
+  left: -70%;
+  width: 44%;
+  height: 340%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.28), transparent);
+  transform: rotate(24deg) translateX(-160%);
+  animation: lgFabSheen 5.5s var(--lg-spring) infinite;
+  pointer-events: none;
+}
+@keyframes lgFabSheen {
+  0%, 72% { transform: rotate(24deg) translateX(-160%); }
+  100% { transform: rotate(24deg) translateX(580%); }
+}
+.floating-calc-btn svg,
+.floating-calc-btn i {
+  width: 17px !important;
+  height: 17px !important;
+  color: var(--lg-white) !important;
+  stroke: var(--lg-white) !important;
+  flex-shrink: 0 !important;
+}
+.lg-fab-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--lg-white);
+  box-shadow: 0 0 0 3px rgba(255,255,255,0.22);
+  animation: lgPulseDot 2.4s ease-in-out infinite;
+  flex-shrink: 0;
+}
+.floating-calc-btn:hover {
+  transform: translateY(-3px) !important;
+  box-shadow: inset 0 1px 1px rgba(255,255,255,0.46), 0 20px 42px rgba(0,0,0,0.34) !important;
+}
+.floating-calc-btn:active {
+  transform: translateY(0) scale(0.96) !important;
+}
+.floating-scroll-actions.in-calculator .floating-calc-btn {
+  opacity: 0 !important;
+  transform: translateY(12px) scale(0.92) !important;
+  pointer-events: none !important;
+}
+.floating-top-btn {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 50% !important;
+  background: linear-gradient(135deg, rgba(255,255,255,0.84) 0%, rgba(246,253,249,0.56) 100%) !important;
+  backdrop-filter: blur(22px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
+  color: var(--lg-black) !important;
+  border: 1px solid rgba(255,255,255,0.94) !important;
+  box-shadow: inset 0 1px 0 #fff, 0 10px 26px rgba(0,0,0,0.14) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  opacity: 0 !important;
+  transform: translateY(10px) scale(0.88) !important;
+  pointer-events: none !important;
+  transition: transform 0.32s var(--lg-spring), opacity 0.28s ease, background 0.25s ease, color 0.25s ease !important;
+}
+.floating-scroll-actions.show-top .floating-top-btn {
+  opacity: 1 !important;
+  transform: translateY(0) scale(1) !important;
+  pointer-events: auto !important;
+}
+.floating-top-btn:hover {
+  background: var(--lg-black) !important;
+  color: var(--lg-white) !important;
+  border-color: var(--lg-black) !important;
+  transform: translateY(-2px) !important;
+}
+@media (max-width: 768px) {
+  .floating-scroll-actions {
+    right: 14px !important;
+    bottom: 16px !important;
+    gap: 8px !important;
+  }
+  .floating-calc-btn {
+    padding: 11px 16px !important;
+    font-size: 13px !important;
+  }
+  .floating-top-btn {
+    width: 40px !important;
+    height: 40px !important;
+  }
+  body.has-calc-dock .floating-scroll-actions {
+    bottom: 84px !important;
+  }
+  body.has-calc-dock .floating-calc-btn {
+    display: none !important;
+  }
+}
 
 /* ================= HERO SECTION ================= */
 .lg-hero {

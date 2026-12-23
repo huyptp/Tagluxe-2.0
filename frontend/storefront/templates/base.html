@@ -480,15 +480,19 @@
     </div>
     {% endif %}
 
-    <!-- Floating Scroll Actions (Tính giá & Về đầu trang) -->
+    <!-- Floating Scroll Actions (Nút Tính giá xuyên suốt website & Về đầu trang) -->
+    {% set calc_href = '/bao-gia' %}
+    {% if request.path.startswith('/san-pham/the-nhua-pvc') %}{% set calc_href = '/bao-gia?cat=pvc' %}
+    {% elif request.path.startswith('/san-pham/vo-dung-the') %}{% set calc_href = '/bao-gia?cat=holder' %}{% endif %}
     <div class="floating-scroll-actions" id="floatingScrollActions" aria-label="Thao tác nhanh">
-        <a href="/bao-gia" id="floatingCalcBtn" class="floating-action-btn floating-calc-btn" aria-label="Tính giá nhanh" title="Bảng tính báo giá nhanh">
-            <i data-lucide="calculator"></i>
-            <span>Tính giá</span>
-        </a>
         <button type="button" id="backToTopBtn" class="floating-action-btn floating-top-btn" aria-label="Cuộn về đầu trang" title="Về đầu trang">
-            <i data-lucide="arrow-up"></i>
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>
         </button>
+        <a href="{{ calc_href }}" id="floatingCalcBtn" class="floating-action-btn floating-calc-btn" data-magnetic aria-label="Tính giá nhanh" title="Bảng tính báo giá nhanh">
+            <span class="lg-fab-dot" aria-hidden="true"></span>
+            <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg>
+            <span class="btn-roll"><span>Tính giá nhanh</span><span>Báo giá ngay</span></span>
+        </a>
     </div>
 
     <!-- ===== ZALO SALES PICKER MODAL (Monochrome Liquid Glass) ===== -->
@@ -607,21 +611,31 @@
             checkHeaderScroll();
         }
 
-        // Floating Scroll Actions (Back to Top & Quick Calc)
+        // Floating Scroll Actions (Nút Tính giá xuyên suốt website & Về đầu trang)
         const floatingActions = document.getElementById('floatingScrollActions');
         const backToTopBtn = document.getElementById('backToTopBtn');
         const floatingCalcBtn = document.getElementById('floatingCalcBtn');
 
         if (floatingActions) {
             const toggleFloating = () => {
-                if (window.scrollY > 300 || window.location.search.includes('scroll=1')) {
-                    floatingActions.classList.add('visible');
+                if (window.scrollY > 320) {
+                    floatingActions.classList.add('show-top');
                 } else {
-                    floatingActions.classList.remove('visible');
+                    floatingActions.classList.remove('show-top');
                 }
             };
             window.addEventListener('scroll', toggleFloating, { passive: true });
             toggleFloating();
+
+            const calcSectionEl = document.getElementById('calculator');
+            if (calcSectionEl && 'IntersectionObserver' in window) {
+                const calcObserver = new IntersectionObserver((entries) => {
+                    entries.forEach((entry) => {
+                        floatingActions.classList.toggle('in-calculator', entry.isIntersecting);
+                    });
+                }, { threshold: 0.12 });
+                calcObserver.observe(calcSectionEl);
+            }
         }
 
         if (backToTopBtn) {
@@ -634,7 +648,7 @@
         if (floatingCalcBtn) {
             floatingCalcBtn.addEventListener('click', (e) => {
                 const calcEl = document.getElementById('calculator');
-                if (calcEl && window.location.pathname === '/bao-gia') {
+                if (calcEl) {
                     e.preventDefault();
                     calcEl.scrollIntoView({ behavior: 'smooth' });
                 }
