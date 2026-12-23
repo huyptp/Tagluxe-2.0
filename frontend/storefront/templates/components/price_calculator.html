@@ -1566,13 +1566,13 @@
     </div>
 
     <!-- Mobile Sticky Liquid Glass Price Dock -->
-    <div id="lgMobileCalcDock" class="lg-mobile-calc-dock tabular active" aria-label="Tóm tắt báo giá nhanh">
-        <div>
-            <div id="lgDockQty" style="font-size:11px; color:rgba(255,255,255,0.68);">Tổng dự kiến • 50 sợi</div>
-            <div id="lgDockTotal" style="font-size:19px; font-weight:800; line-height:1.15; color:#FFFFFF;">1.000.000 đ</div>
+    <div id="lgMobileCalcDock" class="lg-mobile-calc-dock tabular active" aria-label="Tra giá nhanh">
+        <div style="min-width:0;">
+            <div id="lgDockQty" class="lg-dock-sub">Báo giá nhanh • Từ 10 dây</div>
+            <div id="lgDockTotal" class="lg-dock-main">Bạn dự định in bao nhiêu dây?</div>
         </div>
-        <button type="button" class="btn-lg-white" style="padding:10px 15px; font-size:12.5px;" onclick="document.getElementById('btnSubmitForm').scrollIntoView({behavior:'smooth', block:'center'})">
-            Gửi báo giá →
+        <button type="button" id="lgDockCtaBtn" class="btn-lg-black lg-dock-cta" onclick="lgHandleMobileDockClick()">
+            Tra giá ngay →
         </button>
     </div>
 
@@ -2234,20 +2234,49 @@
         const totalText = data.is_custom_size ? 'Báo giá qua Zalo' : formatVND(data.total_price);
         if (totalEl) totalEl.textContent = totalText;
 
+        if (!window._lgDockInteractionBound) {
+            window._lgDockInteractionBound = true;
+            window._lgUserInteractedCalc = false;
+            const calcWrapEl = document.getElementById('calculator');
+            const markCalcInteracted = () => { window._lgUserInteractedCalc = true; };
+            if (calcWrapEl) {
+                calcWrapEl.addEventListener('pointerdown', markCalcInteracted, { once: true, passive: true });
+                calcWrapEl.addEventListener('input', markCalcInteracted, { once: true, passive: true });
+                calcWrapEl.addEventListener('change', markCalcInteracted, { once: true, passive: true });
+            }
+            window.lgHandleMobileDockClick = function() {
+                if (window._lgUserInteractedCalc) {
+                    const submitEl = document.getElementById('btnSubmitForm');
+                    if (submitEl) submitEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                } else {
+                    const calcSec = document.getElementById('calculator');
+                    if (calcSec) calcSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            };
+        }
+
+        const dockEl = document.getElementById('lgMobileCalcDock');
         const dockTotal = document.getElementById('lgDockTotal');
         const dockQty = document.getElementById('lgDockQty');
-        if (dockTotal) dockTotal.textContent = totalText;
-        if (dockQty && qtyEl) dockQty.textContent = 'Tổng dự kiến • ' + qtyEl.textContent;
+        const dockCta = document.getElementById('lgDockCtaBtn');
+        if (window._lgUserInteractedCalc) {
+            if (dockEl) dockEl.classList.add('has-quote');
+            if (dockTotal) dockTotal.textContent = totalText;
+            if (dockQty && qtyEl) dockQty.textContent = 'Tổng dự kiến • ' + qtyEl.textContent;
+            if (dockCta) dockCta.textContent = 'Gửi báo giá →';
+        }
         document.body.classList.add('has-calc-dock');
 
         const shipPerk = document.getElementById('ticketShippingPerk');
         if (shipPerk) {
             if (data.quantity >= 100) {
                 shipPerk.querySelector('span').textContent = 'Tặng phí vận chuyển nội thành TP.HCM (Đơn từ 100)';
-                shipPerk.style.color = '#ffffff';
+                shipPerk.style.color = '#050506';
+                shipPerk.style.fontWeight = '700';
             } else {
                 shipPerk.querySelector('span').textContent = 'Hỗ trợ đóng gói & giao hàng toàn quốc';
                 shipPerk.style.color = '';
+                shipPerk.style.fontWeight = '';
             }
         }
 
