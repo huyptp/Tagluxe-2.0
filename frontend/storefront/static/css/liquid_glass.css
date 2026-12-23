@@ -11,7 +11,7 @@
   --lg-subtle: #6E7078;
   --lg-white: #FFFFFF;
   --lg-paper: #BDCFC4;
-  --lg-silver-noise: url('/static/images/silver_grain.png?v=20261223_lg6');
+  --lg-silver-noise: url('/static/images/silver_grain.png?v=20261223_lg9');
   --lg-silver-sheen:
     radial-gradient(64% 48% at 14% 8%, rgba(244,255,248,0.88) 0%, rgba(244,255,248,0) 64%),
     radial-gradient(56% 50% at 86% 24%, rgba(24,64,42,0.22) 0%, rgba(24,64,42,0) 68%),
@@ -33,9 +33,9 @@
   --secondary-color: #0B0B0D;
   --text-main: #0B0B0D;
   --text-muted: #3A4740;
-  --bg-light: #BDCFC4;
-  --bg-white: #FFFFFF;
-  --border-color: rgba(0, 0, 0, 0.13);
+  --bg-light: transparent;
+  --bg-white: rgba(255, 255, 255, 0.68);
+  --border-color: rgba(0, 0, 0, 0.12);
 }
 
 html {
@@ -45,15 +45,15 @@ html {
 
 body {
   font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
-  background: var(--lg-silver-sheen);
-  background-attachment: fixed;
+  background: var(--lg-silver-sheen) !important;
+  background-attachment: fixed !important;
   color: var(--lg-ink);
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
   position: relative;
 }
 
-/* Global tactile silver-green matte grain layer across the entire page */
+/* Single unified tactile silver-green matte grain layer fixed across 100% of the entire site */
 body::before {
   content: "";
   position: fixed;
@@ -68,6 +68,10 @@ body::before {
 main, header, footer {
   position: relative;
   z-index: 1;
+  background: transparent;
+}
+section, .section, .bg-light {
+  background-color: transparent !important;
 }
 
 /* Guarantee zero stuck-invisible AOS sections */
@@ -83,6 +87,7 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
 .lg-stage {
   position: relative;
   overflow-x: clip;
+  background: transparent !important;
 }
 .lg-bg-light {
   position: absolute;
@@ -90,7 +95,7 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
   pointer-events: none;
   z-index: 0;
   overflow: hidden;
-  background: var(--lg-silver-sheen);
+  background: transparent !important;
 }
 .lg-stage > .container { position: relative; z-index: 2; }
 .lg-orb {
@@ -102,17 +107,17 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
 }
 .lg-orb-l1 {
   width: 540px; height: 540px; top: -120px; left: -100px;
-  background: radial-gradient(circle, rgba(246,255,249,0.94) 0%, rgba(206,232,216,0.52) 54%, transparent 74%);
+  background: radial-gradient(circle, rgba(246,255,249,0.68) 0%, rgba(206,232,216,0.3) 54%, transparent 74%);
   animation: lgDriftA 16s ease-in-out infinite alternate;
 }
 .lg-orb-l2 {
   width: 500px; height: 500px; top: 18%; right: -80px;
-  background: radial-gradient(circle, rgba(34,82,56,0.28) 0%, rgba(52,102,74,0.08) 50%, transparent 72%);
+  background: radial-gradient(circle, rgba(34,82,56,0.18) 0%, rgba(52,102,74,0.05) 50%, transparent 72%);
   animation: lgDriftB 19s ease-in-out infinite alternate;
 }
 .lg-orb-l3 {
   width: 440px; height: 440px; bottom: -140px; left: 32%;
-  background: radial-gradient(circle, rgba(240,252,244,0.88) 0%, rgba(136,184,154,0.34) 54%, transparent 74%);
+  background: radial-gradient(circle, rgba(240,252,244,0.64) 0%, rgba(136,184,154,0.22) 54%, transparent 74%);
   animation: lgDriftC 14s ease-in-out infinite alternate;
 }
 .lg-orb-d1 {
@@ -137,29 +142,10 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
   0% { transform: translate3d(0, 0, 0) scale(1); }
   100% { transform: translate3d(45px, -45px, 0) scale(1.1); }
 }
-/* Tactile bead-blasted anodized silver-gray matte grain overlay (clearly visible) */
-.lg-grain::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 1;
-  background-image: var(--lg-silver-noise);
-  background-repeat: repeat;
-  background-size: 220px 220px;
-  opacity: 0.64;
-}
+/* Global body::before provides seamless unbroken matte grain across all sections */
+.lg-grain::after,
 .lg-craft-sec::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 1;
-  background-image: var(--lg-silver-noise);
-  background-repeat: repeat;
-  background-size: 220px 220px;
-  opacity: 0.16;
-  mix-blend-mode: screen;
+  display: none !important;
 }
 
 /* ================= LIQUID GLASS SURFACES ================= */
@@ -760,20 +746,24 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
 }
 .lg-photo-bar {
   padding: 13px 16px;
-  background: linear-gradient(135deg, rgba(18,18,20,0.94) 0%, rgba(8,8,10,0.98) 100%);
-  border-top: 1px solid rgba(255,255,255,0.14);
-  color: var(--lg-white);
+  background: linear-gradient(135deg, rgba(255,255,255,0.84) 0%, rgba(244,252,247,0.66) 100%);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border-top: 1px solid rgba(255,255,255,0.9);
+  color: var(--lg-black);
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
 }
-.lg-photo-bar > div strong { display: block; font-size: 13px; font-weight: 700; color: var(--lg-white); }
-.lg-photo-bar > div span { display: block; font-size: 11px; color: rgba(255,255,255,0.76); }
+.lg-photo-bar > div strong { display: block; font-size: 13px; font-weight: 800; color: var(--lg-black); }
+.lg-photo-bar > div span { display: block; font-size: 11px; color: var(--lg-muted); }
 
-/* ================= LOOKBOOK MARQUEE RIBBON ================= */
+/* ================= LOOKBOOK MARQUEE RIBBON (FROSTED LIQUID GLASS) ================= */
 .lg-lookbook-strip {
-  background: var(--lg-black);
-  padding: 16px 0;
-  border-top: 1px solid rgba(255,255,255,0.1);
-  border-bottom: 1px solid rgba(255,255,255,0.1);
+  background: linear-gradient(180deg, rgba(255,255,255,0.36) 0%, rgba(244,252,247,0.24) 100%);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  padding: 15px 0;
+  border-top: 1px solid rgba(255,255,255,0.72);
+  border-bottom: 1px solid rgba(255,255,255,0.72);
   overflow: hidden;
 }
 .lg-marquee-track {
@@ -791,14 +781,15 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
   display: inline-flex; align-items: center; gap: 10px;
   padding: 7px 16px 7px 7px;
   border-radius: 999px;
-  background: rgba(255,255,255,0.08);
-  border: 1px solid rgba(255,255,255,0.15);
-  color: var(--lg-white);
-  font-size: 12.5px; font-weight: 600; white-space: nowrap;
+  background: linear-gradient(135deg, rgba(255,255,255,0.82), rgba(245,252,248,0.52));
+  border: 1px solid rgba(255,255,255,0.92);
+  box-shadow: inset 0 1px 0 #fff, 0 6px 16px rgba(0,0,0,0.06);
+  color: var(--lg-black);
+  font-size: 12.5px; font-weight: 700; white-space: nowrap;
 }
 .lg-m-pill img {
   width: 28px; height: 28px; border-radius: 50%; object-fit: cover;
-  border: 1px solid rgba(255,255,255,0.28);
+  border: 1px solid rgba(0,0,0,0.12);
 }
 
 /* ================= SECTION HEADERS ================= */
@@ -975,14 +966,16 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
 }
 
-/* ================= DARK LIQUID GLASS CRAFT & FULL ACCESSORIES SECTION ================= */
+/* ================= UNIFIED LIQUID GLASS CRAFT & FULL ACCESSORIES SECTION ================= */
 .lg-craft-sec {
-  background: var(--lg-black);
-  color: var(--lg-white);
-  padding: 80px 0;
+  background: transparent !important;
+  color: var(--lg-ink);
+  padding: 76px 0;
+  border-top: 1px solid rgba(255,255,255,0.48);
+  border-bottom: 1px solid rgba(255,255,255,0.48);
 }
-.lg-craft-sec .lg-sec-kicker { color: rgba(255,255,255,0.54); }
-.lg-craft-sec .lg-sec-h2 { color: var(--lg-white); }
+.lg-craft-sec .lg-sec-kicker { color: var(--lg-muted); }
+.lg-craft-sec .lg-sec-h2 { color: var(--lg-black); }
 .lg-craft-subhead {
   display: flex;
   align-items: center;
@@ -990,16 +983,16 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
   gap: 12px;
   margin-bottom: 16px;
   padding-bottom: 10px;
-  border-bottom: 1px solid rgba(255,255,255,0.12);
-  font-size: 13px;
-  font-weight: 700;
-  color: rgba(255,255,255,0.88);
+  border-bottom: 1px solid rgba(0,0,0,0.1);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--lg-black);
   flex-wrap: wrap;
 }
 .lg-craft-subhead span:last-child {
   font-size: 12px;
-  font-weight: 500;
-  color: rgba(255,255,255,0.52);
+  font-weight: 600;
+  color: var(--lg-muted);
 }
 .lg-craft-widths-grid {
   display: grid;
@@ -1026,12 +1019,15 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
   border-radius: 16px;
   overflow: hidden;
   background: #121214;
-  border: 1px solid rgba(255,255,255,0.14);
+  border: 1px solid rgba(255,255,255,0.75);
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.lg-craft-thumb.contain { background: var(--lg-white); }
+.lg-craft-thumb.contain {
+  background: rgba(255,255,255,0.92);
+  border: 1px solid rgba(0,0,0,0.06);
+}
 .lg-craft-thumb.square { aspect-ratio: 1 / 1; }
 .lg-craft-thumb img {
   width: 100%; height: 100%; object-fit: contain;
@@ -1042,10 +1038,10 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
 .lg-craft-num {
   position: absolute; top: 10px; left: 10px;
   padding: 4px 10px; border-radius: 999px;
-  background: rgba(5,5,6,0.78);
+  background: rgba(5,5,6,0.84);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255,255,255,0.24);
+  border: 1px solid rgba(255,255,255,0.28);
   color: var(--lg-white); font-size: 11px; font-weight: 700;
 }
 .lg-craft-price {
@@ -1057,8 +1053,8 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
   box-shadow: 0 4px 12px rgba(0,0,0,0.12);
 }
 .lg-craft-copy { padding: 15px 8px 8px; flex: 1; }
-.lg-craft-copy h3 { font-size: 16px; font-weight: 700; color: var(--lg-white); margin: 0; line-height: 1.3; }
-.lg-craft-copy p { font-size: 12.5px; color: rgba(255,255,255,0.68); margin: 6px 0 0 0; line-height: 1.55; }
+.lg-craft-copy h3 { font-size: 16px; font-weight: 800; color: var(--lg-black); margin: 0; line-height: 1.3; }
+.lg-craft-copy p { font-size: 12.5px; color: var(--lg-muted); margin: 6px 0 0 0; line-height: 1.55; }
 
 /* ================= PROCESS & TESTIMONIALS & FAQ (MONOCHROME LIQUID GLASS) ================= */
 .lg-process-grid {
@@ -1149,28 +1145,28 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
 .lg-zalo-card {
   border-radius: 26px;
   padding: 28px;
-  background: var(--lg-glass-dark-deep);
-  backdrop-filter: blur(28px);
-  -webkit-backdrop-filter: blur(28px);
-  border: 1px solid rgba(255,255,255,0.18);
-  box-shadow: var(--lg-spec-dark), 0 28px 64px rgba(0,0,0,0.24);
-  color: var(--lg-white);
+  background: var(--lg-glass-strong);
+  backdrop-filter: blur(28px) saturate(165%);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
+  border: 1px solid rgba(255,255,255,0.94);
+  box-shadow: var(--lg-spec-light), 0 24px 54px rgba(0,0,0,0.1);
+  color: var(--lg-ink);
 }
-.lg-zalo-card h3 { font-size: 22px; font-weight: 800; color: var(--lg-white); margin: 8px 0 6px; }
-.lg-zalo-card p { font-size: 13.5px; color: rgba(255,255,255,0.68); margin: 0; }
+.lg-zalo-card h3 { font-size: 22px; font-weight: 800; color: var(--lg-black); margin: 8px 0 6px; }
+.lg-zalo-card p { font-size: 13.5px; color: var(--lg-muted); margin: 0; }
 .lg-zalo-rows { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
 .lg-zalo-row {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 14px 16px; border-radius: 16px;
-  background: rgba(255,255,255,0.08);
-  border: 1px solid rgba(255,255,255,0.14);
-  text-decoration: none; color: var(--lg-white);
+  background: rgba(255,255,255,0.68);
+  border: 1px solid rgba(255,255,255,0.92);
+  text-decoration: none; color: var(--lg-black);
   transition: transform 0.35s var(--lg-spring), background 0.25s ease, border-color 0.25s ease;
 }
 .lg-zalo-row:hover {
   transform: translateY(-2px);
-  background: rgba(255,255,255,0.14);
-  border-color: rgba(255,255,255,0.34);
+  background: rgba(255,255,255,0.9);
+  border-color: rgba(0,0,0,0.2);
 }
 .lg-meta-card { margin-top: 16px; border-radius: 22px; padding: 20px 22px; }
 .lg-meta-row {
@@ -1216,22 +1212,14 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
 /* ================= CALCULATOR MONOCHROME LIQUID GLASS OVERRIDES ================= */
 #calculator.calc-section-wrap {
   position: relative;
-  background: var(--lg-silver-sheen) !important;
-  border-top: 1px solid rgba(0,0,0,0.09) !important;
-  border-bottom: 1px solid rgba(0,0,0,0.09) !important;
+  background: transparent !important;
+  border-top: 1px solid rgba(255,255,255,0.48) !important;
+  border-bottom: 1px solid rgba(255,255,255,0.48) !important;
   padding: 76px 0 92px !important;
   overflow-x: clip;
 }
 #calculator.calc-section-wrap::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  background-image: var(--lg-silver-noise);
-  background-repeat: repeat;
-  background-size: 220px 220px;
-  opacity: 0.64;
+  display: none !important;
 }
 #calculator.calc-section-wrap > .container {
   position: relative;
@@ -1414,19 +1402,39 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
   border-color: rgba(255,255,255,0.25) !important;
 }
 
-/* RIGHT TICKET: DARK LIQUID GLASS RECEIPT */
-#calculator .calc-ticket-sticky { top: 90px !important; }
-#calculator .cost-summary-card {
-  background: var(--lg-glass-dark-deep) !important;
-  backdrop-filter: blur(30px) saturate(160%);
-  -webkit-backdrop-filter: blur(30px) saturate(160%);
-  border: 1px solid rgba(255,255,255,0.18) !important;
-  border-radius: 26px !important;
-  box-shadow: var(--lg-spec-dark), 0 30px 70px rgba(0,0,0,0.3) !important;
+/* RIGHT TICKET: UNIFIED FROSTED LIQUID GLASS RECEIPT */
+#calculator .addon-toggle-card {
+  background: rgba(255,255,255,0.62) !important;
+  border: 1.5px solid rgba(255,255,255,0.9) !important;
+  border-radius: 16px !important;
+  box-shadow: inset 0 1px 0 #fff, 0 6px 16px rgba(0,0,0,0.04) !important;
+}
+#calculator .addon-toggle-card.selected {
+  background: var(--lg-black) !important;
+  border-color: var(--lg-black) !important;
   color: var(--lg-white) !important;
 }
+#calculator .addon-toggle-card.selected .addon-name,
+#calculator .addon-toggle-card.selected .addon-desc {
+  color: var(--lg-white) !important;
+}
+#calculator .addon-toggle-card.selected .addon-price-pill {
+  background: rgba(255,255,255,0.2) !important;
+  color: var(--lg-white) !important;
+  border-color: rgba(255,255,255,0.28) !important;
+}
+#calculator .calc-ticket-sticky { top: 90px !important; }
+#calculator .cost-summary-card {
+  background: var(--lg-glass-strong) !important;
+  backdrop-filter: blur(30px) saturate(165%);
+  -webkit-backdrop-filter: blur(30px) saturate(165%);
+  border: 1px solid rgba(255,255,255,0.94) !important;
+  border-radius: 26px !important;
+  box-shadow: var(--lg-spec-light), 0 26px 60px rgba(0,0,0,0.12) !important;
+  color: var(--lg-ink) !important;
+}
 #calculator .summary-header-bar {
-  border-bottom: 1px solid rgba(255,255,255,0.12) !important;
+  border-bottom: 1px solid rgba(0,0,0,0.09) !important;
 }
 #calculator .summary-header-bar,
 #calculator .summary-header-bar h3,
@@ -1434,16 +1442,16 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
 #calculator .summary-header-bar span,
 #calculator .summary-header-title,
 #calculator .summary-title {
-  color: var(--lg-white) !important;
+  color: var(--lg-black) !important;
 }
 #calculator .summary-cat-pill {
-  background: rgba(255,255,255,0.12) !important;
-  color: var(--lg-white) !important;
-  border: 1px solid rgba(255,255,255,0.2) !important;
+  background: rgba(0,0,0,0.07) !important;
+  color: var(--lg-black) !important;
+  border: 1px solid rgba(0,0,0,0.12) !important;
 }
 #calculator .calc-preview-card {
-  background: rgba(255,255,255,0.06) !important;
-  border: 1px solid rgba(255,255,255,0.14) !important;
+  background: rgba(255,255,255,0.62) !important;
+  border: 1px solid rgba(255,255,255,0.92) !important;
   border-radius: 18px !important;
 }
 #calculator .calc-preview-img-wrap {
@@ -1462,6 +1470,10 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
   object-fit: contain !important;
   display: block !important;
 }
+#calculator .calc-acc-card {
+  background: rgba(255,255,255,0.78) !important;
+  border: 1px solid rgba(0,0,0,0.08) !important;
+}
 #calculator .calc-acc-img-box {
   aspect-ratio: 1 / 1 !important;
   height: auto !important;
@@ -1478,59 +1490,60 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
   display: block !important;
 }
 #calculator .calc-preview-info-strip {
-  background: rgba(255,255,255,0.05) !important;
-  border-top: 1px solid rgba(255,255,255,0.12) !important;
-  color: var(--lg-white) !important;
+  background: rgba(255,255,255,0.52) !important;
+  border-top: 1px solid rgba(0,0,0,0.08) !important;
+  color: var(--lg-ink) !important;
 }
 #calculator .calc-preview-tabs {
-  background: rgba(255,255,255,0.08) !important;
-  border-bottom: 1px solid rgba(255,255,255,0.1) !important;
+  background: rgba(0,0,0,0.05) !important;
+  border-bottom: 1px solid rgba(0,0,0,0.08) !important;
 }
-#calculator .calc-ptab-btn { color: rgba(255,255,255,0.68) !important; }
+#calculator .calc-ptab-btn { color: var(--lg-muted) !important; }
 #calculator .calc-ptab-btn.active {
-  background: var(--lg-white) !important;
-  color: var(--lg-black) !important;
-}
-#calculator .calc-preview-spec-title { color: var(--lg-white) !important; }
-#calculator .calc-preview-caption { color: rgba(255,255,255,0.68) !important; }
-#calculator .calc-preview-tag-mini {
-  background: rgba(255,255,255,0.14) !important;
+  background: var(--lg-black) !important;
   color: var(--lg-white) !important;
-  border-color: rgba(255,255,255,0.2) !important;
+}
+#calculator .calc-preview-spec-title { color: var(--lg-black) !important; }
+#calculator .calc-preview-caption { color: var(--lg-muted) !important; }
+#calculator .calc-preview-tag-mini {
+  background: rgba(0,0,0,0.07) !important;
+  color: var(--lg-black) !important;
+  border-color: rgba(0,0,0,0.12) !important;
 }
 #calculator .summary-specs-block {
-  border-top: 1px solid rgba(255,255,255,0.1) !important;
-  border-bottom: 1px solid rgba(255,255,255,0.12) !important;
+  border-top: 1px solid rgba(0,0,0,0.08) !important;
+  border-bottom: 1px solid rgba(0,0,0,0.09) !important;
 }
-#calculator .s-label { color: rgba(255,255,255,0.62) !important; }
-#calculator .s-val { color: var(--lg-white) !important; }
-#calculator #ticketVat { color: var(--lg-white) !important; }
+#calculator .s-label { color: var(--lg-muted) !important; }
+#calculator .s-val { color: var(--lg-black) !important; }
+#calculator #ticketVat { color: var(--lg-black) !important; }
 #calculator .summary-total-box {
-  background: rgba(255,255,255,0.08) !important;
-  border: 1px solid rgba(255,255,255,0.18) !important;
+  background: rgba(255,255,255,0.72) !important;
+  border: 1px solid rgba(255,255,255,0.95) !important;
+  box-shadow: inset 0 1px 0 #fff, 0 8px 20px rgba(0,0,0,0.06) !important;
   border-radius: 18px !important;
 }
-#calculator .total-box-lbl { color: rgba(255,255,255,0.68) !important; }
-#calculator .total-box-amount { color: var(--lg-white) !important; font-variant-numeric: tabular-nums; }
+#calculator .total-box-lbl { color: var(--lg-muted) !important; }
+#calculator .total-box-amount { color: var(--lg-black) !important; font-variant-numeric: tabular-nums; }
 #calculator .total-discount-tag {
-  background: rgba(255,255,255,0.14) !important;
-  color: var(--lg-white) !important;
-  border: 1px solid rgba(255,255,255,0.2) !important;
+  background: rgba(0,0,0,0.07) !important;
+  color: var(--lg-black) !important;
+  border: 1px solid rgba(0,0,0,0.12) !important;
 }
-#calculator .summary-benefits li { color: rgba(255,255,255,0.78) !important; }
-#calculator .summary-benefits svg { stroke: var(--lg-white) !important; }
+#calculator .summary-benefits li { color: var(--lg-ink-soft) !important; }
+#calculator .summary-benefits svg { stroke: var(--lg-black) !important; }
 #calculator .btn-corporate-submit {
   border-radius: 999px !important;
-  background: linear-gradient(180deg, #FFFFFF 0%, #ECECEF 100%) !important;
-  color: var(--lg-black) !important;
-  border: 1px solid rgba(255,255,255,0.95) !important;
-  box-shadow: inset 0 1px 0 #fff, 0 12px 30px rgba(0,0,0,0.34) !important;
+  background: linear-gradient(180deg, #1E1E22 0%, #050506 100%) !important;
+  color: var(--lg-white) !important;
+  border: 1px solid rgba(255,255,255,0.22) !important;
+  box-shadow: inset 0 1px 0.5px rgba(255,255,255,0.32), 0 12px 28px rgba(0,0,0,0.22) !important;
   transition: transform 0.35s var(--lg-spring), box-shadow 0.35s var(--lg-spring) !important;
 }
-#calculator .btn-corporate-submit svg { stroke: var(--lg-black) !important; }
+#calculator .btn-corporate-submit svg { stroke: var(--lg-white) !important; }
 #calculator .btn-corporate-submit:hover {
   transform: translateY(-2px);
-  box-shadow: 0 18px 38px rgba(255,255,255,0.2), 0 8px 20px rgba(0,0,0,0.4) !important;
+  box-shadow: inset 0 1px 1px rgba(255,255,255,0.42), 0 18px 36px rgba(0,0,0,0.3) !important;
 }
 #calculator .btn-corporate-submit:active { transform: scale(0.97); }
 #calculator .calc-txt-input, #calculator .calc-txt-area {
@@ -1564,14 +1577,38 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
   gap: 10px;
 }
 
-/* ================= FOOTER (PURE MONOCHROME) ================= */
+/* ================= FOOTER (UNIFIED FROSTED LIQUID GLASS) ================= */
 .footer {
-  background: var(--lg-black) !important;
-  color: var(--lg-white) !important;
-  border-top: 1px solid rgba(255,255,255,0.1);
+  background: linear-gradient(180deg, rgba(255,255,255,0.44) 0%, rgba(235,247,240,0.72) 100%) !important;
+  backdrop-filter: blur(26px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(165%) !important;
+  color: var(--lg-ink) !important;
+  border-top: 1px solid rgba(255,255,255,0.86) !important;
+  box-shadow: inset 0 1px 0 #fff;
 }
-.footer a { color: rgba(255,255,255,0.78); transition: color 0.2s ease, transform 0.25s var(--lg-spring); }
-.footer a:hover { color: var(--lg-white); }
+.footer h2, .footer h3, .footer strong {
+  color: var(--lg-black) !important;
+}
+.footer p {
+  color: var(--lg-ink-soft) !important;
+  opacity: 0.92 !important;
+}
+.footer a {
+  color: var(--lg-ink-soft) !important;
+  transition: color 0.2s ease, transform 0.25s var(--lg-spring);
+}
+.footer a:hover {
+  color: var(--lg-black) !important;
+  transform: translateX(2px);
+}
+.footer a svg, .footer a i {
+  color: var(--lg-black) !important;
+  stroke: var(--lg-black) !important;
+}
+.footer-bottom {
+  border-top: 1px solid rgba(0,0,0,0.09) !important;
+  color: var(--lg-muted) !important;
+}
 
 /* ================= ZALO PICKER MODAL (LIQUID GLASS) ================= */
 #zaloPickerModal {

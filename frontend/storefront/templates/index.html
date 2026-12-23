@@ -178,7 +178,7 @@
                             <strong>Dây đeo Satin in chuyển nhiệt</strong>
                             <span>Màu sắc nét • Móc cua xoay 360°</span>
                         </div>
-                        <a href="/bao-gia" class="btn-lg-white" style="padding:8px 14px; font-size:12px;">
+                        <a href="/bao-gia" class="btn-lg-black" style="padding:8px 14px; font-size:12px;">
                             <span class="btn-roll"><span>Báo giá</span><span>Báo giá</span></span>
                         </a>
                     </div>
@@ -407,7 +407,7 @@
     </div>
 </section>
 
-<!-- ===== DARK LIQUID GLASS: CẬN CẢNH CHẤT LIỆU & TRỌN BỘ PHỤ KIỆN ===== -->
+<!-- ===== UNIFIED LIQUID GLASS: CẬN CẢNH CHẤT LIỆU & TRỌN BỘ PHỤ KIỆN ===== -->
 {% set raw_accs = accessory_catalog.get('raw_list', []) if accessory_catalog else [] %}
 {% set all_lanyard_accs = [] %}
 {% for a in raw_accs %}
@@ -419,19 +419,21 @@
 {% set img_w20 = (demo_cfg.get('lanyard_20', {}).get('image') if demo_cfg else '') or url_for('static', filename='uploads/demo_lanyard_20_71df0b6c.jpg') %}
 {% set img_w25 = (demo_cfg.get('lanyard_25', {}).get('image') if demo_cfg else '') or url_for('static', filename='uploads/demo_lanyard_25_efd92cb3.jpg') %}
 
-<section id="chat-lieu" class="lg-stage lg-craft-sec" aria-label="Cận cảnh chất liệu và trọn bộ phụ kiện TagLuxe">
-    <div class="lg-orb lg-orb-d1"></div>
-    <div class="lg-orb lg-orb-d2"></div>
+<section id="chat-lieu" class="lg-stage lg-grain lg-craft-sec" aria-label="Cận cảnh chất liệu và trọn bộ phụ kiện TagLuxe">
+    <div class="lg-bg-light">
+        <div class="lg-orb lg-orb-l1" style="top:-80px; left:6%;"></div>
+        <div class="lg-orb lg-orb-l3" style="bottom:-120px; right:8%; left:auto;"></div>
+    </div>
     <div class="container">
         <div class="lg-sec-head">
             <div>
                 <div class="lg-sec-kicker">02 / Cận cảnh chất liệu &amp; trọn bộ phụ kiện</div>
                 <h2 class="lg-sec-h2">Bản Dây &amp; Trọn Bộ {{ all_lanyard_accs|length }} Phụ Kiện Tại Xưởng</h2>
-                <p style="font-size:14.5px; color:rgba(255,255,255,0.68); margin:8px 0 0 0; max-width:580px;">Ảnh chụp thực tế từ kho TagLuxe — hiển thị trọn vẹn từng bản rộng dây Satin và đầy đủ các tùy chọn phụ kiện phối kèm.</p>
+                <p class="lg-sec-sub" style="max-width:580px;">Ảnh chụp thực tế từ kho TagLuxe — hiển thị trọn vẹn từng bản rộng dây Satin và đầy đủ các tùy chọn phụ kiện phối kèm.</p>
             </div>
-            <a href="/bao-gia" class="btn-lg-white" data-magnetic>
+            <a href="/bao-gia" class="btn-lg-black" data-magnetic>
                 <span class="btn-roll"><span>Phối phụ kiện &amp; tính giá</span><span>Phối phụ kiện &amp; tính giá</span></span>
-                <span>→</span>
+                <span class="btn-arrow-pill">→</span>
             </a>
         </div>
 
@@ -441,7 +443,7 @@
             <span>Tỉ lệ chụp thật 4:3</span>
         </div>
         <div class="lg-craft-widths-grid">
-            <div class="lg-dark lg-craft-card" data-glare>
+            <div class="lg-surface lg-craft-card" data-glare>
                 <div class="lg-craft-thumb">
                     <img src="{{ img_w15 }}?v={{ asset_v }}" alt="Dây đeo thẻ bản 1.5 cm TagLuxe" loading="lazy">
                     <span class="lg-craft-num">1.5 cm</span>
@@ -451,7 +453,7 @@
                     <p>Gọn nhẹ, tinh tế, phù hợp dây sự kiện, thẻ sinh viên hoặc logo chữ tối giản.</p>
                 </div>
             </div>
-            <div class="lg-dark lg-craft-card" data-glare>
+            <div class="lg-surface lg-craft-card" data-glare>
                 <div class="lg-craft-thumb">
                     <img src="{{ img_w20 }}?v={{ asset_v }}" alt="Dây đeo thẻ bản 2.0 cm chuẩn TagLuxe" loading="lazy">
                     <span class="lg-craft-num">2.0 cm • Chuẩn</span>
@@ -461,7 +463,7 @@
                     <p>Cân đối nhất giữa độ nổi bật logo và cảm giác đeo êm ái cho doanh nghiệp &amp; CLB.</p>
                 </div>
             </div>
-            <div class="lg-dark lg-craft-card" data-glare>
+            <div class="lg-surface lg-craft-card" data-glare>
                 <div class="lg-craft-thumb">
                     <img src="{{ img_w25 }}?v={{ asset_v }}" alt="Dây đeo thẻ bản 2.5 cm to bản TagLuxe" loading="lazy">
                     <span class="lg-craft-num">2.5 cm</span>
@@ -483,7 +485,7 @@
             {% for acc in all_lanyard_accs %}
             {% set acc_img = acc.get('image') or acc.get('image_url') %}
             {% set acc_price = acc.get('price', 0)|int %}
-            <div class="lg-dark lg-craft-card" data-glare>
+            <div class="lg-surface lg-craft-card" data-glare>
                 <div class="lg-craft-thumb contain square">
                     {% if acc_img %}
                     <img src="{{ acc_img }}{% if '?' not in acc_img %}?v={{ asset_v }}{% endif %}" alt="{{ acc.get('title') or acc.get('name') }}" loading="lazy">
@@ -569,7 +571,7 @@
 
 <!-- ===== TESTIMONIALS ===== -->
 {% if page_section == 'home' %}
-<section id="danh-gia" class="lg-stage lg-grain lg-sec" style="border-top:1px solid rgba(0,0,0,0.07);" aria-label="Đánh giá khách hàng TagLuxe">
+<section id="danh-gia" class="lg-stage lg-grain lg-sec" aria-label="Đánh giá khách hàng TagLuxe">
     <div class="lg-bg-light"></div>
     <div class="container">
         <div class="lg-sec-head">
@@ -678,8 +680,8 @@
 
         <div class="lg-contact-grid">
             <div>
-                <div class="lg-zalo-card">
-                    <div class="lg-sec-kicker" style="color:rgba(255,255,255,0.54);">Phản hồi nhanh nhất</div>
+                <div class="lg-surface lg-zalo-card" data-glare>
+                    <div class="lg-sec-kicker">Phản hồi nhanh nhất</div>
                     <h3>Tư Vấn Trực Tiếp Qua Zalo</h3>
                     <p>Nhắn trực tiếp để gửi file logo, xem ảnh mẫu thực tế theo ngành và nhận báo giá chính xác.</p>
                     <div class="lg-zalo-rows">
@@ -688,20 +690,20 @@
                                 {{ zalo_svg }}
                                 <div>
                                     <strong style="display:block; font-size:14.5px;">Zalo Quốc Huy</strong>
-                                    <span class="tabular" style="font-size:13px; color:rgba(255,255,255,0.74);">0343 019 097</span>
+                                    <span class="tabular" style="font-size:13px; color:var(--lg-muted);">0343 019 097</span>
                                 </div>
                             </div>
-                            <span class="btn-lg-white" style="padding:8px 14px; font-size:12px;">Nhắn Zalo →</span>
+                            <span class="btn-lg-black" style="padding:8px 14px; font-size:12px;">Nhắn Zalo →</span>
                         </a>
                         <a class="lg-zalo-row" href="https://zalo.me/0355314012" target="_blank" rel="noopener">
                             <div style="display:flex; align-items:center; gap:12px;">
                                 {{ zalo_svg }}
                                 <div>
                                     <strong style="display:block; font-size:14.5px;">Zalo Thanh Thảo</strong>
-                                    <span class="tabular" style="font-size:13px; color:rgba(255,255,255,0.74);">0355 314 012</span>
+                                    <span class="tabular" style="font-size:13px; color:var(--lg-muted);">0355 314 012</span>
                                 </div>
                             </div>
-                            <span class="btn-lg-white" style="padding:8px 14px; font-size:12px;">Nhắn Zalo →</span>
+                            <span class="btn-lg-black" style="padding:8px 14px; font-size:12px;">Nhắn Zalo →</span>
                         </a>
                     </div>
                 </div>
