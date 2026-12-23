@@ -7,30 +7,35 @@
   --lg-black: #050506;
   --lg-ink: #0B0B0D;
   --lg-ink-soft: #1C1C1F;
-  --lg-muted: #5C5C62;
-  --lg-subtle: #8E8E93;
+  --lg-muted: #45464C;
+  --lg-subtle: #6E7078;
   --lg-white: #FFFFFF;
-  --lg-paper: #D6D8DD;
-  --lg-silver-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
-  --lg-glass-light: linear-gradient(135deg, rgba(255,255,255,0.74) 0%, rgba(255,255,255,0.44) 100%);
-  --lg-glass-strong: linear-gradient(135deg, rgba(255,255,255,0.88) 0%, rgba(255,255,255,0.6) 100%);
+  --lg-paper: #BDCAD7;
+  --lg-silver-noise: url('/static/images/silver_grain.png?v=20261223_lg5');
+  --lg-silver-sheen:
+    radial-gradient(64% 48% at 14% 8%, rgba(244,249,255,0.88) 0%, rgba(244,249,255,0) 64%),
+    radial-gradient(56% 50% at 86% 24%, rgba(30,54,82,0.22) 0%, rgba(30,54,82,0) 68%),
+    radial-gradient(52% 48% at 50% 86%, rgba(235,244,252,0.68) 0%, rgba(235,244,252,0) 70%),
+    linear-gradient(128deg, #D5E0EB 0%, #B0C3D6 28%, #E1EBF4 52%, #9FB6CC 78%, #C3D3E2 100%);
+  --lg-glass-light: linear-gradient(135deg, rgba(255,255,255,0.70) 0%, rgba(246,250,255,0.36) 100%);
+  --lg-glass-strong: linear-gradient(135deg, rgba(255,255,255,0.84) 0%, rgba(245,249,255,0.54) 100%);
   --lg-glass-dark: linear-gradient(135deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.03) 100%);
   --lg-glass-dark-deep: linear-gradient(145deg, rgba(22,22,25,0.88) 0%, rgba(6,6,8,0.95) 100%);
-  --lg-spec-light: inset 0 1px 0.5px rgba(255,255,255,0.96), inset 1px 0 0 rgba(255,255,255,0.58), inset 0 -1px 0 rgba(0,0,0,0.08);
+  --lg-spec-light: inset 0 1px 0.5px rgba(255,255,255,0.96), inset 1px 0 0 rgba(255,255,255,0.62), inset 0 -1px 0 rgba(0,0,0,0.09);
   --lg-spec-dark: inset 0 1px 0.5px rgba(255,255,255,0.28), inset 1px 0 0 rgba(255,255,255,0.12), inset 0 -1px 0 rgba(0,0,0,0.5);
   --lg-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --lg-bounce: cubic-bezier(0.34, 1.45, 0.64, 1);
 
-  /* Override legacy variables cleanly into strict monochrome silver-gray */
+  /* Override legacy variables cleanly into strict monochrome over silver-blue */
   --primary-color: #050506;
   --primary-light: #262629;
   --primary-dark: #000000;
   --secondary-color: #0B0B0D;
   --text-main: #0B0B0D;
-  --text-muted: #4A4A50;
-  --bg-light: #D6D8DD;
+  --text-muted: #3D4550;
+  --bg-light: #BDCAD7;
   --bg-white: #FFFFFF;
-  --border-color: rgba(0, 0, 0, 0.12);
+  --border-color: rgba(0, 0, 0, 0.13);
 }
 
 html {
@@ -40,10 +45,7 @@ html {
 
 body {
   font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
-  background:
-    radial-gradient(75% 55% at 15% 8%, rgba(255,255,255,0.58) 0%, rgba(255,255,255,0) 65%),
-    radial-gradient(60% 50% at 88% 22%, rgba(0,0,0,0.09) 0%, rgba(0,0,0,0) 68%),
-    linear-gradient(135deg, #E2E4E9 0%, #D1D4DA 45%, #DDE0E5 78%, #C9CCD3 100%);
+  background: var(--lg-silver-sheen);
   background-attachment: fixed;
   color: var(--lg-ink);
   -webkit-font-smoothing: antialiased;
@@ -51,7 +53,7 @@ body {
   position: relative;
 }
 
-/* Global tactile silver matte grain layer across the entire page */
+/* Global tactile silver-blue matte grain layer across the entire page */
 body::before {
   content: "";
   position: fixed;
@@ -59,9 +61,9 @@ body::before {
   pointer-events: none;
   z-index: 0;
   background-image: var(--lg-silver-noise);
-  background-size: 180px 180px;
-  opacity: 0.22;
-  mix-blend-mode: overlay;
+  background-repeat: repeat;
+  background-size: 220px 220px;
+  opacity: 0.64;
 }
 main, header, footer {
   position: relative;
@@ -77,7 +79,7 @@ main, header, footer {
 .tabular { font-variant-numeric: tabular-nums; }
 section[id], div[id="calculator"] { scroll-margin-top: 96px; }
 
-/* ================= AMBIENT LIQUID SILVER-GRAY MATTE BACKDROP ================= */
+/* ================= AMBIENT LIQUID SILVER-BLUE MATTE BACKDROP ================= */
 .lg-stage {
   position: relative;
   overflow-x: clip;
@@ -88,11 +90,7 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
   pointer-events: none;
   z-index: 0;
   overflow: hidden;
-  background:
-    radial-gradient(62% 52% at 16% 10%, rgba(255,255,255,0.72) 0%, rgba(214,216,221,0) 68%),
-    radial-gradient(52% 48% at 86% 26%, rgba(0,0,0,0.11) 0%, rgba(0,0,0,0) 70%),
-    radial-gradient(48% 48% at 50% 88%, rgba(255,255,255,0.45) 0%, rgba(0,0,0,0) 72%),
-    linear-gradient(135deg, #E1E3E8 0%, #D2D5DB 46%, #DCDFE4 78%, #CBCDD4 100%);
+  background: var(--lg-silver-sheen);
 }
 .lg-stage > .container { position: relative; z-index: 2; }
 .lg-orb {
@@ -103,18 +101,18 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
   will-change: transform;
 }
 .lg-orb-l1 {
-  width: 520px; height: 520px; top: -120px; left: -100px;
-  background: radial-gradient(circle, rgba(255,255,255,0.92) 0%, rgba(225,227,232,0.45) 55%, transparent 75%);
+  width: 540px; height: 540px; top: -120px; left: -100px;
+  background: radial-gradient(circle, rgba(248,252,255,0.94) 0%, rgba(212,226,240,0.52) 54%, transparent 74%);
   animation: lgDriftA 16s ease-in-out infinite alternate;
 }
 .lg-orb-l2 {
-  width: 480px; height: 480px; top: 18%; right: -80px;
-  background: radial-gradient(circle, rgba(0,0,0,0.16) 0%, rgba(0,0,0,0.04) 50%, transparent 72%);
+  width: 500px; height: 500px; top: 18%; right: -80px;
+  background: radial-gradient(circle, rgba(46,78,112,0.28) 0%, rgba(62,96,132,0.08) 50%, transparent 72%);
   animation: lgDriftB 19s ease-in-out infinite alternate;
 }
 .lg-orb-l3 {
-  width: 420px; height: 420px; bottom: -140px; left: 32%;
-  background: radial-gradient(circle, rgba(255,255,255,0.82) 0%, rgba(155,158,166,0.28) 55%, transparent 75%);
+  width: 440px; height: 440px; bottom: -140px; left: 32%;
+  background: radial-gradient(circle, rgba(242,248,255,0.88) 0%, rgba(142,170,198,0.34) 54%, transparent 74%);
   animation: lgDriftC 14s ease-in-out infinite alternate;
 }
 .lg-orb-d1 {
@@ -139,7 +137,7 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
   0% { transform: translate3d(0, 0, 0) scale(1); }
   100% { transform: translate3d(45px, -45px, 0) scale(1.1); }
 }
-/* Fine bead-blasted anodized silver-gray matte grain overlay */
+/* Tactile bead-blasted anodized silver-gray matte grain overlay (clearly visible) */
 .lg-grain::after {
   content: "";
   position: absolute;
@@ -147,9 +145,9 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
   pointer-events: none;
   z-index: 1;
   background-image: var(--lg-silver-noise);
-  background-size: 160px 160px;
-  opacity: 0.28;
-  mix-blend-mode: soft-light;
+  background-repeat: repeat;
+  background-size: 220px 220px;
+  opacity: 0.64;
 }
 .lg-craft-sec::after {
   content: "";
@@ -158,8 +156,9 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
   pointer-events: none;
   z-index: 1;
   background-image: var(--lg-silver-noise);
-  background-size: 160px 160px;
-  opacity: 0.09;
+  background-repeat: repeat;
+  background-size: 220px 220px;
+  opacity: 0.16;
   mix-blend-mode: screen;
 }
 
@@ -169,8 +168,8 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
   background: var(--lg-glass-light);
   backdrop-filter: blur(26px) saturate(165%);
   -webkit-backdrop-filter: blur(26px) saturate(165%);
-  border: 1px solid rgba(255,255,255,0.88);
-  box-shadow: var(--lg-spec-light), 0 20px 48px rgba(0,0,0,0.09), 0 2px 6px rgba(0,0,0,0.04);
+  border: 1px solid rgba(255,255,255,0.92);
+  box-shadow: var(--lg-spec-light), 0 22px 50px rgba(0,0,0,0.11), 0 2px 6px rgba(0,0,0,0.05);
   transition: transform 0.45s var(--lg-spring), box-shadow 0.45s var(--lg-spring), border-color 0.35s ease;
 }
 .lg-surface::before {
@@ -1019,12 +1018,9 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
 /* ================= CALCULATOR MONOCHROME LIQUID GLASS OVERRIDES ================= */
 #calculator.calc-section-wrap {
   position: relative;
-  background:
-    radial-gradient(62% 52% at 15% 14%, rgba(255,255,255,0.7) 0%, transparent 68%),
-    radial-gradient(50% 45% at 88% 30%, rgba(0,0,0,0.1) 0%, transparent 70%),
-    linear-gradient(135deg, #E1E3E8 0%, #D2D5DB 46%, #DCDFE4 78%, #CBCDD4 100%) !important;
-  border-top: 1px solid rgba(0,0,0,0.08) !important;
-  border-bottom: 1px solid rgba(0,0,0,0.08) !important;
+  background: var(--lg-silver-sheen) !important;
+  border-top: 1px solid rgba(0,0,0,0.09) !important;
+  border-bottom: 1px solid rgba(0,0,0,0.09) !important;
   padding: 76px 0 92px !important;
   overflow-x: clip;
 }
@@ -1035,9 +1031,9 @@ section[id], div[id="calculator"] { scroll-margin-top: 96px; }
   pointer-events: none;
   z-index: 0;
   background-image: var(--lg-silver-noise);
-  background-size: 160px 160px;
-  opacity: 0.28;
-  mix-blend-mode: soft-light;
+  background-repeat: repeat;
+  background-size: 220px 220px;
+  opacity: 0.64;
 }
 #calculator.calc-section-wrap > .container {
   position: relative;
