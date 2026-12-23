@@ -339,125 +339,166 @@
             </a>
         </div>
 
-        <!-- Horizontal Lookbook Rail of real lanyard samples -->
+        <!-- Auto-Scrolling Lookbook Marquee of real lanyard samples -->
         {% if lanyard_photos %}
         <div class="lg-gallery-rail-wrap">
             <div class="lg-gallery-rail-head">
-                <h3>Bộ sưu tập {{ lanyard_photos|length }} mẫu dây đeo đã sản xuất</h3>
+                <div class="lg-rail-title-group">
+                    <h3>Bộ sưu tập {{ lanyard_photos|length }} mẫu dây đeo đã sản xuất</h3>
+                    <span class="lg-rail-hint">Tự động chạy • Rê chuột để tạm dừng</span>
+                </div>
                 <a href="{{ product_path(lanyards[0].id if lanyards else 'lan-1') }}" style="font-size:13px; font-weight:700; color:#050506; text-decoration:none;">Xem chi tiết →</a>
             </div>
-            <div class="lg-gallery-rail gallery-scroll-box">
-                {% for photo in lanyard_photos %}
-                <a href="{{ product_path(photo.product_id) }}" class="lg-rail-card" aria-label="Mẫu dây đeo số {{ loop.index }}">
-                    <div class="lg-rail-media">
-                        <img src="{{ url_for('static', filename='uploads/' + photo.img) }}?v={{ asset_v }}"
-                             alt="Mẫu dây đeo thẻ số {{ loop.index }} - TagLuxe" loading="lazy">
-                    </div>
-                    <div class="lg-rail-cap">
-                        <span>Mẫu #{{ '%02d'|format(loop.index) }}</span>
-                        <span>→</span>
-                    </div>
-                </a>
-                {% endfor %}
+            <div class="lg-rail-marquee" aria-label="Danh sách mẫu dây đeo thực tế tự động chạy">
+                <div class="lg-rail-track" style="--rail-duration: {{ [lanyard_photos|length * 2.2, 34]|max }}s;">
+                    {% for copy_idx in range(2) %}
+                    {% for photo in lanyard_photos %}
+                    <a href="{{ product_path(photo.product_id) }}" class="lg-rail-card" {% if copy_idx == 1 %}aria-hidden="true" tabindex="-1"{% else %}aria-label="Mẫu dây đeo số {{ loop.index }}"{% endif %}>
+                        <div class="lg-rail-media">
+                            <img src="{{ url_for('static', filename='uploads/' + photo.img) }}?v={{ asset_v }}"
+                                 alt="Mẫu dây đeo thẻ số {{ loop.index }} - TagLuxe" loading="lazy">
+                        </div>
+                        <div class="lg-rail-cap">
+                            <span>Mẫu #{{ '%02d'|format(loop.index) }}</span>
+                            <span>→</span>
+                        </div>
+                    </a>
+                    {% endfor %}
+                    {% endfor %}
+                </div>
             </div>
         </div>
         {% endif %}
 
         {% if page_section == 'products' and (pvc_imgs or holder_demo_cards or holder_imgs) %}
+        {% set pvc_holder_count = (pvc_imgs|length) + (holder_demo_cards|length) %}
         <div class="lg-gallery-rail-wrap">
             <div class="lg-gallery-rail-head">
-                <h3>Mẫu thẻ nhựa PVC &amp; vỏ đựng thẻ thực tế</h3>
+                <div class="lg-rail-title-group">
+                    <h3>Mẫu thẻ nhựa PVC &amp; vỏ đựng thẻ thực tế</h3>
+                    <span class="lg-rail-hint">Tự động chạy • Rê chuột để tạm dừng</span>
+                </div>
                 <a href="/bao-gia?cat=pvc" style="font-size:13px; font-weight:700; color:#050506; text-decoration:none;">Tính giá thẻ &amp; vỏ →</a>
             </div>
-            <div class="lg-gallery-rail gallery-scroll-box">
-                {% for img in pvc_imgs %}
-                <a href="{{ product_path(pvc_product.id if pvc_product else 'acc-1') }}" class="lg-rail-card">
-                    <div class="lg-rail-media">
-                        <img src="{{ url_for('static', filename='uploads/' + img) }}?v={{ asset_v }}" alt="Mẫu thẻ PVC {{ loop.index }}" loading="lazy">
-                    </div>
-                    <div class="lg-rail-cap"><span>Thẻ PVC #{{ '%02d'|format(loop.index) }}</span><span>→</span></div>
-                </a>
-                {% endfor %}
-                {% for card in holder_demo_cards %}
-                <a href="{{ product_path(holder_product.id if holder_product else 'acc-2') }}" class="lg-rail-card">
-                    <div class="lg-rail-media">
-                        <img src="{{ card.image_url }}?v={{ asset_v }}" alt="{{ card.name }}" loading="lazy">
-                    </div>
-                    <div class="lg-rail-cap"><span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ card.name }}</span><span>→</span></div>
-                </a>
-                {% endfor %}
+            <div class="lg-rail-marquee" aria-label="Mẫu thẻ PVC và vỏ đựng thẻ thực tế tự động chạy">
+                <div class="lg-rail-track" style="--rail-duration: {{ [pvc_holder_count * 2.6, 24]|max }}s;">
+                    {% for copy_idx in range(2) %}
+                    {% for img in pvc_imgs %}
+                    <a href="{{ product_path(pvc_product.id if pvc_product else 'acc-1') }}" class="lg-rail-card" {% if copy_idx == 1 %}aria-hidden="true" tabindex="-1"{% endif %}>
+                        <div class="lg-rail-media">
+                            <img src="{{ url_for('static', filename='uploads/' + img) }}?v={{ asset_v }}" alt="Mẫu thẻ PVC {{ loop.index }}" loading="lazy">
+                        </div>
+                        <div class="lg-rail-cap"><span>Thẻ PVC #{{ '%02d'|format(loop.index) }}</span><span>→</span></div>
+                    </a>
+                    {% endfor %}
+                    {% for card in holder_demo_cards %}
+                    <a href="{{ product_path(holder_product.id if holder_product else 'acc-2') }}" class="lg-rail-card" {% if copy_idx == 1 %}aria-hidden="true" tabindex="-1"{% endif %}>
+                        <div class="lg-rail-media">
+                            <img src="{{ card.image_url }}?v={{ asset_v }}" alt="{{ card.name }}" loading="lazy">
+                        </div>
+                        <div class="lg-rail-cap"><span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ card.name }}</span><span>→</span></div>
+                    </a>
+                    {% endfor %}
+                    {% endfor %}
+                </div>
             </div>
         </div>
         {% endif %}
     </div>
 </section>
 
-<!-- ===== DARK LIQUID GLASS: CẬN CẢNH CHẤT LIỆU & PHỤ KIỆN ===== -->
+<!-- ===== DARK LIQUID GLASS: CẬN CẢNH CHẤT LIỆU & TRỌN BỘ PHỤ KIỆN ===== -->
 {% set raw_accs = accessory_catalog.get('raw_list', []) if accessory_catalog else [] %}
-{% set acc_map = {} %}
-{% for a in raw_accs %}{% set _ = acc_map.update({a.id: a}) %}{% endfor %}
-{% set img_lanyard_craft = (demo_cfg.get('lanyard_default', {}).get('image') if demo_cfg else '') or url_for('static', filename='uploads/demo_lanyard_20_71df0b6c.jpg') %}
-{% set img_hook_craft = (acc_map.get('black_hook', {}).get('image') if acc_map.get('black_hook') else '') or url_for('static', filename='uploads/acc_black_hook_11193e93.jpg') %}
-{% set img_break_craft = (acc_map.get('breakaway', {}).get('image') if acc_map.get('breakaway') else '') or url_for('static', filename='uploads/acc_breakaway_f315a6d3.jpg') %}
-{% set img_quick_craft = (acc_map.get('quick_release', {}).get('image') if acc_map.get('quick_release') else '') or url_for('static', filename='uploads/acc_quick_release_b3dc0c54.jpg') %}
+{% set all_lanyard_accs = [] %}
+{% for a in raw_accs %}
+    {% if a.get('category') == 'lanyard_acc' and a.get('visible', True) %}
+        {% set _ = all_lanyard_accs.append(a) %}
+    {% endif %}
+{% endfor %}
+{% set img_w15 = (demo_cfg.get('lanyard_15', {}).get('image') if demo_cfg else '') or url_for('static', filename='uploads/demo_lanyard_15_014e18b7.jpg') %}
+{% set img_w20 = (demo_cfg.get('lanyard_20', {}).get('image') if demo_cfg else '') or url_for('static', filename='uploads/demo_lanyard_20_71df0b6c.jpg') %}
+{% set img_w25 = (demo_cfg.get('lanyard_25', {}).get('image') if demo_cfg else '') or url_for('static', filename='uploads/demo_lanyard_25_efd92cb3.jpg') %}
 
-<section id="chat-lieu" class="lg-stage lg-craft-sec" aria-label="Cận cảnh chất liệu và phụ kiện TagLuxe">
+<section id="chat-lieu" class="lg-stage lg-craft-sec" aria-label="Cận cảnh chất liệu và trọn bộ phụ kiện TagLuxe">
     <div class="lg-orb lg-orb-d1"></div>
     <div class="lg-orb lg-orb-d2"></div>
     <div class="container">
         <div class="lg-sec-head">
             <div>
-                <div class="lg-sec-kicker">02 / Cận cảnh chất liệu &amp; phụ kiện</div>
-                <h2 class="lg-sec-h2">Chi Tiết Hoàn Thiện Tại Xưởng</h2>
+                <div class="lg-sec-kicker">02 / Cận cảnh chất liệu &amp; trọn bộ phụ kiện</div>
+                <h2 class="lg-sec-h2">Bản Dây &amp; Trọn Bộ {{ all_lanyard_accs|length }} Phụ Kiện Tại Xưởng</h2>
+                <p style="font-size:14.5px; color:rgba(255,255,255,0.68); margin:8px 0 0 0; max-width:580px;">Ảnh chụp thực tế từ kho TagLuxe — hiển thị trọn vẹn từng bản rộng dây Satin và đầy đủ các tùy chọn phụ kiện phối kèm.</p>
             </div>
-            <span style="font-size:13px; color:rgba(255,255,255,0.58);">Ảnh chụp thật từ kho phụ kiện TagLuxe</span>
+            <a href="/bao-gia" class="btn-lg-white" data-magnetic>
+                <span class="btn-roll"><span>Phối phụ kiện &amp; tính giá</span><span>Phối phụ kiện &amp; tính giá</span></span>
+                <span>→</span>
+            </a>
         </div>
 
-        <div class="lg-craft-grid">
+        <!-- 3 Bản rộng dây đeo thực tế (4:3 uncropped) -->
+        <div class="lg-craft-subhead">
+            <span>3 bản rộng dây lụa Satin tiêu chuẩn</span>
+            <span>Tỉ lệ chụp thật 4:3</span>
+        </div>
+        <div class="lg-craft-widths-grid">
             <div class="lg-dark lg-craft-card" data-glare>
                 <div class="lg-craft-thumb">
-                    <img src="{{ img_lanyard_craft }}?v={{ asset_v }}" alt="Bản rộng dây đeo 1.5 / 2.0 / 2.5 cm" loading="lazy">
-                    <span class="lg-craft-num">01</span>
+                    <img src="{{ img_w15 }}?v={{ asset_v }}" alt="Dây đeo thẻ bản 1.5 cm TagLuxe" loading="lazy">
+                    <span class="lg-craft-num">1.5 cm</span>
                 </div>
                 <div class="lg-craft-copy">
-                    <h3>Bản rộng 1.5 / 2.0 / 2.5 cm</h3>
-                    <p>Lụa Satin dệt mịn, in chuyển nhiệt thấm sợi không bong tróc, lên màu sắc nét.</p>
+                    <h3>Bản 1.5 cm — Thanh mảnh</h3>
+                    <p>Gọn nhẹ, tinh tế, phù hợp dây sự kiện, thẻ sinh viên hoặc logo chữ tối giản.</p>
                 </div>
             </div>
-
             <div class="lg-dark lg-craft-card" data-glare>
-                <div class="lg-craft-thumb contain">
-                    <img src="{{ img_hook_craft }}?v={{ asset_v }}" alt="Móc cua kim loại xoay 360 độ" loading="lazy">
-                    <span class="lg-craft-num">02</span>
+                <div class="lg-craft-thumb">
+                    <img src="{{ img_w20 }}?v={{ asset_v }}" alt="Dây đeo thẻ bản 2.0 cm chuẩn TagLuxe" loading="lazy">
+                    <span class="lg-craft-num">2.0 cm • Chuẩn</span>
                 </div>
                 <div class="lg-craft-copy">
-                    <h3>Móc cua kim loại</h3>
-                    <p>Trục xoay 360° chống xoắn dây khi đeo, có tùy chọn màu bạc hoặc đen nhám.</p>
+                    <h3>Bản 2.0 cm — Tiêu chuẩn phổ biến</h3>
+                    <p>Cân đối nhất giữa độ nổi bật logo và cảm giác đeo êm ái cho doanh nghiệp &amp; CLB.</p>
                 </div>
             </div>
-
             <div class="lg-dark lg-craft-card" data-glare>
-                <div class="lg-craft-thumb contain">
-                    <img src="{{ img_break_craft }}?v={{ asset_v }}" alt="Khóa an toàn Breakaway sau gáy" loading="lazy">
-                    <span class="lg-craft-num">03</span>
+                <div class="lg-craft-thumb">
+                    <img src="{{ img_w25 }}?v={{ asset_v }}" alt="Dây đeo thẻ bản 2.5 cm to bản TagLuxe" loading="lazy">
+                    <span class="lg-craft-num">2.5 cm</span>
                 </div>
                 <div class="lg-craft-copy">
-                    <h3>Khóa an toàn (Breakaway)</h3>
-                    <p>Tự tách rời khi bị giật mạnh, chuẩn an toàn cho nhà máy, trường học &amp; sự kiện.</p>
-                </div>
-            </div>
-
-            <div class="lg-dark lg-craft-card" data-glare>
-                <div class="lg-craft-thumb contain">
-                    <img src="{{ img_quick_craft }}?v={{ asset_v }}" alt="Khóa nối tháo rời nhanh" loading="lazy">
-                    <span class="lg-craft-num">04</span>
-                </div>
-                <div class="lg-craft-copy">
-                    <h3>Khóa nối tháo nhanh</h3>
-                    <p>Tháo rời phần thẻ quẹt thang máy hoặc chấm công chỉ với một thao tác bấm nhẹ.</p>
+                    <h3>Bản 2.5 cm — To bản sang trọng</h3>
+                    <p>Bề mặt rộng tối đa diện tích in họa tiết phức tạp, nổi bật nhận diện từ xa.</p>
                 </div>
             </div>
         </div>
+
+        <!-- Trọn bộ tất cả phụ kiện từ kho/Admin (1:1 studio uncropped) -->
+        {% if all_lanyard_accs %}
+        <div class="lg-craft-subhead" style="margin-top:36px;">
+            <span>Trọn bộ {{ all_lanyard_accs|length }} phụ kiện phối kèm dây đeo</span>
+            <span>Đồng bộ trực tiếp từ hệ thống báo giá</span>
+        </div>
+        <div class="lg-craft-grid lg-craft-accs-grid">
+            {% for acc in all_lanyard_accs %}
+            {% set acc_img = acc.get('image') or acc.get('image_url') %}
+            {% set acc_price = acc.get('price', 0)|int %}
+            <div class="lg-dark lg-craft-card" data-glare>
+                <div class="lg-craft-thumb contain square">
+                    {% if acc_img %}
+                    <img src="{{ acc_img }}{% if '?' not in acc_img %}?v={{ asset_v }}{% endif %}" alt="{{ acc.get('title') or acc.get('name') }}" loading="lazy">
+                    {% endif %}
+                    <span class="lg-craft-num">{{ '%02d'|format(loop.index) }}</span>
+                    <span class="lg-craft-price tabular">{% if acc_price > 0 %}+{{ '{:,}'.format(acc_price).replace(',', '.') }}đ{% else %}Miễn phí{% endif %}</span>
+                </div>
+                <div class="lg-craft-copy">
+                    <h3>{{ acc.get('name') }}</h3>
+                    <p>{{ acc.get('description') or acc.get('title') }}</p>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
     </div>
 </section>
 {% endif %}
