@@ -461,8 +461,13 @@ def monthly_supplier_dashboard_data(year: int, month: int):
     six_yms = []
     for offset in range(-5, 1):
         sy, sm = _shift_year_month(year, month, offset)
-        six_yms.append((f'{sy:04d}-{sm:02d}', f'T{sm:02d}', f'Tháng {sm:02d}/{sy}'))
-    six_ym_keys = [x[0] for x in six_yms]
+        six_yms.append((sy, sm, f'{sy:04d}-{sm:02d}', f'Tháng {sm:02d}/{sy}'))
+    spans_multiple_years = len({x[0] for x in six_yms}) > 1
+    six_ym_keys = [x[2] for x in six_yms]
+
+    # Full 12 months of selected year for "Cả năm YYYY" chart mode
+    year_ym_keys = [f'{year:04d}-{m:02d}' for m in range(1, 13)]
+    all_query_yms = sorted(set(six_ym_keys) | set(year_ym_keys))
 
     agg_rows = db.session.query(
         func.substr(CustomerOrder.batch_key, 1, 7).label('ym'),
@@ -472,19 +477,36 @@ def monthly_supplier_dashboard_data(year: int, month: int):
         func.coalesce(func.sum(CustomerOrder.sell_total), 0).label('sell'),
     ).filter(
         CustomerOrder.order_status != 'Đã hủy',
-        func.substr(CustomerOrder.batch_key, 1, 7).in_(six_ym_keys),
+        func.substr(CustomerOrder.batch_key, 1, 7).in_(all_query_yms),
     ).group_by(func.substr(CustomerOrder.batch_key, 1, 7)).all()
     agg_by_ym = {
         r.ym: {'orders': int(r.cnt or 0), 'qty': int(r.qty or 0), 'cost': int(r.cost or 0), 'sell': int(r.sell or 0)}
         for r in agg_rows
     }
     combo_months = []
-    for ym_k, short_lbl, full_lbl in six_yms:
+    for sy, sm, ym_k, full_lbl in six_yms:
         st = agg_by_ym.get(ym_k, {'orders': 0, 'qty': 0, 'cost': 0, 'sell': 0})
+        short_lbl = f'T{sm:02d}/{str(sy)[-2:]}' if spans_multiple_years else f'T{sm:02d}'
         combo_months.append({
             'ym': ym_k,
             'label': short_lbl,
             'short_range': full_lbl,
+            'cost': st['cost'],
+            'sell': st['sell'],
+            'profit': st['sell'] - st['cost'],
+            'qty': st['qty'],
+            'orders': st['orders'],
+            'is_selected': (ym_k == ym_str),
+        })
+
+    combo_year = []
+    for m_idx in range(1, 13):
+        ym_k = f'{year:04d}-{m_idx:02d}'
+        st = agg_by_ym.get(ym_k, {'orders': 0, 'qty': 0, 'cost': 0, 'sell': 0})
+        combo_year.append({
+            'ym': ym_k,
+            'label': f'T{m_idx}',
+            'short_range': f'Tháng {m_idx:02d}/{year}',
             'cost': st['cost'],
             'sell': st['sell'],
             'profit': st['sell'] - st['cost'],
@@ -561,6 +583,8 @@ def monthly_supplier_dashboard_data(year: int, month: int):
         })
 
     return {
+        'year': year,
+        'month': month,
         'year_month': ym_str,
         'month_label': f'Tháng {month:02d}/{year}',
         'date_range_text': f'01/{month:02d}/{year} – {last_day:02d}/{month:02d}/{year}',
@@ -593,6 +617,7 @@ def monthly_supplier_dashboard_data(year: int, month: int):
         },
         'combo_clusters': combo_clusters,
         'combo_months': combo_months,
+        'combo_year': combo_year,
         'donut_categories': donut_categories,
         'heatmap': {
             'columns': [
@@ -604,3 +629,123 @@ def monthly_supplier_dashboard_data(year: int, month: int):
         },
         'top_items': top_items,
     }
+
+
+def yearly_archive_navigation(selected_year: int, selected_month: int):
+    """Builds unified Year -> 12-Month navigator data plus annual summary for any year."""
+    today = local_today()
+    current_ym = f'{today.year:04d}-{today.month:02d}'
+
+    rows = db.session.query(
+        func.substr(CustomerOrder.batch_key, 1, 7).label('ym'),
+        func.coalesce(func.sum(case((CustomerOrder.order_status != 'Đã hủy', 1), else_=0)), 0).label('cnt'),
+        func.coalesce(func.sum(case((CustomerOrder.order_status != 'Đã hủy', CustomerOrder.quantity), else_=0)), 0).label('qty'),
+        func.coalesce(func.sum(case((CustomerOrder.order_status != 'Đã hủy', CustomerOrder.cost_total), else_=0)), 0).label('cost'),
+        func.coalesce(func.sum(case((CustomerOrder.order_status != 'Đã hủy', CustomerOrder.sell_total), else_=0)), 0).label('sell'),
+        func.coalesce(func.sum(case((CustomerOrder.order_status != 'Đã hủy', CustomerOrder.cost_extra), else_=0)), 0).label('extra'),
+    ).group_by(func.substr(CustomerOrder.batch_key, 1, 7)).all()
+
+    by_ym = {}
+    years_map = {}
+    for ym, cnt, qty, cost, sell, extra in rows:
+        if not ym or not re.match(r'^\d{4}-\d{2}$', ym):
+            continue
+        y_int = int(ym[:4])
+        entry = {
+            'count': int(cnt or 0),
+            'qty': int(qty or 0),
+            'cost': int(cost or 0),
+            'sell': int(sell or 0),
+            'extra': int(extra or 0),
+            'profit': int(sell or 0) - int(cost or 0),
+        }
+        by_ym[ym] = entry
+        if y_int not in years_map:
+            years_map[y_int] = {'count': 0, 'qty': 0, 'cost': 0, 'sell': 0, 'extra': 0, 'profit': 0, 'active_months': 0}
+        ym_agg = years_map[y_int]
+        ym_agg['count'] += entry['count']
+        ym_agg['qty'] += entry['qty']
+        ym_agg['cost'] += entry['cost']
+        ym_agg['sell'] += entry['sell']
+        ym_agg['extra'] += entry['extra']
+        ym_agg['profit'] += entry['profit']
+        if entry['count'] > 0:
+            ym_agg['active_months'] += 1
+
+    for must_y in (today.year, selected_year):
+        if must_y not in years_map:
+            years_map[must_y] = {'count': 0, 'qty': 0, 'cost': 0, 'sell': 0, 'extra': 0, 'profit': 0, 'active_months': 0}
+
+    years_list = []
+    for y_int in sorted(years_map.keys(), reverse=True):
+        st = years_map[y_int]
+        years_list.append({
+            'year': y_int,
+            'count': st['count'],
+            'qty': st['qty'],
+            'cost': st['cost'],
+            'sell': st['sell'],
+            'profit': st['profit'],
+            'active_months': st['active_months'],
+            'is_current': (y_int == today.year),
+            'is_selected': (y_int == selected_year),
+        })
+
+    months_12 = []
+    for m_idx in range(1, 13):
+        ym_k = f'{selected_year:04d}-{m_idx:02d}'
+        st = by_ym.get(ym_k, {'count': 0, 'qty': 0, 'cost': 0, 'sell': 0, 'extra': 0, 'profit': 0})
+        months_12.append({
+            'month': m_idx,
+            'ym': ym_k,
+            'short_label': f'Thg {m_idx}',
+            'full_label': f'Tháng {m_idx:02d}/{selected_year}',
+            'count': st['count'],
+            'qty': st['qty'],
+            'cost': st['cost'],
+            'sell': st['sell'],
+            'extra': st['extra'],
+            'profit': st['profit'],
+            'has_data': st['count'] > 0,
+            'is_current': (ym_k == current_ym),
+            'is_selected': (m_idx == selected_month),
+        })
+
+    sel_yr_stats = years_map[selected_year]
+    return {
+        'selected_year': selected_year,
+        'selected_month': selected_month,
+        'prev_year': max(2000, selected_year - 1),
+        'next_year': min(2100, selected_year + 1),
+        'current_ym': current_ym,
+        'current_label': f'Tháng {today.month:02d}/{today.year}',
+        'is_viewing_current': (selected_year == today.year and selected_month == today.month),
+        'years': years_list,
+        'months_12': months_12,
+        'year_summary': {
+            'year': selected_year,
+            'count': sel_yr_stats['count'],
+            'qty': sel_yr_stats['qty'],
+            'cost': sel_yr_stats['cost'],
+            'sell': sel_yr_stats['sell'],
+            'extra': sel_yr_stats['extra'],
+            'profit': sel_yr_stats['profit'],
+            'active_months': sel_yr_stats['active_months'],
+        },
+    }
+
+
+def latest_active_month_in_year(year: int) -> int:
+    """When switching to another year pill, lands on the latest month that has orders (or current/Jan)."""
+    today = local_today()
+    row = db.session.query(
+        func.max(func.substr(CustomerOrder.batch_key, 1, 7))
+    ).filter(
+        CustomerOrder.batch_key.like(f'{year:04d}-%'),
+        CustomerOrder.order_status != 'Đã hủy',
+    ).scalar()
+    if row and re.match(r'^\d{4}-\d{2}$', row):
+        return int(row[5:7])
+    if year == today.year:
+        return today.month
+    return 1

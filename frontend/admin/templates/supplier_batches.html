@@ -63,30 +63,21 @@
 <!-- ========================================================================
      1. EXECUTIVE MONTHLY DASHBOARD HEADER & ARCHIVE SWITCHER
      ======================================================================== -->
-<section class="exec-dash-shell" aria-label="Tổng quan quản lý nhập hàng theo tháng">
+<section class="exec-dash-shell" aria-label="Tổng quan quản lý nhập hàng theo năm và tháng">
   <div class="exec-dash-topbar">
     <div class="exec-dash-heading">
       <div class="exec-dash-title-row">
         <h1>Tổng quan nhập hàng</h1>
         <span class="exec-month-badge">{{ month_label }}</span>
       </div>
-      <p class="exec-dash-sub">{{ dashboard_data.date_range_text }} · Đơn vị: VNĐ · Dữ liệu lưu riêng từng tháng</p>
+      <p class="exec-dash-sub">{{ dashboard_data.date_range_text }} · Đơn vị: VNĐ · Dữ liệu lưu riêng từng tháng &amp; từng năm</p>
     </div>
 
     <div class="exec-dash-controls">
-      <div class="exec-month-picker-group">
-        <a class="exec-icon-btn" href="{{ url_for('admin.admin_supplier_batches', month=prev_month) }}" title="Tháng trước" aria-label="Tháng trước">‹</a>
-        <form method="GET" action="{{ url_for('admin.admin_supplier_batches') }}" class="exec-month-form">
-          <label class="sr-only" for="batchMonthInput">Chọn tháng quản lý nhập hàng</label>
-          <input id="batchMonthInput" type="month" name="month" value="{{ year_month }}" class="exec-month-input" onchange="this.form.submit()">
-        </form>
-        <a class="exec-icon-btn" href="{{ url_for('admin.admin_supplier_batches', month=next_month) }}" title="Tháng sau" aria-label="Tháng sau">›</a>
-      </div>
-
       {% if selected_batch != 'all' or filters.q or filters.product_type or filters.paid %}
       <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin_supplier_batches', month=year_month) }}">
         <i data-lucide="rotate-ccw" aria-hidden="true"></i>
-        <span>Đặt lại</span>
+        <span>Đặt lại lọc</span>
       </a>
       {% endif %}
 
@@ -105,23 +96,61 @@
     </div>
   </div>
 
-  <!-- Saved monthly archive pages bar -->
-  <div class="month-archive-bar" role="navigation" aria-label="Các trang tháng đã lưu">
-    <span class="month-archive-label">
-      <i data-lucide="calendar-range" aria-hidden="true"></i>
-      <span>Trang các tháng:</span>
-    </span>
-    <div class="month-archive-strip">
-      {% for m in archive_months %}
+  <!-- UNIFIED YEAR -> 12-MONTH NAVIGATOR + ANNUAL SUMMARY -->
+  <div class="admin-card period-nav-card" role="region" aria-label="Chọn Năm và 12 Tháng">
+    <div class="period-year-row">
+      <div class="period-year-switcher">
+        <span class="period-nav-kicker">
+          <i data-lucide="calendar" aria-hidden="true"></i>
+          <span>Năm</span>
+        </span>
+        <a class="period-step-btn" href="{{ url_for('admin.admin_supplier_batches', year=year_nav.prev_year) }}" title="Sang năm {{ year_nav.prev_year }}" aria-label="Năm trước">‹</a>
+        <div class="period-year-pills" role="navigation" aria-label="Danh sách các năm">
+          {% for y in year_nav.years %}
+          <a href="{{ url_for('admin.admin_supplier_batches', year=y.year) }}"
+             class="period-year-pill {% if y.is_selected %}is-active{% endif %}"
+             title="Năm {{ y.year }}: {{ y.count }} đơn · Nhập {{ '{:,.0f}'.format(y.cost) }} đ">
+            <strong>{{ y.year }}</strong>
+            {% if y.active_months > 0 %}<span class="period-year-cnt">{{ y.active_months }}t</span>{% endif %}
+          </a>
+          {% endfor %}
+        </div>
+        <a class="period-step-btn" href="{{ url_for('admin.admin_supplier_batches', year=year_nav.next_year) }}" title="Sang năm {{ year_nav.next_year }}" aria-label="Năm sau">›</a>
+        {% if not year_nav.is_viewing_current %}
+        <a class="period-today-btn" href="{{ url_for('admin.admin_supplier_batches', month=year_nav.current_ym) }}">
+          <i data-lucide="corner-up-left" aria-hidden="true"></i>
+          <span>Tháng hiện tại</span>
+        </a>
+        {% endif %}
+      </div>
+
+      <div class="period-year-summary">
+        <div class="period-year-stats">
+          <span>Cả năm <strong>{{ year_nav.selected_year }}</strong>:</span>
+          <span><strong>{{ year_nav.year_summary.count }}</strong> đơn</span>
+          <span class="period-sep">·</span>
+          <span>Nhập <strong>{{ format_compact_vnd(year_nav.year_summary.cost) }}</strong></span>
+          <span class="period-sep">·</span>
+          <span>Lãi <strong class="{{ 'order-profit-pos' if year_nav.year_summary.profit >= 0 else 'order-profit-neg' }}">{{ format_compact_vnd(year_nav.year_summary.profit) }}</strong></span>
+        </div>
+        <a class="period-year-excel" href="{{ url_for('admin.admin_supplier_export_excel', scope='year', year=year_nav.selected_year, mode='supplier') }}" title="Xuất file Excel tổng hợp đủ 12 tháng của năm {{ year_nav.selected_year }}">
+          <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
+          <span>Excel năm {{ year_nav.selected_year }}</span>
+        </a>
+      </div>
+    </div>
+
+    <div class="period-months-grid" role="navigation" aria-label="Chọn tháng trong năm {{ year_nav.selected_year }}">
+      {% for m in year_nav.months_12 %}
       <a href="{{ url_for('admin.admin_supplier_batches', month=m.ym) }}"
-         class="month-archive-pill {% if m.ym == year_month %}is-active{% endif %}">
-        <span class="month-archive-pill-top">
-          <strong>{{ m.label }}</strong>
-          {% if m.is_current %}<span class="month-now-tag">Tháng này</span>{% endif %}
+         class="period-month-cell {% if m.is_selected %}is-selected{% elif m.has_data %}has-data{% else %}is-empty{% endif %} {% if m.is_current %}is-current{% endif %}"
+         title="{{ m.full_label }}{% if m.has_data %}: {{ m.count }} đơn · Nhập {{ '{:,.0f}'.format(m.cost) }} đ · Lãi {{ '{:,.0f}'.format(m.profit) }} đ{% else %}: Chưa có đơn (bấm để mở trang tháng này){% endif %}">
+        <span class="pm-top">
+          <strong>{{ m.short_label }}</strong>
+          {% if m.is_current %}<span class="pm-now-dot" aria-label="Tháng hiện tại"></span>{% endif %}
         </span>
-        <span class="month-archive-pill-meta">
-          {% if m.count > 0 %}{{ m.count }} đơn · {{ '{:,.0f}'.format(m.cost) }} đ{% else %}Chưa có đơn{% endif %}
-        </span>
+        <span class="pm-val">{% if m.has_data %}{{ format_compact_vnd(m.cost) }}{% else %}—{% endif %}</span>
+        <span class="pm-cnt">{% if m.has_data %}{{ m.count }} đơn{% else %}Trống{% endif %}</span>
       </a>
       {% endfor %}
     </div>
@@ -200,8 +229,9 @@
           <p class="muted">VNĐ · So sánh tiền nhập xưởng, doanh thu bán và đường lãi gộp</p>
         </div>
         <div class="period-tabs" role="tablist" aria-label="Chế độ xem biểu đồ">
-          <button type="button" data-combo-mode="clusters" aria-pressed="true">4 cụm tháng này</button>
-          <button type="button" data-combo-mode="months" aria-pressed="false">6 tháng gần nhất</button>
+          <button type="button" data-combo-mode="clusters" aria-pressed="true">4 cụm tháng</button>
+          <button type="button" data-combo-mode="months" aria-pressed="false">6 tháng</button>
+          <button type="button" data-combo-mode="year" aria-pressed="false">Cả năm {{ selected_year }}</button>
         </div>
       </div>
       <div class="exec-chart-legend">
@@ -931,13 +961,15 @@ document.addEventListener('keydown', e => {
     });
   }
 
-  // 2. Combo Grouped Bar + Profit Trend Line Chart (4 clusters / 6 months toggle)
+  // 2. Combo Grouped Bar + Profit Trend Line Chart (4 clusters / 6 months / 12-month year)
   const comboEl = document.getElementById('supplierComboChart');
   function renderCombo(mode) {
     if (!comboEl || !dash) return;
-    const rows = mode === 'months' ? (dash.combo_months || []) : (dash.combo_clusters || []);
-    const W = 560, H = 224;
-    const mL = 52, mR = 16, mT = 16, mB = 34;
+    const rows = mode === 'year'
+      ? (dash.combo_year || [])
+      : (mode === 'months' ? (dash.combo_months || []) : (dash.combo_clusters || []));
+    const W = 580, H = 224;
+    const mL = 52, mR = 14, mT = 16, mB = 34;
     const plotW = W - mL - mR;
     const plotH = H - mT - mB;
     const maxVal = Math.max(100000, ...rows.flatMap(r => [r.cost || 0, r.sell || 0, Math.max(0, r.profit || 0)]));
@@ -954,9 +986,11 @@ document.addEventListener('keydown', e => {
     }
 
     const n = Math.max(rows.length, 1);
+    const isDense = n >= 10;
     const groupW = plotW / n;
-    const barW = Math.min(26, Math.max(12, groupW * 0.28));
-    const gap = 4;
+    const barW = isDense ? Math.min(13, Math.max(7, groupW * 0.32)) : Math.min(26, Math.max(12, groupW * 0.28));
+    const gap = isDense ? 2 : 4;
+    const rx = isDense ? 2.5 : 4;
     let barsSvg = '';
     const linePts = [];
 
@@ -969,29 +1003,38 @@ document.addEventListener('keydown', e => {
       const xSell = cx + gap / 2;
       const yCost = mT + plotH - costH;
       const ySell = mT + plotH - sellH;
-      const tip = `${r.label} (${r.short_range}): Tiền nhập ${fmtInt(r.cost)} đ · Doanh thu ${fmtInt(r.sell)} đ · Lãi ${fmtInt(r.profit)} đ · ${fmtInt(r.qty)} SL`;
+      const tip = `${r.short_range || r.label}: Tiền nhập ${fmtInt(r.cost)} đ · Doanh thu ${fmtInt(r.sell)} đ · Lãi ${fmtInt(r.profit)} đ · ${fmtInt(r.qty)} SL`;
+      const ymAttr = r.ym ? ` data-jump-ym="${r.ym}" style="cursor:pointer"` : '';
 
       if (r.is_selected) {
-        barsSvg += `<rect x="${(cx - groupW * 0.42).toFixed(1)}" y="${mT}" width="${(groupW * 0.84).toFixed(1)}" height="${plotH}" rx="8" fill="rgba(20,83,60,0.06)"/>`;
+        barsSvg += `<rect x="${(cx - groupW * 0.44).toFixed(1)}" y="${mT}" width="${(groupW * 0.88).toFixed(1)}" height="${plotH}" rx="7" fill="rgba(20,83,60,0.08)"/>`;
       }
-      barsSvg += `<g class="combo-group"><title>${tip}</title>`
-        + `<rect x="${xCost.toFixed(1)}" y="${yCost.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(2, costH).toFixed(1)}" rx="4" fill="#14533C"/>`
-        + `<rect x="${xSell.toFixed(1)}" y="${ySell.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(2, sellH).toFixed(1)}" rx="4" fill="#0EA5E9" fill-opacity="0.86"/>`
-        + `<text x="${cx.toFixed(1)}" y="${H - 15}" text-anchor="middle" font-size="11" font-weight="700" fill="${r.is_selected ? '#0C261D' : '#40534B'}">${r.label}</text>`
-        + `<text x="${cx.toFixed(1)}" y="${H - 3}" text-anchor="middle" font-size="9.5" fill="#6B7F76">${r.week_tag || (r.orders ? r.orders + ' đơn' : '')}</text>`
+      const subLbl = isDense ? '' : `<text x="${cx.toFixed(1)}" y="${H - 3}" text-anchor="middle" font-size="9.5" fill="#6B7F76">${r.week_tag || (r.orders ? r.orders + ' đơn' : '')}</text>`;
+      barsSvg += `<g class="combo-group"${ymAttr}><title>${tip}</title>`
+        + `<rect x="${xCost.toFixed(1)}" y="${yCost.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(2, costH).toFixed(1)}" rx="${rx}" fill="#14533C"/>`
+        + `<rect x="${xSell.toFixed(1)}" y="${ySell.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(2, sellH).toFixed(1)}" rx="${rx}" fill="#0EA5E9" fill-opacity="0.86"/>`
+        + `<text x="${cx.toFixed(1)}" y="${isDense ? H - 10 : H - 15}" text-anchor="middle" font-size="${isDense ? 10.5 : 11}" font-weight="${r.is_selected ? 800 : 700}" fill="${r.is_selected ? '#0C261D' : '#40534B'}">${r.label}</text>`
+        + subLbl
         + `</g>`;
       linePts.push([cx, profY, tip]);
     });
 
     const linePath = linePts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
     const dotsSvg = linePts.map(p =>
-      `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4" fill="#FFFFFF" stroke="#F59E0B" stroke-width="2.4"><title>${p[2]}</title></circle>`
+      `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${isDense ? 3.2 : 4}" fill="#FFFFFF" stroke="#F59E0B" stroke-width="2.2"><title>${p[2]}</title></circle>`
     ).join('');
 
     comboEl.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="exec-combo-svg" preserveAspectRatio="xMidYMid meet">`
       + gridSvg + barsSvg
-      + (linePts.length > 1 ? `<polyline points="${linePath}" fill="none" stroke="#F59E0B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>` : '')
+      + (linePts.length > 1 ? `<polyline points="${linePath}" fill="none" stroke="#F59E0B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>` : '')
       + dotsSvg + `</svg>`;
+
+    comboEl.querySelectorAll('[data-jump-ym]').forEach(g => {
+      g.addEventListener('click', () => {
+        const ym = g.getAttribute('data-jump-ym');
+        if (ym) window.location.href = `${window.location.pathname}?month=${encodeURIComponent(ym)}`;
+      });
+    });
   }
 
   if (comboEl && dash) {

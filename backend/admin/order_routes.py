@@ -29,11 +29,13 @@ from backend.admin.order_services import (
     generate_order_id,
     get_grouped_supplier_tiers,
     infer_product_type,
+    latest_active_month_in_year,
     month_batches,
     monthly_supplier_dashboard_data,
     parse_batch_key,
     parse_year_month,
     recalculate_batch_costs,
+    yearly_archive_navigation,
 )
 from backend.admin.excel_export import generate_supplier_settlement_xlsx
 
@@ -76,7 +78,13 @@ def _save_mockup_upload(file_obj):
 def admin_supplier_batches():
     ensure_default_supplier_tiers()
     today = local_today()
-    year, month = parse_year_month(request.args.get('month'))
+    raw_month = (request.args.get('month') or '').strip()
+    raw_year = (request.args.get('year') or '').strip()
+    if not raw_month and raw_year.isdigit() and 2000 <= int(raw_year) <= 2100:
+        year = int(raw_year)
+        month = latest_active_month_in_year(year)
+    else:
+        year, month = parse_year_month(raw_month)
     ym_str = f'{year:04d}-{month:02d}'
     batches = month_batches(year, month)
     valid_keys = {b['key'] for b in batches}
@@ -153,15 +161,18 @@ def admin_supplier_batches():
     customers_quick = CustomerProfile.query.order_by(CustomerProfile.updated_at.desc()).limit(60).all()
     archive_months = available_order_months(ym_str)
     dashboard_data = monthly_supplier_dashboard_data(year, month)
+    year_nav = yearly_archive_navigation(year, month)
 
     return render_template(
         'admin/supplier_batches.html',
         page_title=f'Quản lý nhập hàng · Tháng {month:02d}/{year}',
+        selected_year=year,
         year_month=ym_str,
         month_label=f'Tháng {month:02d}/{year}',
         prev_month=f'{prev_y:04d}-{prev_m:02d}',
         next_month=f'{next_y:04d}-{next_m:02d}',
         archive_months=archive_months,
+        year_nav=year_nav,
         dashboard_data=dashboard_data,
         selected_batch=selected_batch,
         period_title=period_title,
@@ -728,12 +739,23 @@ def admin_supplier_tiers_update():
 def admin_supplier_export_excel():
     year, month = parse_year_month(request.args.get('month'))
     ym_str = f'{year:04d}-{month:02d}'
+    scope = (request.args.get('scope') or 'month').strip()
     raw_batch = (request.args.get('batch') or 'all').strip()
     mode = (request.args.get('mode') or 'supplier').strip()
     if mode not in ('supplier', 'full'):
         mode = 'supplier'
 
-    if raw_batch != 'all' and parse_batch_key(raw_batch):
+    year_months_summary = None
+    if scope == 'year':
+        raw_y = (request.args.get('year') or '').strip()
+        exp_year = int(raw_y) if (raw_y.isdigit() and 2000 <= int(raw_y) <= 2100) else year
+        orders = CustomerOrder.query.filter(
+            CustomerOrder.batch_key.like(f'{exp_year:04d}-%')
+        ).order_by(CustomerOrder.batch_key.asc(), CustomerOrder.order_date.asc(), CustomerOrder.id.asc()).all()
+        period_title = f'Cả năm {exp_year}'
+        fname_slug = f'Nam_{exp_year}'
+        year_months_summary = yearly_archive_navigation(exp_year, 1)['months_12']
+    elif raw_batch != 'all' and parse_batch_key(raw_batch):
         orders = CustomerOrder.query.filter_by(batch_key=raw_batch).order_by(
             CustomerOrder.order_date.asc(), CustomerOrder.id.asc()
         ).all()
@@ -747,7 +769,9 @@ def admin_supplier_export_excel():
         fname_slug = ym_str
 
     origin = request.url_root.rstrip('/')
-    xlsx_bytes = generate_supplier_settlement_xlsx(orders, period_title, origin, mode=mode)
+    xlsx_bytes = generate_supplier_settlement_xlsx(
+        orders, period_title, origin, mode=mode, year_months_summary=year_months_summary
+    )
     prefix = 'TagLuxe_DoiSoatNCC' if mode == 'supplier' else 'TagLuxe_BaoCaoNoiBo'
     filename = f'{prefix}_{fname_slug}.xlsx'
     record_audit('export_supplier_excel', 'supplier_batch', fname_slug, f'Xuất Excel ({mode}) {period_title}')

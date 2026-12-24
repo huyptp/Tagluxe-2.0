@@ -3006,50 +3006,292 @@ body.admin-auth :focus-visible {
   flex-wrap: wrap;
 }
 
-.admin-app .exec-month-picker-group {
-  display: inline-flex;
-  align-items: center;
-  background: rgba(255, 255, 255, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.94);
-  border-radius: 999px;
-  padding: 2px;
-  box-shadow: inset 0 1px 0 #FFFFFF, 0 4px 12px rgba(10, 24, 18, 0.06);
+/* Unified Year -> 12-Month Navigator Card */
+.admin-app .period-nav-card {
+  padding: 13px 16px !important;
+  margin-bottom: 16px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
 }
 
-.admin-app .exec-icon-btn {
-  width: 30px;
-  height: 30px;
+.admin-app .period-year-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(15, 32, 24, 0.08);
+}
+
+.admin-app .period-year-switcher {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.admin-app .period-nav-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ad-ink-soft);
+  margin-right: 2px;
+}
+
+.admin-app .period-nav-kicker svg {
+  width: 14px;
+  height: 14px;
+  color: var(--ad-accent);
+}
+
+.admin-app .period-step-btn {
+  width: 28px;
+  height: 28px;
   border-radius: 999px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   text-decoration: none;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
   color: var(--ad-ink-soft);
-  transition: background 0.16s ease, color 0.16s ease;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 2px 6px rgba(10, 24, 18, 0.05);
+  transition: background 0.16s ease, color 0.16s ease, transform 0.16s ease;
 }
 
-.admin-app .exec-icon-btn:hover {
-  background: rgba(20, 83, 60, 0.10);
+.admin-app .period-step-btn:hover {
+  background: #FFFFFF;
   color: var(--ad-ink);
+  transform: translateY(-1px);
 }
 
-.admin-app .exec-month-form { margin: 0; }
+.admin-app .period-year-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
 
-.admin-app .exec-month-input {
-  border: 0;
-  background: transparent;
-  padding: 4px 8px;
+.admin-app .period-year-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  text-decoration: none;
   font-size: 12.5px;
-  font-weight: 800;
   color: var(--ad-ink);
-  min-height: 30px;
-  cursor: pointer;
+  background: rgba(255, 255, 255, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.90);
+  box-shadow: inset 0 1px 0 #FFFFFF, 0 2px 6px rgba(10, 24, 18, 0.04);
+  transition: background 0.16s ease, transform 0.18s ease, box-shadow 0.18s ease;
 }
 
-.admin-app .exec-month-input:focus {
-  outline: none;
+.admin-app .period-year-pill:hover {
+  background: #FFFFFF;
+  transform: translateY(-1px);
+}
+
+.admin-app .period-year-pill.is-active {
+  background: var(--ad-glass-dark);
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: var(--ad-spec-dark), 0 8px 18px rgba(6, 16, 12, 0.20);
+}
+
+.admin-app .period-year-cnt {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+}
+
+.admin-app .period-year-pill.is-active .period-year-cnt {
+  background: rgba(110, 231, 183, 0.22);
+  color: #A7F3D0;
+}
+
+.admin-app .period-today-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: none;
+  color: var(--ad-accent);
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  transition: background 0.15s ease;
+}
+
+.admin-app .period-today-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.admin-app .period-today-btn:hover {
+  background: rgba(16, 185, 129, 0.20);
+}
+
+.admin-app .period-year-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.admin-app .period-year-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--ad-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-app .period-sep {
+  opacity: 0.45;
+}
+
+.admin-app .period-year-excel {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  text-decoration: none;
+  color: var(--ad-ink);
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(15, 32, 24, 0.14);
+  box-shadow: inset 0 1px 0 #FFFFFF;
+  transition: background 0.16s ease, transform 0.16s ease;
+}
+
+.admin-app .period-year-excel svg {
+  width: 13px;
+  height: 13px;
+  color: var(--ad-accent);
+}
+
+.admin-app .period-year-excel:hover {
+  background: #FFFFFF;
+  transform: translateY(-1px);
+}
+
+/* 12-Month Grid (Thg 1 .. Thg 12) */
+.admin-app .period-months-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.admin-app .period-month-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border-radius: 12px;
+  text-decoration: none;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  color: var(--ad-ink);
+  transition: background 0.16s ease, transform 0.2s var(--ad-spring), box-shadow 0.2s ease, opacity 0.16s ease;
+}
+
+.admin-app .period-month-cell.is-empty {
+  background: rgba(255, 255, 255, 0.34);
+  border-color: rgba(255, 255, 255, 0.62);
+  opacity: 0.68;
+}
+
+.admin-app .period-month-cell.has-data {
+  background: rgba(255, 255, 255, 0.82);
+  border-color: rgba(20, 83, 60, 0.20);
+  box-shadow: inset 0 1px 0 #FFFFFF, 0 3px 8px rgba(10, 24, 18, 0.05);
+}
+
+.admin-app .period-month-cell:hover {
+  opacity: 1;
+  background: #FFFFFF;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(10, 24, 18, 0.09);
+}
+
+.admin-app .period-month-cell.is-selected {
+  opacity: 1;
+  background: linear-gradient(135deg, #0D261D 0%, #164433 100%);
+  border-color: rgba(167, 243, 208, 0.35);
+  color: #FFFFFF;
+  box-shadow: var(--ad-spec-dark), 0 10px 22px rgba(8, 28, 20, 0.24);
+}
+
+.admin-app .pm-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.admin-app .pm-top strong {
+  font-weight: 800;
+}
+
+.admin-app .pm-now-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10B981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.25);
+  flex-shrink: 0;
+}
+
+.admin-app .period-month-cell.is-selected .pm-now-dot {
+  background: #6EE7B7;
+  box-shadow: 0 0 0 2px rgba(110, 231, 183, 0.32);
+}
+
+.admin-app .pm-val {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ad-accent);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.admin-app .period-month-cell.is-empty .pm-val {
+  color: var(--ad-muted);
+  font-weight: 600;
+}
+
+.admin-app .period-month-cell.is-selected .pm-val {
+  color: #A7F3D0;
+}
+
+.admin-app .pm-cnt {
+  font-size: 10px;
+  color: var(--ad-muted);
+  white-space: nowrap;
+}
+
+.admin-app .period-month-cell.is-selected .pm-cnt {
+  color: rgba(255, 255, 255, 0.72);
 }
 
 /* Row 1: 4 Executive KPI Cards with Delta + Sparkline */
@@ -4401,6 +4643,7 @@ body.admin-auth :focus-visible {
   .admin-app .customer-filters .customer-search { grid-column: 1 / -1; }
   .admin-app .website-link { display: none; }
   .admin-app .cluster-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-app .period-months-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .admin-app .exec-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .admin-app .exec-charts-row,
   .admin-app .exec-detail-row { grid-template-columns: minmax(0, 1fr); }
@@ -4496,7 +4739,9 @@ body.admin-auth :focus-visible {
   .admin-app .exec-dash-topbar { flex-direction: column; align-items: stretch; gap: 12px; }
   .admin-app .exec-dash-controls { width: 100%; }
   .admin-app .exec-dash-controls .btn { flex: 1 1 135px; justify-content: center; }
-  .admin-app .exec-month-picker-group { width: 100%; justify-content: space-between; }
+  .admin-app .period-year-row { flex-direction: column; align-items: stretch; gap: 8px; }
+  .admin-app .period-year-summary { justify-content: space-between; }
+  .admin-app .period-months-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
   .admin-app .exec-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .admin-app .exec-kpi-card { padding: 13px 14px; border-radius: 16px; }
   .admin-app .exec-kpi-label { white-space: normal; line-height: 1.25; font-size: 11.5px; }

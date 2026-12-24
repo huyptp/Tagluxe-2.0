@@ -247,7 +247,7 @@ def build_xlsx_bytes(sheets):
     return buf.getvalue()
 
 
-def generate_supplier_settlement_xlsx(orders, period_title: str, site_origin: str, mode: str = 'supplier'):
+def generate_supplier_settlement_xlsx(orders, period_title: str, site_origin: str, mode: str = 'supplier', year_months_summary=None):
     """
     Generates an .xlsx workbook for supplier settlement:
       - mode='supplier': Sheet 1 (Doi_soat_NCC — hides selling prices & margins, color-coded by cluster) + Sheet 2 (Tong_hop_cum)
@@ -472,5 +472,58 @@ def generate_supplier_settlement_xlsx(orders, period_title: str, site_origin: st
         'freeze_row': 4,
         'merges': [f'A1:{last_col}1', f'A2:{last_col}2'],
     })
+
+    if year_months_summary:
+        ym_headers = (
+            ('Tháng', 'Số đơn', 'Tổng SL in', 'Tiền hàng + VAT/Phí (NCC)', 'Tiền VAT + Phí')
+            if mode == 'supplier'
+            else ('Tháng', 'Số đơn', 'Tổng SL in', 'Tiền nhập NCC', 'Tiền VAT + Phí', 'Doanh thu bán', 'Lãi gộp')
+        )
+        ym_rows = [
+            {'height': 30, 'cells': [{'v': f'TỔNG HỢP 12 THÁNG ({period_title})', 's': STYLE_TITLE}]},
+            {'height': 20, 'cells': [{'v': f'Ngày xuất: {exported_at} · Tổng hợp theo từng tháng trong năm', 's': STYLE_SUBTITLE}]},
+            {'height': 10, 'cells': []},
+            {'height': 28, 'cells': [{'v': h, 's': STYLE_HEADER} for h in ym_headers]},
+        ]
+        for idx, m_item in enumerate(year_months_summary, start=1):
+            r = start_row + idx - 1
+            st_txt = STYLE_NORMAL
+            st_num = STYLE_NUM
+            st_cur = STYLE_CURRENCY
+            rc = [
+                {'v': m_item['full_label'], 's': st_txt},
+                {'v': int(m_item.get('count') or 0), 's': st_num},
+                {'v': int(m_item.get('qty') or 0), 's': st_num},
+                {'v': int(m_item.get('cost') or 0), 's': st_cur},
+                {'v': int(m_item.get('extra') or 0), 's': st_cur},
+            ]
+            if mode != 'supplier':
+                rc.extend([
+                    {'v': int(m_item.get('sell') or 0), 's': st_cur},
+                    {'f': f'F{r}-D{r}', 's': st_cur},
+                ])
+            ym_rows.append({'height': 24, 'cells': rc})
+        er_y = start_row + len(year_months_summary) - 1
+        ym_tot = [
+            {'v': 'TỔNG CẢ NĂM', 's': STYLE_TOTAL_LABEL},
+            {'f': f'SUM(B{start_row}:B{er_y})', 's': STYLE_TOTAL_NUM},
+            {'f': f'SUM(C{start_row}:C{er_y})', 's': STYLE_TOTAL_NUM},
+            {'f': f'SUM(D{start_row}:D{er_y})', 's': STYLE_TOTAL_CURRENCY},
+            {'f': f'SUM(E{start_row}:E{er_y})', 's': STYLE_TOTAL_CURRENCY},
+        ]
+        if mode != 'supplier':
+            ym_tot.extend([
+                {'f': f'SUM(F{start_row}:F{er_y})', 's': STYLE_TOTAL_CURRENCY},
+                {'f': f'SUM(G{start_row}:G{er_y})', 's': STYLE_TOTAL_CURRENCY},
+            ])
+        ym_rows.append({'height': 28, 'cells': ym_tot})
+        ylast = 'E' if mode == 'supplier' else 'G'
+        sheets.append({
+            'name': 'Tong_hop_12_thang',
+            'rows': ym_rows,
+            'widths': [18, 12, 14, 24, 18] if mode == 'supplier' else [18, 12, 14, 20, 18, 20, 20],
+            'freeze_row': 4,
+            'merges': [f'A1:{ylast}1', f'A2:{ylast}2'],
+        })
 
     return build_xlsx_bytes(sheets)
