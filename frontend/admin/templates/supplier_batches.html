@@ -1,80 +1,112 @@
 {% extends 'admin/base.html' %}
 {% block content %}
-{% macro render_cluster_subtotal(bkey, slot, c_orders, c_qty, c_sell, c_cost, c_profit, c_unpaid) %}
-<tr class="cluster-subtotal-row cluster-c{{ slot }}">
-  <td colspan="3">
-    <span class="cluster-dot" aria-hidden="true"></span>
-    <strong>Tổng {{ batch_label(bkey, short=True) }}</strong>
-    <span class="cluster-sub-meta">
-      · {{ c_orders }} đơn
-      {% if c_orders == 0 %}
-      {% elif c_unpaid > 0 %}· <strong style="white-space:nowrap">{{ c_unpaid }} chưa TT</strong>
-      {% else %}· <span style="white-space:nowrap">✓ Đã TT đủ</span>
-      {% endif %}
-    </span>
+{% set k = dashboard_data.kpi %}
+{% set deltas = k.deltas %}
+
+{% macro render_delta_badge(pct, prev_label, invert=false) %}
+  {% if pct is none %}
+    <span class="exec-delta is-flat">0,0%</span>
+    <span class="exec-delta-sub">so với {{ prev_label }}</span>
+  {% elif pct > 0 %}
+    <span class="exec-delta {{ 'is-down' if invert else 'is-up' }}">↗ +{{ '{:.1f}'.format(pct)|replace('.', ',') }}%</span>
+    <span class="exec-delta-sub">so với {{ prev_label }}</span>
+  {% elif pct < 0 %}
+    <span class="exec-delta {{ 'is-up' if invert else 'is-down' }}">↘ {{ '{:.1f}'.format(pct)|replace('.', ',') }}%</span>
+    <span class="exec-delta-sub">so với {{ prev_label }}</span>
+  {% else %}
+    <span class="exec-delta is-flat">0,0%</span>
+    <span class="exec-delta-sub">so với {{ prev_label }}</span>
+  {% endif %}
+{% endmacro %}
+
+{% macro format_compact_vnd(amount) %}
+  {%- set val = (amount or 0)|int -%}
+  {%- if val|abs >= 1000000 -%}
+    {{ '{:,.2f}'.format(val / 1000000.0)|replace('.', ',') }} tr
+  {%- elif val|abs >= 1000 -%}
+    {{ '{:,.0f}'.format(val / 1000.0) }}k
+  {%- elif val == 0 -%}
+    —
+  {%- else -%}
+    {{ '{:,.0f}'.format(val) }} đ
+  {%- endif -%}
+{% endmacro %}
+
+{% macro render_sheet_cluster_subtotal(bkey, slot, c_orders, c_qty, c_sub, c_extra, c_total, c_unpaid) %}
+<tr class="sheet-subtotal-row sheet-c{{ slot }}">
+  <td>
+    <div class="sheet-sub-title">
+      <span class="sheet-cluster-dot" aria-hidden="true"></span>
+      <strong>Tổng tuần {{ batch_week_tag(bkey) }}</strong>
+      <span class="sheet-sub-meta">({{ c_orders }} đơn{% if c_orders > 0 %}{% if c_unpaid > 0 %} · {{ c_unpaid }} chưa TT{% else %} · ✓ Đã TT{% endif %}{% endif %})</span>
+    </div>
   </td>
-  <td style="text-align:right;font-variant-numeric:tabular-nums"><strong>{{ '{:,.0f}'.format(c_qty) }}</strong></td>
-  <td style="text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums"><strong>{{ '{:,.0f}'.format(c_sell) }} đ</strong></td>
-  <td class="cluster-sub-meta">Tổng sản lượng cụm này làm căn cứ tính bậc giá nhập xưởng</td>
-  <td style="text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums">
-    <div><strong>{{ '{:,.0f}'.format(c_cost) }} đ</strong></div>
-    <div class="{{ 'order-profit-pos' if c_profit >= 0 else 'order-profit-neg' }}" style="font-size:11.5px;font-weight:700">Lãi {{ '{:,.0f}'.format(c_profit) }} đ</div>
+  <td class="num-col"><strong>{{ '{:,.0f}'.format(c_qty) }}</strong></td>
+  <td class="sheet-sub-note">Gom SL cụm để tính bậc giá nhập</td>
+  <td class="num-col sheet-sub-note">Tiền hàng:</td>
+  <td class="num-col sheet-total-col"><strong>{{ '{:,.0f}'.format(c_sub) }} đ</strong></td>
+  <td class="center-col"><span class="sheet-week-chip sheet-c{{ slot }}">{{ batch_week_tag(bkey) }}</span></td>
+  <td class="center-col sheet-sub-note">Phải trả:</td>
+  <td class="num-col">
+    <strong>{{ '{:,.0f}'.format(c_extra) }} đ</strong>
+    <div class="sheet-sub-payable">= {{ '{:,.0f}'.format(c_total) }} đ</div>
   </td>
-  <td colspan="2" style="text-align:right;white-space:nowrap">
-    <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin_supplier_export_excel', month=year_month, batch=bkey, mode='supplier') }}">
+  <td class="right-col">
+    <a class="sheet-mini-export" href="{{ url_for('admin.admin_supplier_export_excel', month=year_month, batch=bkey, mode='supplier') }}" title="Xuất Excel riêng tuần {{ batch_week_tag(bkey) }}">
       <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
-      <span>Excel cụm {{ slot }}</span>
+      <span>Excel C{{ slot }}</span>
     </a>
   </td>
 </tr>
 {% endmacro %}
 
-<div class="page-heading">
-  <div>
-    <div class="eyebrow">BÁN HÀNG &amp; XƯỞNG IN · LƯU TRỮ THEO THÁNG</div>
-    <h1>Đối soát {{ month_label }}</h1>
-    <p>Mỗi tháng là một trang lưu trữ riêng. Tất cả đơn trong tháng xếp thành <strong>1 dãy dài liên tục</strong>, phân biệt 4 cụm tính giá nhập bằng 4 màu riêng (<strong>01–08 · 09–16 · 17–24 · 25–cuối tháng</strong>).</p>
-  </div>
-  <div class="heading-actions">
-    <button type="button" class="btn btn-secondary" onclick="openQuickOrderModal()">
-      <i data-lucide="plus-circle" aria-hidden="true"></i>
-      <span>Ghi đơn hàng mới</span>
-    </button>
-    <a class="btn btn-secondary" href="{{ url_for('admin.admin_supplier_export_excel', month=year_month, batch=selected_batch, mode='full') }}">
-      <i data-lucide="bar-chart-3" aria-hidden="true"></i>
-      <span>Excel nội bộ (Lãi/Lỗ)</span>
-    </a>
-    <a class="btn btn-primary" href="{{ url_for('admin.admin_supplier_export_excel', month=year_month, batch=selected_batch, mode='supplier') }}">
-      <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
-      <span>Xuất Excel gửi NCC (.xlsx)</span>
-    </a>
-  </div>
-</div>
-
-<!-- MONTHLY ARCHIVE NAVIGATOR + 4 COLOR-CODED CLUSTER LEGEND -->
-<section class="admin-card month-archive-card" style="margin-bottom:18px;padding:18px 20px">
-  <div class="batch-period-bar">
-    <div class="batch-month-nav">
-      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin_supplier_batches', month=prev_month) }}">← Tháng trước</a>
-      <form method="GET" action="{{ url_for('admin.admin_supplier_batches') }}" class="batch-month-form">
-        <label class="sr-only" for="batchMonthInput">Mở trang tháng</label>
-        <input id="batchMonthInput" type="month" name="month" value="{{ year_month }}" class="form-control" onchange="this.form.submit()">
-      </form>
-      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin_supplier_batches', month=next_month) }}">Tháng sau →</a>
+<!-- ========================================================================
+     1. EXECUTIVE MONTHLY DASHBOARD HEADER & ARCHIVE SWITCHER
+     ======================================================================== -->
+<section class="exec-dash-shell" aria-label="Tổng quan quản lý nhập hàng theo tháng">
+  <div class="exec-dash-topbar">
+    <div class="exec-dash-heading">
+      <div class="exec-dash-title-row">
+        <h1>Tổng quan nhập hàng</h1>
+        <span class="exec-month-badge">{{ month_label }}</span>
+      </div>
+      <p class="exec-dash-sub">{{ dashboard_data.date_range_text }} · Đơn vị: VNĐ · Dữ liệu lưu riêng từng tháng</p>
     </div>
-    <div class="batch-view-status">
-      <span class="muted" style="font-weight:600">Đang mở: <strong style="color:var(--ad-ink)">{{ period_title }}</strong></span>
-      {% if selected_batch != 'all' %}
-      <a class="btn btn-primary btn-sm" href="{{ url_for('admin.admin_supplier_batches', month=year_month) }}">
-        <i data-lucide="layers" aria-hidden="true"></i>
-        <span>Xem đủ 4 cụm (dãy dài)</span>
+
+    <div class="exec-dash-controls">
+      <div class="exec-month-picker-group">
+        <a class="exec-icon-btn" href="{{ url_for('admin.admin_supplier_batches', month=prev_month) }}" title="Tháng trước" aria-label="Tháng trước">‹</a>
+        <form method="GET" action="{{ url_for('admin.admin_supplier_batches') }}" class="exec-month-form">
+          <label class="sr-only" for="batchMonthInput">Chọn tháng quản lý nhập hàng</label>
+          <input id="batchMonthInput" type="month" name="month" value="{{ year_month }}" class="exec-month-input" onchange="this.form.submit()">
+        </form>
+        <a class="exec-icon-btn" href="{{ url_for('admin.admin_supplier_batches', month=next_month) }}" title="Tháng sau" aria-label="Tháng sau">›</a>
+      </div>
+
+      {% if selected_batch != 'all' or filters.q or filters.product_type or filters.paid %}
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin_supplier_batches', month=year_month) }}">
+        <i data-lucide="rotate-ccw" aria-hidden="true"></i>
+        <span>Đặt lại</span>
       </a>
       {% endif %}
+
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin_supplier_export_excel', month=year_month, batch=selected_batch, mode='full') }}">
+        <i data-lucide="bar-chart-3" aria-hidden="true"></i>
+        <span>Excel Lãi/Lỗ</span>
+      </a>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('admin.admin_supplier_export_excel', month=year_month, batch=selected_batch, mode='supplier') }}">
+        <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
+        <span>Xuất Excel NCC</span>
+      </a>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="openQuickOrderModal()">
+        <i data-lucide="plus-circle" aria-hidden="true"></i>
+        <span>Ghi đơn + Mockup</span>
+      </button>
     </div>
   </div>
 
-  <!-- Saved monthly pages strip -->
-  <div class="month-archive-bar" role="navigation" aria-label="Danh sách các trang tháng đã lưu">
+  <!-- Saved monthly archive pages bar -->
+  <div class="month-archive-bar" role="navigation" aria-label="Các trang tháng đã lưu">
     <span class="month-archive-label">
       <i data-lucide="calendar-range" aria-hidden="true"></i>
       <span>Trang các tháng:</span>
@@ -95,449 +127,624 @@
     </div>
   </div>
 
-  <!-- 4 Colored Cluster Cards (click to focus 1 cluster, click again to view full continuous month) -->
-  <div class="cluster-cards-grid" role="navigation" aria-label="4 cụm phân màu trong {{ month_label }}">
-    {% for b in batch_tabs %}
-    {% set is_focused = (selected_batch == b.key) %}
-    {% set target_url = url_for('admin.admin_supplier_batches', month=year_month) if is_focused else url_for('admin.admin_supplier_batches', month=year_month, batch=b.key) %}
-    <a href="{{ target_url }}"
-       class="cluster-card cluster-c{{ b.slot }} {% if is_focused %}is-active{% elif selected_batch != 'all' %}is-dimmed{% endif %}"
-       title="{{ 'Bấm để quay lại xem đủ 4 cụm' if is_focused else 'Bấm để lọc riêng Cụm ' ~ b.slot }}">
-      <div class="cluster-card-top">
-        <span class="cluster-card-name">
-          <span class="cluster-dot" aria-hidden="true"></span>
-          <strong>Cụm {{ b.slot }}</strong>
-        </span>
-        <span class="cluster-range-pill">{{ b.range_text }}</span>
+  <!-- ROW 1: 4 EXECUTIVE KPI CARDS WITH MOM DELTA & SPARKLINES -->
+  <div class="exec-kpi-grid">
+    <!-- Card 1: Hero Obsidian-Emerald Card (Tổng tiền nhập NCC) -->
+    <article class="exec-kpi-card is-hero">
+      <div class="exec-kpi-top">
+        <span class="exec-kpi-icon"><i data-lucide="factory" aria-hidden="true"></i></span>
+        <span class="exec-kpi-label">Tổng tiền nhập NCC</span>
       </div>
-      <div class="cluster-card-meta">
-        <span>{{ b.count }} đơn · {{ '{:,.0f}'.format(b.qty) }} SL in</span>
-        {% if b.count > 0 %}
-          {% if b.unpaid_count > 0 %}
-          <span class="cluster-pay-warn">{{ b.unpaid_count }} chưa TT</span>
+      <div class="exec-kpi-value">{{ '{:,.0f}'.format(k.cost_total) }} <small>đ</small></div>
+      <div class="exec-kpi-bottom">
+        <div class="exec-kpi-trend">
+          {{ render_delta_badge(deltas.cost_pct, dashboard_data.prev_label, invert=false) }}
+        </div>
+        <div class="exec-sparkline" data-sparkline="cost" data-color="#6EE7B7" aria-hidden="true"></div>
+      </div>
+    </article>
+
+    <!-- Card 2: Tổng doanh thu bán -->
+    <article class="exec-kpi-card">
+      <div class="exec-kpi-top">
+        <span class="exec-kpi-icon is-teal"><i data-lucide="wallet" aria-hidden="true"></i></span>
+        <span class="exec-kpi-label">Tổng doanh thu bán</span>
+      </div>
+      <div class="exec-kpi-value">{{ '{:,.0f}'.format(k.sell_total) }} <small>đ</small></div>
+      <div class="exec-kpi-bottom">
+        <div class="exec-kpi-trend">
+          {{ render_delta_badge(deltas.sell_pct, dashboard_data.prev_label, invert=false) }}
+        </div>
+        <div class="exec-sparkline" data-sparkline="sell" data-color="#0EA5E9" aria-hidden="true"></div>
+      </div>
+    </article>
+
+    <!-- Card 3: Lãi gộp tháng -->
+    <article class="exec-kpi-card">
+      <div class="exec-kpi-top">
+        <span class="exec-kpi-icon is-emerald"><i data-lucide="trending-up" aria-hidden="true"></i></span>
+        <span class="exec-kpi-label">Lãi gộp ({{ k.margin_pct }}%)</span>
+      </div>
+      <div class="exec-kpi-value">{{ '{:,.0f}'.format(k.profit_total) }} <small>đ</small></div>
+      <div class="exec-kpi-bottom">
+        <div class="exec-kpi-trend">
+          {{ render_delta_badge(deltas.profit_pct, dashboard_data.prev_label, invert=false) }}
+        </div>
+        <div class="exec-sparkline" data-sparkline="profit" data-color="#10B981" aria-hidden="true"></div>
+      </div>
+    </article>
+
+    <!-- Card 4: Chưa thanh toán NCC & VAT/Phí -->
+    <article class="exec-kpi-card">
+      <div class="exec-kpi-top">
+        <span class="exec-kpi-icon is-amber"><i data-lucide="clock-alert" aria-hidden="true"></i></span>
+        <span class="exec-kpi-label">Chưa TT NCC · {{ k.unpaid_orders }}/{{ k.total_orders }} đơn</span>
+      </div>
+      <div class="exec-kpi-value">{{ '{:,.0f}'.format(k.cost_unpaid) }} <small>đ</small></div>
+      <div class="exec-kpi-bottom">
+        <div class="exec-kpi-trend">
+          <span class="exec-delta is-flat">{{ '{:,.0f}'.format(k.total_qty) }} SL</span>
+          <span class="exec-delta-sub">VAT+Phí: {{ '{:,.0f}'.format(k.cost_extra_total) }} đ</span>
+        </div>
+        <div class="exec-sparkline" data-sparkline="unpaid" data-color="#F59E0B" aria-hidden="true"></div>
+      </div>
+    </article>
+  </div>
+
+  <!-- ROW 2: COMBO BAR/LINE CHART + DONUT CATEGORY BREAKDOWN -->
+  <div class="exec-charts-row">
+    <article class="admin-card exec-panel">
+      <div class="exec-panel-head">
+        <div>
+          <h2>Tiền nhập, doanh thu và lãi gộp</h2>
+          <p class="muted">VNĐ · So sánh tiền nhập xưởng, doanh thu bán và đường lãi gộp</p>
+        </div>
+        <div class="period-tabs" role="tablist" aria-label="Chế độ xem biểu đồ">
+          <button type="button" data-combo-mode="clusters" aria-pressed="true">4 cụm tháng này</button>
+          <button type="button" data-combo-mode="months" aria-pressed="false">6 tháng gần nhất</button>
+        </div>
+      </div>
+      <div class="exec-chart-legend">
+        <span><i class="legend-swatch" style="background:#14533C"></i>Tiền nhập NCC</span>
+        <span><i class="legend-swatch" style="background:#0EA5E9"></i>Doanh thu bán</span>
+        <span><i class="legend-line" style="background:#F59E0B"></i>Lãi gộp</span>
+      </div>
+      <div id="supplierComboChart" class="exec-combo-stage" role="img" aria-label="Biểu đồ tiền nhập, doanh thu và lãi gộp"></div>
+    </article>
+
+    <article class="admin-card exec-panel">
+      <div class="exec-panel-head">
+        <div>
+          <h2>Nhập hàng theo nhóm SP</h2>
+          <p class="muted">Tỷ trọng tiền nhập NCC trong {{ month_label }}</p>
+        </div>
+        <a href="#supplierSheetSection" class="exec-panel-link">Xem danh sách ↓</a>
+      </div>
+      <div class="exec-donut-wrap">
+        <div id="supplierDonutChart" class="exec-donut-stage" role="img" aria-label="Biểu đồ tỷ trọng nhập hàng theo nhóm sản phẩm"></div>
+        <div class="exec-donut-legend" id="supplierDonutLegend">
+          {% if dashboard_data.donut_categories %}
+            {% for cat in dashboard_data.donut_categories %}
+            <a class="exec-donut-row" href="{{ url_for('admin.admin_supplier_batches', month=year_month, product_type=cat.type) }}#supplierSheetSection">
+              <span class="exec-donut-name">
+                <i class="legend-swatch" style="background:{{ cat.color }}"></i>
+                <span>{{ cat.label }}</span>
+              </span>
+              <span class="exec-donut-val">
+                <strong>{{ '{:.1f}'.format(cat.pct)|replace('.', ',') }}%</strong>
+                <small>{{ format_compact_vnd(cat.cost) }}</small>
+              </span>
+            </a>
+            {% endfor %}
           {% else %}
-          <span class="cluster-pay-done">✓ Đã TT</span>
+            <div class="muted" style="font-size:12.5px">Chưa có dữ liệu nhập trong {{ month_label }}.</div>
           {% endif %}
-        {% endif %}
+        </div>
       </div>
-      <div class="cluster-card-cost">{{ '{:,.0f}'.format(b.cost_total) }} đ</div>
-    </a>
-    {% endfor %}
+    </article>
+  </div>
+
+  <!-- ROW 3: HEATMAP MATRIX (CLUSTER × CATEGORY) + TOP 5 HIGHEST-COST ITEMS -->
+  <div class="exec-detail-row">
+    <article class="admin-card exec-panel">
+      <div class="exec-panel-head">
+        <div>
+          <h2>Nhập theo cụm tuần × nhóm SP</h2>
+          <p class="muted">4 cụm cố định trong {{ month_label }} · Bấm cột cụm để lọc nhanh danh sách</p>
+        </div>
+        <a href="#supplierSheetSection" class="exec-panel-link">Mở bảng kê ↓</a>
+      </div>
+      <div class="table-scroll">
+        <table class="exec-heatmap-table">
+          <thead>
+            <tr>
+              <th>Nhóm sản phẩm</th>
+              {% for col in dashboard_data.heatmap.columns %}
+              <th>
+                <a href="{{ url_for('admin.admin_supplier_batches', month=year_month, batch=col.key) }}#supplierSheetSection"
+                   class="exec-heat-col-link {% if selected_batch == col.key %}is-active{% endif %}">
+                  <strong>{{ col.label }}</strong>
+                  <span>{{ col.week_tag }}</span>
+                </a>
+              </th>
+              {% endfor %}
+              <th style="text-align:right">Tổng tháng</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in dashboard_data.heatmap.rows %}
+            <tr>
+              <td class="exec-heat-label">
+                <a href="{{ url_for('admin.admin_supplier_batches', month=year_month, product_type=row.type) }}#supplierSheetSection">{{ row.label }}</a>
+              </td>
+              {% for cell in row.cells %}
+              <td class="exec-heat-cell {% if cell.intensity >= 0.65 %}is-deep{% elif cell.cost == 0 %}is-zero{% endif %}"
+                  style="--heat: {{ cell.intensity }}">
+                {% if cell.cost > 0 %}
+                <strong>{{ format_compact_vnd(cell.cost) }}</strong>
+                <small>{{ '{:,.0f}'.format(cell.qty) }} SL</small>
+                {% else %}
+                <span class="exec-heat-empty">—</span>
+                {% endif %}
+              </td>
+              {% endfor %}
+              <td class="exec-heat-total">
+                <strong>{{ format_compact_vnd(row.total_cost) }}</strong>
+                {% if row.total_qty > 0 %}<small>{{ '{:,.0f}'.format(row.total_qty) }} SL</small>{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </article>
+
+    <article class="admin-card exec-panel">
+      <div class="exec-panel-head">
+        <div>
+          <h2>Hạng mục nhập lớn nhất</h2>
+          <p class="muted">Top 5 đơn có tiền nhập NCC cao nhất · VNĐ</p>
+        </div>
+        <a href="#supplierSheetSection" class="exec-panel-link">Tất cả ({{ k.total_orders }}) ↓</a>
+      </div>
+      {% if dashboard_data.top_items %}
+      <div class="exec-top-list">
+        {% for item in dashboard_data.top_items %}
+        <a class="exec-top-row" href="{{ url_for('admin.admin_order_edit', order_id=item.id, return_to=request.full_path) }}">
+          <div class="exec-top-label" title="{{ item.label }} ({{ item.customer_name }})">
+            <strong>{{ item.label }}</strong>
+            <small>{{ item.week_tag }} · {{ '{:,.0f}'.format(item.qty) }} SL</small>
+          </div>
+          <div class="exec-top-bar-wrap">
+            <div class="exec-top-bar-fill" style="width: {{ [item.pct_of_max, 6]|max }}%"></div>
+          </div>
+          <div class="exec-top-amount">{{ '{:,.0f}'.format(item.cost_total) }} đ</div>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="exec-empty-mini">Chưa có dòng nhập hàng nào trong {{ month_label }}.</div>
+      {% endif %}
+    </article>
   </div>
 </section>
 
-<!-- MONTH / PERIOD KPI STRIP -->
-<div class="kpi-grid">
-  <article class="kpi-card">
-    <div class="kpi-top"><span>Đơn hàng tính tiền</span><i data-lucide="package-check" aria-hidden="true"></i></div>
-    <div class="kpi-value">{{ metrics.total_orders }}</div>
-    <div class="kpi-note">Tổng SL in: <strong>{{ '{:,.0f}'.format(metrics.total_qty) }}</strong>{% if metrics.cancelled_orders %} · {{ metrics.cancelled_orders }} đơn hủy{% endif %}</div>
-  </article>
-  <article class="kpi-card">
-    <div class="kpi-top"><span>Tiền nhập phải trả NCC</span><i data-lucide="factory" aria-hidden="true"></i></div>
-    <div class="kpi-value">{{ '{:,.0f}'.format(metrics.cost_total) }} đ</div>
-    <div class="kpi-note"><span style="white-space:nowrap">Chưa TT: <strong>{{ '{:,.0f}'.format(metrics.cost_unpaid) }}&nbsp;đ</strong></span> · <span style="white-space:nowrap">Đã TT: {{ '{:,.0f}'.format(metrics.cost_paid) }}&nbsp;đ</span></div>
-  </article>
-  <article class="kpi-card">
-    <div class="kpi-top"><span>Tổng doanh thu bán</span><i data-lucide="wallet" aria-hidden="true"></i></div>
-    <div class="kpi-value">{{ '{:,.0f}'.format(metrics.sell_total) }} đ</div>
-    <div class="kpi-note">Tính trên {{ period_title }}</div>
-  </article>
-  <article class="kpi-card">
-    <div class="kpi-top"><span>Lãi gộp ước tính</span><i data-lucide="trending-up" aria-hidden="true"></i></div>
-    <div class="kpi-value">{{ '{:,.0f}'.format(metrics.profit_total) }} đ</div>
-    <div class="kpi-note">Biên lợi nhuận gộp: <strong>{{ metrics.margin_pct }}%</strong></div>
-  </article>
-</div>
-
-<!-- COSTING CONTROLS -->
-<section class="admin-card" style="margin-bottom:20px">
-  <div class="panel-title">
+<!-- ========================================================================
+     2. SPREADSHEET-STYLE CONTINUOUS COLOR-CODED IMPORT LIST
+     (Tên gợi nhớ | Số lượng | Note | Giá | Tổng | Tuần | Xuất VAT | Tiền VAT + Phí)
+     ======================================================================== -->
+<section id="supplierSheetSection" class="admin-card sheet-ledger-card" style="margin-bottom:20px">
+  <div class="sheet-card-header">
     <div>
-      <h2>Cơ chế tính giá nhập cho {{ period_title }}</h2>
-      <p class="muted">Mỗi cụm 7–8 ngày cộng dồn riêng số lượng in theo loại sản phẩm để áp bậc giá nhập xưởng; bạn có thể đổi cụm, sửa tay đơn giá từng đơn hoặc áp đồng giá cho cả 1 cụm ngay bên dưới.</p>
+      <div class="eyebrow">BẢNG KÊ NHẬP HÀNG DẠNG LIST · {{ month_label|upper }}</div>
+      <h2>Danh sách nhập hàng {{ period_title }}</h2>
+      <p class="muted">Sửa trực tiếp từng ô rồi nhấn <strong>Enter</strong> hoặc nút <strong>✓</strong> để lưu. Cùng 1 cụm tuần tô chung 1 màu nền để dò liên tục cả tháng.</p>
     </div>
-    <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('supplierTiersDrawer').open = !document.getElementById('supplierTiersDrawer').open; document.getElementById('supplierTiersDrawer').scrollIntoView({behavior:'smooth'});">
-      <i data-lucide="sliders-horizontal" aria-hidden="true"></i>
-      <span>Cài đặt bảng giá nhập</span>
-    </button>
-  </div>
 
-  {% if metrics.by_type %}
-  <div class="batch-type-chips">
-    {% for item in metrics.by_type %}
-    <div class="batch-type-chip">
-      <strong>{{ item.label }}</strong>
-      <span>{{ item.count }} đơn · <strong>{{ '{:,.0f}'.format(item.qty) }} SL</strong></span>
-      <small>
-        {% if selected_batch != 'all' %}
-          {% if item.tier_price %}Bậc giá cụm: <strong>{{ '{:,.0f}'.format(item.tier_price) }} đ/cái</strong>{% else %}Nhập tay đơn giá{% endif %}
-        {% else %}
-          Tính bậc giá riêng theo từng cụm C1–C4
-        {% endif %}
-        · Tiền nhập: <strong>{{ '{:,.0f}'.format(item.cost_total) }} đ</strong>
-      </small>
-    </div>
-    {% endfor %}
-  </div>
-  {% endif %}
-
-  <div class="batch-control-deck">
-    <!-- Tool 1: Auto recalc from weekly volume tiers -->
-    <form method="POST" action="{{ url_for('admin.admin_batch_recalculate') }}" class="batch-control-card">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <input type="hidden" name="batch_key" value="{{ selected_batch }}">
-      <input type="hidden" name="month" value="{{ year_month }}">
-      <input type="hidden" name="return_to" value="{{ request.full_path }}">
-      <div class="batch-control-title">1. Tự động tính lại giá nhập theo tổng SL từng cụm</div>
-      <div class="batch-control-row">
-        <label class="team-checkbox" style="font-size:12.5px">
-          <input type="checkbox" name="include_manual" value="1"> Tính lại cả đơn đã chỉnh tay
-        </label>
-        <button type="submit" class="btn btn-secondary btn-sm">
-          <i data-lucide="refresh-cw" aria-hidden="true"></i>
-          <span>Tính lại giá nhập</span>
-        </button>
-      </div>
-    </form>
-
-    <!-- Tool 2: Manual flat rate for a specific cluster (works in both full-month and focused views) -->
-    <form method="POST" action="{{ url_for('admin.admin_batch_apply_rate') }}" class="batch-control-card">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <input type="hidden" name="return_to" value="{{ request.full_path }}">
-      <div class="batch-control-title">
-        {% if selected_batch != 'all' %}
-        2. Nhập tay đồng giá nhập cho {{ batch_label(selected_batch, short=True) }}
-        {% else %}
-        2. Nhập tay đồng giá nhập cho 1 cụm trong tháng
-        {% endif %}
-      </div>
-      <div class="batch-control-row">
-        {% if selected_batch != 'all' %}
-        <input type="hidden" name="batch_key" value="{{ selected_batch }}">
-        {% else %}
-        <select name="batch_key" class="form-control" aria-label="Chọn cụm áp đồng giá" style="max-width:146px">
-          {% for b in batch_tabs %}
-          <option value="{{ b.key }}" {% if b.key == default_batch %}selected{% endif %}>Cụm {{ b.slot }} ({{ b.range_text }})</option>
-          {% endfor %}
-        </select>
-        {% endif %}
-        <select name="product_type" class="form-control" aria-label="Loại sản phẩm áp giá">
-          {% for key, label in product_types.items() %}
-          <option value="{{ key }}">{{ label }}</option>
-          {% endfor %}
-          <option value="all">Tất cả loại SP</option>
-        </select>
-        <input name="unit_price" type="number" min="0" step="100" required class="form-control" placeholder="Giá nhập (đ)" style="max-width:128px">
-        <button type="submit" class="btn btn-primary btn-sm">Áp cụm</button>
-      </div>
-    </form>
-
-    <!-- Tool 3: Mark settled with supplier -->
-    <form method="POST" action="{{ url_for('admin.admin_batch_mark_paid') }}" class="batch-control-card">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <input type="hidden" name="batch_key" value="{{ selected_batch }}">
-      <input type="hidden" name="month" value="{{ year_month }}">
-      <input type="hidden" name="return_to" value="{{ request.full_path }}">
-      <div class="batch-control-title">3. Chốt thanh toán NCC ({{ 'cả ' ~ month_label if selected_batch == 'all' else batch_label(selected_batch, short=True) }})</div>
-      <div class="batch-control-row">
-        <button type="submit" name="paid_state" value="1" class="btn btn-secondary btn-sm">✓ Đã TT NCC</button>
-        <button type="submit" name="paid_state" value="0" class="btn btn-secondary btn-sm">○ Đặt lại chưa TT</button>
-      </div>
-    </form>
-  </div>
-</section>
-
-<!-- CONTINUOUS COLOR-CODED LONG LEDGER OF ORDERS -->
-<section class="admin-card" style="margin-bottom:22px">
-  <div class="panel-title" style="margin-bottom:14px">
-    <div>
-      <h2>Dãy đơn hàng {{ month_label }}</h2>
-      <p class="muted">Cùng một cụm tuần sẽ mang chung một màu nền &amp; viền trái — kéo dọc một mạch để đối chiếu toàn tháng hoặc lọc riêng theo tìm kiếm.</p>
-    </div>
-    <div class="cluster-legend-inline" aria-label="Chú thích màu 4 cụm">
-      <span class="cluster-legend-chip cluster-c1"><span class="cluster-dot"></span>C1 (01–08)</span>
-      <span class="cluster-legend-chip cluster-c2"><span class="cluster-dot"></span>C2 (09–16)</span>
-      <span class="cluster-legend-chip cluster-c3"><span class="cluster-dot"></span>C3 (17–24)</span>
-      <span class="cluster-legend-chip cluster-c4"><span class="cluster-dot"></span>C4 (25–cuối)</span>
+    <!-- Clickable 4-cluster color legend pills -->
+    <div class="sheet-cluster-pills" role="navigation" aria-label="Lọc nhanh theo 4 cụm tuần">
+      <a href="{{ url_for('admin.admin_supplier_batches', month=year_month) }}#supplierSheetSection"
+         class="sheet-filter-pill {% if selected_batch == 'all' %}is-active{% endif %}">
+        <span>Cả 4 tuần</span>
+        <strong>{{ k.total_orders }}</strong>
+      </a>
+      {% for b in batch_tabs %}
+      {% set is_focused = (selected_batch == b.key) %}
+      <a href="{{ url_for('admin.admin_supplier_batches', month=year_month, batch=(None if is_focused else b.key)) }}#supplierSheetSection"
+         class="sheet-filter-pill sheet-c{{ b.slot }} {% if is_focused %}is-active{% endif %}"
+         title="{{ b.full_label }}: {{ b.count }} đơn · {{ '{:,.0f}'.format(b.cost_total) }} đ">
+        <span class="sheet-cluster-dot" aria-hidden="true"></span>
+        <span>{{ batch_week_tag(b.key) }}</span>
+        <strong>{{ b.count }}</strong>
+      </a>
+      {% endfor %}
     </div>
   </div>
 
-  <form method="GET" action="{{ url_for('admin.admin_supplier_batches') }}" class="admin-toolbar-inline" style="margin-bottom:16px">
+  <!-- Search + Filter Toolbar -->
+  <form method="GET" action="{{ url_for('admin.admin_supplier_batches') }}#supplierSheetSection" class="admin-toolbar-inline sheet-toolbar">
     <input type="hidden" name="month" value="{{ year_month }}">
     {% if selected_batch != 'all' %}
     <input type="hidden" name="batch" value="{{ selected_batch }}">
     {% endif %}
     <div class="admin-search-wrap">
       <i data-lucide="search" aria-hidden="true"></i>
-      <input name="q" value="{{ filters.q }}" placeholder="Tìm khách, SĐT, mã đơn hoặc quy cách…">
+      <input name="q" value="{{ filters.q }}" placeholder="Tìm tên gợi nhớ, note, khách hàng hoặc mã đơn…">
     </div>
     <div class="heading-actions">
-      <select name="product_type" class="form-control" aria-label="Lọc loại sản phẩm" style="min-height:38px;padding:6px 10px">
-        <option value="">Tất cả loại SP</option>
+      <select name="product_type" class="form-control" aria-label="Lọc loại sản phẩm" style="min-height:36px;padding:5px 10px">
+        <option value="">Tất cả nhóm SP</option>
         {% for key, label in product_types.items() %}
         <option value="{{ key }}" {% if filters.product_type == key %}selected{% endif %}>{{ label }}</option>
         {% endfor %}
       </select>
-      <select name="paid" class="form-control" aria-label="Lọc trạng thái thanh toán NCC" style="min-height:38px;padding:6px 10px">
+      <select name="paid" class="form-control" aria-label="Lọc trạng thái thanh toán NCC" style="min-height:36px;padding:5px 10px">
         <option value="">Tất cả TT NCC</option>
-        <option value="unpaid" {% if filters.paid == 'unpaid' %}selected{% endif %}>Chưa thanh toán NCC</option>
-        <option value="paid" {% if filters.paid == 'paid' %}selected{% endif %}>Đã thanh toán NCC</option>
+        <option value="unpaid" {% if filters.paid == 'unpaid' %}selected{% endif %}>Chưa TT NCC</option>
+        <option value="paid" {% if filters.paid == 'paid' %}selected{% endif %}>Đã TT NCC</option>
       </select>
       <button type="submit" class="btn btn-primary btn-sm">Lọc</button>
       {% if filters.q or filters.product_type or filters.paid or selected_batch != 'all' %}
-      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin_supplier_batches', month=year_month) }}">Đặt lại</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin_supplier_batches', month=year_month) }}#supplierSheetSection">Đặt lại</a>
       {% endif %}
+      <button type="button" class="btn btn-secondary btn-sm" onclick="const d=document.getElementById('costingToolsDrawer');d.open=!d.open;if(d.open)d.scrollIntoView({behavior:'smooth'});">
+        <i data-lucide="sliders-horizontal" aria-hidden="true"></i>
+        <span>Tính giá &amp; Bảng bậc</span>
+      </button>
     </div>
   </form>
 
-  {% if orders %}
-  <div class="table-scroll">
-    <table class="crm-table batch-orders-table continuous-ledger-table">
+  <!-- Hidden row forms (so table inputs use valid HTML5 form="id" without nested forms) -->
+  {% for o in orders %}
+  <form id="rowForm-{{ o.id }}" method="POST" action="{{ url_for('admin.admin_order_quick_update', order_id=o.id) }}" style="display:none">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="return_to" value="{{ request.full_path }}#supplierSheetSection">
+  </form>
+  <form id="paidForm-{{ o.id }}" method="POST" action="{{ url_for('admin.admin_order_quick_update', order_id=o.id) }}" style="display:none">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="return_to" value="{{ request.full_path }}#supplierSheetSection">
+    <input type="hidden" name="toggle_supplier_paid" value="1">
+  </form>
+  {% if admin_can('admin.admin_order_delete') %}
+  <form id="delForm-{{ o.id }}" method="POST" action="{{ url_for('admin.admin_order_delete', order_id=o.id) }}" style="display:none" onsubmit="return confirm('Xóa dòng nhập #{{ o.id }} ({{ o.display_label|e }})?');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="return_to" value="{{ request.full_path }}#supplierSheetSection">
+  </form>
+  {% endif %}
+  {% endfor %}
+
+  <!-- Quick-Add Spreadsheet Row Form -->
+  <form id="quickAddRowForm" method="POST" action="{{ url_for('admin.admin_order_create') }}" style="display:none">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="return_to" value="{{ request.full_path }}#supplierSheetSection">
+    <input type="hidden" name="quick_supplier_row" value="1">
+  </form>
+
+  <datalist id="vatPresetList">
+    <option value="VAT 8%">
+    <option value="VAT 10%">
+    <option value="Đã xuất HĐ">
+  </datalist>
+
+  <div class="table-scroll sheet-scroll-wrap">
+    <table class="sheet-ledger-table">
       <thead>
         <tr>
-          <th style="width:44px;text-align:center">STT</th>
-          <th style="width:54px;text-align:center">Mockup</th>
-          <th style="min-width:168px">Đơn hàng &amp; Khách</th>
-          <th style="text-align:right;width:54px">SL in</th>
-          <th style="text-align:right;width:96px">Giá bán</th>
-          <th style="min-width:236px">Chỉnh cụm &amp; Giá nhập NCC</th>
-          <th style="text-align:right;width:108px">Tiền nhập / Lãi</th>
-          <th style="width:88px;text-align:center">TT NCC</th>
-          <th style="width:94px">Thao tác</th>
+          <th style="min-width:198px">Tên gợi nhớ</th>
+          <th style="width:64px;text-align:center">Số lượng</th>
+          <th style="min-width:120px">Note</th>
+          <th style="width:92px;text-align:right">Giá</th>
+          <th class="sheet-total-head" style="width:102px;text-align:right">Tổng</th>
+          <th style="width:90px;text-align:center">Tuần</th>
+          <th style="width:104px;text-align:center">Xuất VAT</th>
+          <th style="width:98px;text-align:right">Tiền VAT + Phí</th>
+          <th style="width:116px;text-align:right">Thao tác</th>
         </tr>
       </thead>
       <tbody>
-        {% set ns = namespace(cur_key='', cur_slot='1', c_orders=0, c_qty=0, c_sell=0, c_cost=0, c_profit=0, c_unpaid=0) %}
+        {% set ns = namespace(cur_key='', cur_slot='1', c_orders=0, c_qty=0, c_sub=0, c_extra=0, c_total=0, c_unpaid=0) %}
         {% for o in orders %}
           {% set slot = o.batch_key[-1] if o.batch_key and o.batch_key.endswith(('C1','C2','C3','C4')) else '1' %}
-          {% if o.batch_key != ns.cur_key %}
+          {% set is_cluster_start = (o.batch_key != ns.cur_key) %}
+          {% if is_cluster_start %}
             {% if ns.cur_key %}
-              {{ render_cluster_subtotal(ns.cur_key, ns.cur_slot, ns.c_orders, ns.c_qty, ns.c_sell, ns.c_cost, ns.c_profit, ns.c_unpaid) }}
+              {{ render_sheet_cluster_subtotal(ns.cur_key, ns.cur_slot, ns.c_orders, ns.c_qty, ns.c_sub, ns.c_extra, ns.c_total, ns.c_unpaid) }}
             {% endif %}
             {% set ns.cur_key = o.batch_key %}
             {% set ns.cur_slot = slot %}
             {% set ns.c_orders = 0 %}
             {% set ns.c_qty = 0 %}
-            {% set ns.c_sell = 0 %}
-            {% set ns.c_cost = 0 %}
-            {% set ns.c_profit = 0 %}
+            {% set ns.c_sub = 0 %}
+            {% set ns.c_extra = 0 %}
+            {% set ns.c_total = 0 %}
             {% set ns.c_unpaid = 0 %}
-            {% set bstat = batch_stats_map.get(o.batch_key) %}
-            <tr id="cluster-{{ o.batch_key }}" class="cluster-band-head cluster-c{{ slot }}">
-              <td colspan="9">
-                <div class="cluster-band-head-inner">
-                  <div class="cluster-band-title">
-                    <span class="cluster-pill-tag">CỤM {{ slot }}</span>
-                    <strong>{{ batch_label(o.batch_key) }}</strong>
-                    {% if bstat %}
-                    <span class="cluster-band-stats">{{ bstat.count }} đơn · {{ '{:,.0f}'.format(bstat.qty) }} SL in · Tiền nhập {{ '{:,.0f}'.format(bstat.cost_total) }} đ</span>
-                    {% endif %}
-                  </div>
-                  <div class="cluster-band-actions">
-                    {% if selected_batch == 'all' %}
-                    <a class="cluster-band-link" href="{{ url_for('admin.admin_supplier_batches', month=year_month, batch=o.batch_key) }}">Lọc riêng cụm {{ slot }}</a>
-                    {% else %}
-                    <a class="cluster-band-link" href="{{ url_for('admin.admin_supplier_batches', month=year_month) }}">Xem đủ 4 cụm</a>
-                    {% endif %}
-                    <a class="cluster-band-link" href="{{ url_for('admin.admin_supplier_export_excel', month=year_month, batch=o.batch_key, mode='supplier') }}">Xuất Excel cụm {{ slot }}</a>
-                  </div>
-                </div>
-              </td>
-            </tr>
           {% endif %}
 
           {% if o.order_status != 'Đã hủy' %}
             {% set ns.c_orders = ns.c_orders + 1 %}
             {% set ns.c_qty = ns.c_qty + (o.quantity or 0) %}
-            {% set ns.c_sell = ns.c_sell + (o.sell_total or 0) %}
-            {% set ns.c_cost = ns.c_cost + (o.cost_total or 0) %}
-            {% set ns.c_profit = ns.c_profit + (o.profit or 0) %}
+            {% set ns.c_sub = ns.c_sub + o.cost_subtotal %}
+            {% set ns.c_extra = ns.c_extra + (o.cost_extra or 0) %}
+            {% set ns.c_total = ns.c_total + (o.cost_total or 0) %}
             {% if not o.supplier_paid %}{% set ns.c_unpaid = ns.c_unpaid + 1 %}{% endif %}
           {% endif %}
 
-        <tr class="cluster-row cluster-c{{ slot }} {% if o.order_status == 'Đã hủy' %}is-cancelled-row{% endif %}">
-          <td class="cluster-stt-cell">
-            <span class="cluster-stt-num">{{ loop.index }}</span>
-            <span class="cluster-stt-tag">C{{ slot }}</span>
-          </td>
-          <td style="text-align:center">
-            {% if o.mockup_url %}
-            <button type="button" class="mockup-thumb-btn" data-mockup-preview="{{ o.mockup_url }}" data-mockup-title="Mockup #{{ o.id }} · {{ o.customer_name }} ({{ o.quantity }} cái)" title="Phóng to ảnh mockup">
-              <img src="{{ o.mockup_url }}" alt="Mockup {{ o.id }}">
-            </button>
-            {% else %}
-            <div class="admin-studio-thumb is-empty" title="Chưa có ảnh mockup">
-              <i data-lucide="image" style="width:16px;height:16px" aria-hidden="true"></i>
-            </div>
-            {% endif %}
-          </td>
-          <td>
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-              <strong>#{{ o.id }}</strong>
-              <span class="badge">{{ o.order_status }}</span>
-            </div>
-            <a class="record-link" href="{{ url_for('admin.admin_customer_detail', phone=o.customer_phone) }}">{{ o.customer_name }}</a>
-            <div class="muted">{{ o.order_date.strftime('%d/%m/%Y') if o.order_date else '—' }} · {{ product_types.get(o.product_type, o.product_type) }}</div>
-            {% if o.product_spec %}<div class="muted">{{ o.product_spec }}</div>{% endif %}
-          </td>
-          <td style="text-align:right;font-variant-numeric:tabular-nums">
-            <strong>{{ '{:,.0f}'.format(o.quantity) }}</strong>
-          </td>
-          <td style="text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums">
-            <strong>{{ '{:,.0f}'.format(o.sell_total) }} đ</strong>
-            <div class="muted">{{ '{:,.0f}'.format(o.sell_unit_price) }} đ/c</div>
-          </td>
-          <td>
-            <form method="POST" action="{{ url_for('admin.admin_order_quick_update', order_id=o.id) }}" class="inline-batch-form">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <input type="hidden" name="return_to" value="{{ request.full_path }}">
-              <select name="batch_key" class="form-control inline-batch-select" title="Đổi cụm tính giá nhập bằng tay">
-                {% set found = namespace(val=false) %}
-                {% for opt in batch_options %}
-                  {% if opt.key == o.batch_key %}{% set found.val = true %}{% endif %}
-                  <option value="{{ opt.key }}" {% if opt.key == o.batch_key %}selected{% endif %}>{{ opt.label }}</option>
-                {% endfor %}
-                {% if not found.val %}
-                  <option value="{{ o.batch_key }}" selected>{{ batch_label(o.batch_key, short=True) }}</option>
-                {% endif %}
-              </select>
-              <div class="inline-cost-inputs">
-                <input name="cost_unit_price" type="number" min="0" step="100" value="{{ o.cost_unit_price }}" class="form-control" title="Đơn giá nhập (đ/cái)" placeholder="Giá nhập">
-                <input name="cost_extra" type="number" min="0" step="500" value="{{ o.cost_extra }}" class="form-control" title="Phụ phí xưởng (đ)" placeholder="Phụ phí">
-                <button type="submit" class="btn btn-primary btn-sm">Lưu</button>
-              </div>
-              <div class="inline-batch-flags">
-                {% if o.manual_batch_override %}<span class="badge badge-neutral">Cụm chỉnh tay</span>{% endif %}
-                {% if o.manual_cost_override %}
-                  <span class="badge badge-neutral">Giá nhập tay</span>
-                  <button type="submit" name="unlock_auto_cost" value="1" class="btn-link-subtle">Về tự động</button>
-                {% else %}
-                  <span class="muted">Tự động theo SL cụm</span>
-                {% endif %}
-              </div>
-            </form>
-          </td>
-          <td style="text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums">
-            <div><strong>{{ '{:,.0f}'.format(o.cost_total) }} đ</strong></div>
-            <div class="{{ 'order-profit-pos' if o.profit >= 0 else 'order-profit-neg' }}" style="font-size:12px;font-weight:700">
-              Lãi {{ '{:,.0f}'.format(o.profit) }} đ
-            </div>
-          </td>
-          <td style="text-align:center">
-            <form method="POST" action="{{ url_for('admin.admin_order_quick_update', order_id=o.id) }}" style="margin:0">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <input type="hidden" name="return_to" value="{{ request.full_path }}">
-              <input type="hidden" name="toggle_supplier_paid" value="1">
-              <button type="submit" class="btn btn-sm {{ 'btn-secondary badge-live' if o.supplier_paid else 'btn-secondary' }}" style="white-space:nowrap" title="Chuyển trạng thái thanh toán nhà cung cấp">
-                {{ '✓ Đã TT' if o.supplier_paid else '○ Chưa TT' }}
+        <tr {% if is_cluster_start %}id="cluster-{{ o.batch_key }}"{% endif %}
+            class="sheet-row sheet-c{{ slot }} {% if is_cluster_start %}is-cluster-first{% endif %} {% if o.order_status == 'Đã hủy' %}is-cancelled-row{% endif %}"
+            data-sheet-row="{{ o.id }}">
+          <!-- 1. Tên gợi nhớ + Mockup / Customer micro-links -->
+          <td class="sheet-name-cell">
+            <div class="sheet-name-wrap">
+              {% if o.mockup_url %}
+              <button type="button" class="sheet-mockup-dot" data-mockup-preview="{{ o.mockup_url }}" data-mockup-title="Mockup #{{ o.id }} · {{ o.display_label }}" title="Xem ảnh mockup">
+                <img src="{{ o.mockup_url }}" alt="Mockup">
               </button>
-            </form>
+              {% endif %}
+              <input form="rowForm-{{ o.id }}" name="product_spec" value="{{ o.display_label }}" class="sheet-cell-input sheet-name-input" maxlength="255" title="Khách: {{ o.customer_name }} ({{ o.customer_phone }}) · #{{ o.id }}" aria-label="Tên gợi nhớ đơn {{ o.id }}">
+              {% if o.customer_phone and o.customer_phone != '0900000000' %}
+              <a class="sheet-cust-pin" href="{{ url_for('admin.admin_customer_detail', phone=o.customer_phone) }}" title="Mở hồ sơ khách: {{ o.customer_name }} ({{ o.customer_phone }})">
+                <i data-lucide="user" aria-hidden="true"></i>
+              </a>
+              {% endif %}
+            </div>
           </td>
+
+          <!-- 2. Số lượng -->
+          <td class="num-col">
+            <input form="rowForm-{{ o.id }}" name="quantity" type="number" min="1" value="{{ o.quantity }}" class="sheet-cell-input sheet-num-input" data-sheet-qty aria-label="Số lượng">
+          </td>
+
+          <!-- 3. Note -->
           <td>
-            <div class="admin-actions" style="flex-wrap:nowrap;gap:5px">
-              <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin_order_edit', order_id=o.id, return_to=request.full_path) }}">Sửa</a>
+            <input form="rowForm-{{ o.id }}" name="notes" value="{{ o.notes }}" class="sheet-cell-input" placeholder="—" aria-label="Ghi chú">
+          </td>
+
+          <!-- 4. Giá (Đơn giá nhập) -->
+          <td class="num-col">
+            <div class="sheet-price-wrap">
+              <input form="rowForm-{{ o.id }}" name="cost_unit_price" type="number" min="0" step="100" value="{{ o.cost_unit_price }}" class="sheet-cell-input sheet-num-input" data-sheet-price title="{{ 'Giá nhập sửa tay (xóa trống rồi lưu để về tự động theo SL cụm)' if o.manual_cost_override else 'Giá nhập tự động theo bậc SL cụm' }}" aria-label="Đơn giá nhập">
+              {% if o.manual_cost_override %}<span class="sheet-manual-dot" title="Giá nhập chỉnh tay">•</span>{% endif %}
+            </div>
+          </td>
+
+          <!-- 5. Tổng (SL × Giá) -->
+          <td class="num-col sheet-total-col">
+            <strong data-sheet-subtotal>{{ '{:,.0f}'.format(o.cost_subtotal) }} đ</strong>
+          </td>
+
+          <!-- 6. Tuần (1-8/12, 9-16/12, ...) -->
+          <td class="center-col">
+            <select form="rowForm-{{ o.id }}" name="batch_key" class="sheet-cell-select {% if is_cluster_start %}is-lead-week{% endif %}" title="Đổi cụm tuần tính giá nhập" aria-label="Cụm tuần">
+              {% set found = namespace(val=false) %}
+              {% for opt in batch_options %}
+                {% if opt.key == o.batch_key %}{% set found.val = true %}{% endif %}
+                <option value="{{ opt.key }}" {% if opt.key == o.batch_key %}selected{% endif %}>{{ batch_week_tag(opt.key) }}</option>
+              {% endfor %}
+              {% if not found.val %}
+                <option value="{{ o.batch_key }}" selected>{{ batch_week_tag(o.batch_key) }}</option>
+              {% endif %}
+            </select>
+          </td>
+
+          <!-- 7. Xuất VAT -->
+          <td class="center-col">
+            <input form="rowForm-{{ o.id }}" name="vat_status" list="vatPresetList" value="{{ o.vat_status or '' }}" class="sheet-cell-input sheet-vat-input" placeholder="—" data-sheet-vat aria-label="Xuất VAT">
+          </td>
+
+          <!-- 8. Tiền VAT + Phí -->
+          <td class="num-col">
+            <input form="rowForm-{{ o.id }}" name="cost_extra" type="number" min="0" step="500" value="{{ o.cost_extra }}" class="sheet-cell-input sheet-num-input" data-sheet-extra aria-label="Tiền VAT và phí">
+          </td>
+
+          <!-- 9. Thao tác nhanh -->
+          <td class="right-col">
+            <div class="sheet-row-actions">
+              <button type="submit" form="rowForm-{{ o.id }}" class="sheet-act-btn is-save" title="Lưu thay đổi dòng này" aria-label="Lưu dòng">
+                <i data-lucide="check" aria-hidden="true"></i>
+              </button>
+              <button type="submit" form="paidForm-{{ o.id }}" class="sheet-act-btn {{ 'is-paid' if o.supplier_paid else 'is-unpaid' }}" title="{{ 'Đã thanh toán NCC (bấm đặt lại chưa TT)' if o.supplier_paid else 'Chưa thanh toán NCC (bấm đánh dấu đã TT)' }}">
+                {{ 'TT' if o.supplier_paid else 'Chưa' }}
+              </button>
+              <a class="sheet-act-btn" href="{{ url_for('admin.admin_order_edit', order_id=o.id, return_to=request.full_path) }}" title="Sửa chi tiết / ảnh mockup / giá bán" aria-label="Sửa chi tiết">
+                <i data-lucide="pencil" aria-hidden="true"></i>
+              </a>
               {% if admin_can('admin.admin_order_delete') %}
-              <form method="POST" action="{{ url_for('admin.admin_order_delete', order_id=o.id) }}" style="margin:0" onsubmit="return confirm('Xóa đơn hàng #{{ o.id }}?');">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <input type="hidden" name="return_to" value="{{ request.full_path }}">
-                <button type="submit" class="btn btn-danger btn-sm">Xóa</button>
-              </form>
+              <button type="submit" form="delForm-{{ o.id }}" class="sheet-act-btn is-del" title="Xóa dòng này" aria-label="Xóa dòng">
+                <i data-lucide="trash-2" aria-hidden="true"></i>
+              </button>
               {% endif %}
             </div>
           </td>
         </tr>
 
           {% if loop.last %}
-            {{ render_cluster_subtotal(ns.cur_key, ns.cur_slot, ns.c_orders, ns.c_qty, ns.c_sell, ns.c_cost, ns.c_profit, ns.c_unpaid) }}
+            {{ render_sheet_cluster_subtotal(ns.cur_key, ns.cur_slot, ns.c_orders, ns.c_qty, ns.c_sub, ns.c_extra, ns.c_total, ns.c_unpaid) }}
           {% endif %}
+        {% else %}
+        <tr>
+          <td colspan="9" class="sheet-empty-row">
+            Chưa có dòng nhập hàng nào trong <strong>{{ period_title }}</strong> — nhập ngay ở dòng thêm nhanh phía dưới hoặc bấm <strong>Ghi đơn + Mockup</strong> ở góc trên.
+          </td>
+        </tr>
         {% endfor %}
+
+        <!-- INLINE QUICK-ADD SPREADSHEET ROW -->
+        <tr class="sheet-quick-add-row" data-sheet-row="new">
+          <td>
+            <input form="quickAddRowForm" name="product_spec" required class="sheet-cell-input sheet-name-input" maxlength="255" placeholder="+ Nhập tên gợi nhớ mới (VD: 2cm dây toàn trung)…" aria-label="Tên gợi nhớ mới">
+          </td>
+          <td class="num-col">
+            <input form="quickAddRowForm" name="quantity" type="number" min="1" value="20" required class="sheet-cell-input sheet-num-input" data-sheet-qty aria-label="Số lượng mới">
+          </td>
+          <td>
+            <input form="quickAddRowForm" name="notes" class="sheet-cell-input" placeholder="móc đt, khóa phụ…" aria-label="Ghi chú mới">
+          </td>
+          <td class="num-col">
+            <input form="quickAddRowForm" name="cost_unit_price" type="number" min="0" step="100" class="sheet-cell-input sheet-num-input" placeholder="Tự tính" data-sheet-price aria-label="Đơn giá nhập mới">
+          </td>
+          <td class="num-col sheet-total-col">
+            <strong data-sheet-subtotal>Tự tính</strong>
+          </td>
+          <td class="center-col">
+            {% set default_new_batch = selected_batch if selected_batch != 'all' else (default_batch if default_batch.startswith(year_month) else batch_tabs[0].key) %}
+            <select form="quickAddRowForm" name="batch_key" class="sheet-cell-select" aria-label="Tuần mới">
+              {% for b in batch_tabs %}
+              <option value="{{ b.key }}" {% if b.key == default_new_batch %}selected{% endif %}>{{ batch_week_tag(b.key) }}</option>
+              {% endfor %}
+            </select>
+          </td>
+          <td class="center-col">
+            <input form="quickAddRowForm" name="vat_status" list="vatPresetList" class="sheet-cell-input sheet-vat-input" placeholder="—" data-sheet-vat aria-label="Xuất VAT mới">
+          </td>
+          <td class="num-col">
+            <input form="quickAddRowForm" name="cost_extra" type="number" min="0" step="500" value="0" class="sheet-cell-input sheet-num-input" data-sheet-extra aria-label="Tiền VAT và phí mới">
+          </td>
+          <td class="right-col">
+            <button type="submit" form="quickAddRowForm" class="btn btn-primary btn-sm sheet-add-btn">+ Thêm</button>
+          </td>
+        </tr>
       </tbody>
+      {% if orders %}
       <tfoot>
         <tr class="ledger-grand-total">
-          <td colspan="3">
-            <strong>TỔNG CỘNG {{ period_title|upper }}</strong>
-            <span class="ledger-grand-meta"> · {{ metrics.total_orders }} đơn tính tiền</span>
+          <td>
+            <strong>TỔNG {{ period_title|upper }}</strong>
+            <span class="ledger-grand-meta"> · {{ metrics.total_orders }} đơn</span>
           </td>
-          <td style="text-align:right;font-variant-numeric:tabular-nums"><strong>{{ '{:,.0f}'.format(metrics.total_qty) }}</strong></td>
-          <td style="text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums"><strong>{{ '{:,.0f}'.format(metrics.sell_total) }} đ</strong></td>
-          <td class="ledger-grand-meta">Chưa TT NCC: <strong>{{ '{:,.0f}'.format(metrics.cost_unpaid) }} đ</strong> · Đã TT: {{ '{:,.0f}'.format(metrics.cost_paid) }} đ</td>
-          <td style="text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums">
-            <div><strong>{{ '{:,.0f}'.format(metrics.cost_total) }} đ</strong></div>
-            <div style="font-size:11.5px;color:#5EEAD4;font-weight:700">Lãi {{ '{:,.0f}'.format(metrics.profit_total) }} đ ({{ metrics.margin_pct }}%)</div>
+          <td class="num-col"><strong>{{ '{:,.0f}'.format(metrics.total_qty) }}</strong></td>
+          <td class="ledger-grand-meta">Chưa TT: <strong>{{ '{:,.0f}'.format(metrics.cost_unpaid) }} đ</strong></td>
+          <td class="num-col ledger-grand-meta">Tiền hàng:</td>
+          <td class="num-col"><strong>{{ '{:,.0f}'.format(metrics.cost_subtotal) }} đ</strong></td>
+          <td class="center-col ledger-grand-meta">Tổng trả NCC:</td>
+          <td class="center-col ledger-grand-meta">{{ k.vat_orders }} VAT</td>
+          <td class="num-col">
+            <div><strong>{{ '{:,.0f}'.format(metrics.cost_extra_total) }} đ</strong></div>
+            <div style="font-size:11.5px;color:#5EEAD4;font-weight:800">= {{ '{:,.0f}'.format(metrics.cost_total) }} đ</div>
           </td>
-          <td colspan="2" style="text-align:right">
-            <a class="btn btn-primary btn-sm" href="{{ url_for('admin.admin_supplier_export_excel', month=year_month, batch=selected_batch, mode='supplier') }}">Xuất Excel kỳ này</a>
+          <td class="right-col">
+            <a class="btn btn-primary btn-sm" href="{{ url_for('admin.admin_supplier_export_excel', month=year_month, batch=selected_batch, mode='supplier') }}">Xuất Excel</a>
           </td>
         </tr>
       </tfoot>
+      {% endif %}
     </table>
   </div>
-  {% else %}
-  <div class="empty-state">
-    <h3>Chưa có đơn hàng nào trong {{ period_title }}</h3>
-    <p>Trang <strong>{{ month_label }}</strong> sẽ tự lưu toàn bộ đơn hàng có ngày/cụm thuộc tháng này. Bấm <strong>Ghi đơn hàng mới</strong> hoặc chuyển sang trang tháng khác ở thanh phía trên.</p>
-    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px">
-      <button type="button" class="btn btn-primary" onclick="openQuickOrderModal()">+ Ghi đơn hàng cho {{ month_label }}</button>
-      {% if selected_batch != 'all' %}
-      <a class="btn btn-secondary" href="{{ url_for('admin.admin_supplier_batches', month=year_month) }}">Xem cả 4 cụm {{ month_label }}</a>
-      {% endif %}
-    </div>
-  </div>
-  {% endif %}
 </section>
 
-<!-- COLLAPSIBLE SUPPLIER COST TIERS CONFIGURATOR -->
-<details id="supplierTiersDrawer" class="admin-card">
+<!-- ========================================================================
+     3. COLLAPSIBLE COSTING TOOLS & SUPPLIER TIER CONFIGURATOR
+     ======================================================================== -->
+<details id="costingToolsDrawer" class="admin-card" style="margin-bottom:20px">
   <summary class="order-composer-summary" style="padding:2px 0">
     <span>
       <i data-lucide="sliders-horizontal" style="width:16px;height:16px;vertical-align:-3px;margin-right:6px" aria-hidden="true"></i>
-      <strong>Cấu hình bảng giá nhập mặc định từ xưởng (theo tổng số lượng gom trong cụm tuần)</strong>
+      <strong>Công cụ tính giá cụm tuần, chốt thanh toán NCC &amp; cài đặt bảng giá xưởng</strong>
     </span>
     <span class="badge badge-neutral">Bấm mở / thu gọn</span>
   </summary>
-  <p class="muted" style="margin:12px 0 18px">Khi có đơn mới trong cụm tuần, hệ thống tự cộng tổng số lượng cùng loại sản phẩm của cả cụm và tra đơn giá nhập bên dưới. Bạn luôn có thể sửa tay giá nhập của từng đơn hoặc áp đồng giá cho cả cụm.</p>
 
-  <div class="tier-config-grid">
-    {% for cat in tier_categories %}
-    <form method="POST" action="{{ url_for('admin.admin_supplier_tiers_update') }}" class="tier-config-card">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <input type="hidden" name="category" value="{{ cat }}">
-      <input type="hidden" name="return_to" value="{{ request.full_path }}">
-      <div class="panel-title" style="margin-bottom:12px">
-        <h3 style="margin:0;font-size:14.5px;font-weight:800">{{ product_types[cat] }}</h3>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="addSupplierTierRow(this)">+ Thêm bậc</button>
-      </div>
-      <div class="table-scroll">
-        <table class="tier-mini-table">
-          <thead>
-            <tr><th>SL từ</th><th>SL đến</th><th>Đơn giá nhập (đ)</th><th style="width:40px"></th></tr>
-          </thead>
-          <tbody>
-            {% for t in supplier_tiers[cat] %}
-            <tr>
-              <td><input name="min_qty[]" type="number" min="1" value="{{ t.min_qty }}" class="form-control" required></td>
-              <td><input name="max_qty[]" type="number" min="1" value="{{ t.max_qty }}" class="form-control" required></td>
-              <td><input name="unit_price[]" type="number" min="0" step="100" value="{{ t.unit_price }}" class="form-control" required></td>
-              <td><button type="button" class="btn btn-danger btn-sm" onclick="this.closest('tr').remove()" aria-label="Xóa bậc">×</button></td>
-            </tr>
+  <div style="margin-top:16px">
+    <div class="batch-control-deck" style="margin-bottom:18px">
+      <!-- Tool 1: Auto recalc -->
+      <form method="POST" action="{{ url_for('admin.admin_batch_recalculate') }}" class="batch-control-card">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="batch_key" value="{{ selected_batch }}">
+        <input type="hidden" name="month" value="{{ year_month }}">
+        <input type="hidden" name="return_to" value="{{ request.full_path }}">
+        <div class="batch-control-title">1. Tự động tính lại giá nhập theo tổng SL từng cụm</div>
+        <div class="batch-control-row">
+          <label class="team-checkbox" style="font-size:12.5px">
+            <input type="checkbox" name="include_manual" value="1"> Tính lại cả đơn đã chỉnh tay
+          </label>
+          <button type="submit" class="btn btn-secondary btn-sm">
+            <i data-lucide="refresh-cw" aria-hidden="true"></i>
+            <span>Tính lại giá nhập</span>
+          </button>
+        </div>
+      </form>
+
+      <!-- Tool 2: Flat rate for a cluster -->
+      <form method="POST" action="{{ url_for('admin.admin_batch_apply_rate') }}" class="batch-control-card">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="return_to" value="{{ request.full_path }}">
+        <div class="batch-control-title">2. Áp đồng giá nhập cho 1 cụm tuần</div>
+        <div class="batch-control-row">
+          {% if selected_batch != 'all' %}
+          <input type="hidden" name="batch_key" value="{{ selected_batch }}">
+          {% else %}
+          <select name="batch_key" class="form-control" aria-label="Chọn cụm áp đồng giá" style="max-width:130px">
+            {% for b in batch_tabs %}
+            <option value="{{ b.key }}" {% if b.key == default_batch %}selected{% endif %}>{{ batch_week_tag(b.key) }}</option>
             {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      <div style="margin-top:12px;text-align:right">
-        <button type="submit" class="btn btn-primary btn-sm">Lưu bảng giá {{ product_types[cat] }}</button>
-      </div>
-    </form>
-    {% endfor %}
+          </select>
+          {% endif %}
+          <select name="product_type" class="form-control" aria-label="Loại sản phẩm áp giá">
+            {% for key, label in product_types.items() %}
+            <option value="{{ key }}">{{ label }}</option>
+            {% endfor %}
+            <option value="all">Tất cả SP</option>
+          </select>
+          <input name="unit_price" type="number" min="0" step="100" required class="form-control" placeholder="Giá nhập (đ)" style="max-width:120px">
+          <button type="submit" class="btn btn-primary btn-sm">Áp cụm</button>
+        </div>
+      </form>
+
+      <!-- Tool 3: Mark paid -->
+      <form method="POST" action="{{ url_for('admin.admin_batch_mark_paid') }}" class="batch-control-card">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="batch_key" value="{{ selected_batch }}">
+        <input type="hidden" name="month" value="{{ year_month }}">
+        <input type="hidden" name="return_to" value="{{ request.full_path }}">
+        <div class="batch-control-title">3. Chốt thanh toán NCC ({{ 'cả ' ~ month_label if selected_batch == 'all' else batch_label(selected_batch, short=True) }})</div>
+        <div class="batch-control-row">
+          <button type="submit" name="paid_state" value="1" class="btn btn-secondary btn-sm">✓ Đã TT cả kỳ</button>
+          <button type="submit" name="paid_state" value="0" class="btn btn-secondary btn-sm">○ Đặt lại chưa TT</button>
+        </div>
+      </form>
+    </div>
+
+    <p class="muted" style="margin:0 0 14px">Cấu hình bảng bậc giá nhập xưởng mặc định (khi thêm dòng mà để trống ô Giá, hệ thống cộng tổng SL cùng nhóm trong cụm tuần để tra bậc giá dưới đây):</p>
+    <div class="tier-config-grid">
+      {% for cat in tier_categories %}
+      <form method="POST" action="{{ url_for('admin.admin_supplier_tiers_update') }}" class="tier-config-card">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="category" value="{{ cat }}">
+        <input type="hidden" name="return_to" value="{{ request.full_path }}">
+        <div class="panel-title" style="margin-bottom:12px">
+          <h3 style="margin:0;font-size:14.5px;font-weight:800">{{ product_types[cat] }}</h3>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="addSupplierTierRow(this)">+ Thêm bậc</button>
+        </div>
+        <div class="table-scroll">
+          <table class="tier-mini-table">
+            <thead>
+              <tr><th>SL từ</th><th>SL đến</th><th>Đơn giá nhập (đ)</th><th style="width:40px"></th></tr>
+            </thead>
+            <tbody>
+              {% for t in supplier_tiers[cat] %}
+              <tr>
+                <td><input name="min_qty[]" type="number" min="1" value="{{ t.min_qty }}" class="form-control" required></td>
+                <td><input name="max_qty[]" type="number" min="1" value="{{ t.max_qty }}" class="form-control" required></td>
+                <td><input name="unit_price[]" type="number" min="0" step="100" value="{{ t.unit_price }}" class="form-control" required></td>
+                <td><button type="button" class="btn btn-danger btn-sm" onclick="this.closest('tr').remove()" aria-label="Xóa bậc">×</button></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div style="margin-top:12px;text-align:right">
+          <button type="submit" class="btn btn-primary btn-sm">Lưu bảng giá {{ product_types[cat] }}</button>
+        </div>
+      </form>
+      {% endfor %}
+    </div>
   </div>
 </details>
 
-<!-- QUICK ADD ORDER MODAL (LIQUID GLASS) -->
+<!-- QUICK ADD FULL ORDER MODAL (WITH CUSTOMER & MOCKUP) -->
 <div class="modal-overlay" id="quickOrderModal" role="dialog" aria-modal="true" aria-labelledby="quickOrderTitle">
   <div class="modal-card" style="max-width:680px">
     <div class="modal-header">
-      <h3 id="quickOrderTitle"><i data-lucide="plus-circle" style="width:18px;height:18px" aria-hidden="true"></i> Ghi đơn hàng mới &amp; tải mockup</h3>
+      <h3 id="quickOrderTitle"><i data-lucide="plus-circle" style="width:18px;height:18px" aria-hidden="true"></i> Ghi đơn hàng đầy đủ (Khách hàng + Mockup + Giá bán)</h3>
       <button type="button" class="modal-close-btn" onclick="closeQuickOrderModal()" aria-label="Đóng">×</button>
     </div>
     <form method="POST" action="{{ url_for('admin.admin_order_create') }}" enctype="multipart/form-data" data-order-calc-form>
@@ -562,16 +769,16 @@
 
         <div class="form-two-columns">
           <div class="form-group">
-            <label for="qoType">Loại sản phẩm</label>
+            <label for="qoSpec">Tên gợi nhớ / Quy cách <span class="required-mark">*</span></label>
+            <input id="qoSpec" name="product_spec" class="form-control" maxlength="255" placeholder="VD: 2cm dây toàn trung, Vỏ dọc in 2 mặt…">
+          </div>
+          <div class="form-group">
+            <label for="qoType">Nhóm sản phẩm</label>
             <select id="qoType" name="product_type" class="form-control">
               {% for key, label in product_types.items() %}
               <option value="{{ key }}">{{ label }}</option>
               {% endfor %}
             </select>
-          </div>
-          <div class="form-group">
-            <label for="qoSpec">Quy cách in</label>
-            <input id="qoSpec" name="product_spec" class="form-control" maxlength="255" placeholder="VD: Dây lụa 20mm in 2 mặt + móc đen">
           </div>
         </div>
 
@@ -581,9 +788,9 @@
             <input id="qoDate" name="order_date" type="date" class="form-control" value="{{ today_iso }}" required>
           </div>
           <div class="form-group">
-            <label for="qoBatch">Cụm tính giá nhập</label>
+            <label for="qoBatch">Tuần tính giá nhập</label>
             <select id="qoBatch" name="batch_key" class="form-control">
-              <option value="">Tự động theo ngày (01–08 / 09–16 / 17–24 / 25–cuối tháng)</option>
+              <option value="">Tự động theo ngày (1-8 / 9-16 / 17-24 / 25-cuối tháng)</option>
               {% for opt in batch_options %}
               <option value="{{ opt.key }}" {% if selected_batch == opt.key %}selected{% endif %}>{{ opt.full_label }}</option>
               {% endfor %}
@@ -593,7 +800,7 @@
 
         <div class="order-composer-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
           <div class="form-group">
-            <label for="qoQty">Số lượng in <span class="required-mark">*</span></label>
+            <label for="qoQty">Số lượng <span class="required-mark">*</span></label>
             <input id="qoQty" name="quantity" type="number" min="1" value="50" required class="form-control" data-calc-qty>
           </div>
           <div class="form-group">
@@ -606,13 +813,17 @@
           </div>
         </div>
 
-        <div class="form-two-columns">
+        <div class="order-composer-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
           <div class="form-group">
-            <label for="qoCostUnit">Đơn giá nhập tay (tùy chọn)</label>
-            <input id="qoCostUnit" name="cost_unit_price" type="number" min="0" step="100" class="form-control" placeholder="Để trống = tự tính theo SL cụm">
+            <label for="qoCostUnit">Giá nhập tay (tùy chọn)</label>
+            <input id="qoCostUnit" name="cost_unit_price" type="number" min="0" step="100" class="form-control" placeholder="Trống = tự tính">
           </div>
           <div class="form-group">
-            <label for="qoCostExtra">Phụ phí xưởng (đ)</label>
+            <label for="qoVat">Xuất VAT</label>
+            <input id="qoVat" name="vat_status" list="vatPresetList" class="form-control" maxlength="60" placeholder="VAT 8%, 10%…">
+          </div>
+          <div class="form-group">
+            <label for="qoCostExtra">Tiền VAT + Phí (đ)</label>
             <input id="qoCostExtra" name="cost_extra" type="number" min="0" step="500" value="0" class="form-control">
           </div>
         </div>
@@ -626,8 +837,8 @@
         </div>
 
         <div class="form-group" style="margin-bottom:0">
-          <label for="qoNotes">Ghi chú gửi xưởng</label>
-          <input id="qoNotes" name="notes" class="form-control" maxlength="1000" placeholder="Ghi chú màu sắc, tiến độ giao hàng…">
+          <label for="qoNotes">Note (khóa phụ, móc điện thoại, nút chặn…)</label>
+          <input id="qoNotes" name="notes" class="form-control" maxlength="1000" placeholder="Ghi chú ngắn giống cột Note…">
         </div>
       </div>
       <div class="modal-footer">
@@ -637,6 +848,9 @@
     </form>
   </div>
 </div>
+
+<!-- Dashboard JSON Payload for Pure-SVG Charts (CSP-safe, zero CDN dependencies) -->
+<script id="supplierDashboardData" type="application/json">{{ dashboard_data|tojson }}</script>
 
 <script>
 function openQuickOrderModal() {
@@ -678,5 +892,195 @@ document.getElementById('quickOrderModal')?.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeQuickOrderModal();
 });
+
+(function initSupplierDashboardAndSheet() {
+  const rawEl = document.getElementById('supplierDashboardData');
+  let dash = null;
+  try { dash = rawEl ? JSON.parse(rawEl.textContent) : null; } catch (_e) { dash = null; }
+
+  const fmtInt = n => Math.round(Number(n || 0)).toLocaleString('en-US');
+  const fmtAxis = n => {
+    const v = Number(n || 0);
+    if (Math.abs(v) >= 1_000_000) return (v / 1_000_000).toFixed(1).replace('.', ',') + ' tr';
+    if (Math.abs(v) >= 1_000) return Math.round(v / 1_000) + 'k';
+    return String(Math.round(v));
+  };
+
+  // 1. Mini Sparklines in KPI cards
+  if (dash && dash.kpi && dash.kpi.sparklines) {
+    document.querySelectorAll('[data-sparkline]').forEach(el => {
+      const key = el.getAttribute('data-sparkline');
+      const color = el.getAttribute('data-color') || '#14533C';
+      const vals = dash.kpi.sparklines[key] || [0, 0, 0, 0];
+      const w = 78, h = 28, pad = 3;
+      const min = Math.min(...vals, 0);
+      const max = Math.max(...vals, 1);
+      const span = (max - min) || 1;
+      const pts = vals.map((v, i) => {
+        const x = pad + (i / Math.max(vals.length - 1, 1)) * (w - pad * 2);
+        const y = h - pad - ((v - min) / span) * (h - pad * 2);
+        return [x.toFixed(1), y.toFixed(1)];
+      });
+      const poly = pts.map(p => p.join(',')).join(' ');
+      const area = `${pts[0][0]},${h - pad} ${poly} ${pts[pts.length - 1][0]},${h - pad}`;
+      el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" fill="none">`
+        + `<polygon points="${area}" fill="${color}" fill-opacity="0.16"/>`
+        + `<polyline points="${poly}" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`
+        + `<circle cx="${pts[pts.length - 1][0]}" cy="${pts[pts.length - 1][1]}" r="2.6" fill="${color}"/>`
+        + `</svg>`;
+    });
+  }
+
+  // 2. Combo Grouped Bar + Profit Trend Line Chart (4 clusters / 6 months toggle)
+  const comboEl = document.getElementById('supplierComboChart');
+  function renderCombo(mode) {
+    if (!comboEl || !dash) return;
+    const rows = mode === 'months' ? (dash.combo_months || []) : (dash.combo_clusters || []);
+    const W = 560, H = 224;
+    const mL = 52, mR = 16, mT = 16, mB = 34;
+    const plotW = W - mL - mR;
+    const plotH = H - mT - mB;
+    const maxVal = Math.max(100000, ...rows.flatMap(r => [r.cost || 0, r.sell || 0, Math.max(0, r.profit || 0)]));
+    const niceMax = Math.ceil(maxVal / 100000) * 100000;
+    const ticks = 4;
+
+    let gridSvg = '';
+    for (let i = 0; i <= ticks; i++) {
+      const ratio = i / ticks;
+      const y = mT + plotH * (1 - ratio);
+      const label = fmtAxis(niceMax * ratio);
+      gridSvg += `<line x1="${mL}" y1="${y.toFixed(1)}" x2="${W - mR}" y2="${y.toFixed(1)}" stroke="rgba(15,32,24,0.08)" stroke-dasharray="${i === 0 ? '0' : '3 3'}"/>`;
+      gridSvg += `<text x="${mL - 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="10.5" fill="#52655D" font-weight="600">${label}</text>`;
+    }
+
+    const n = Math.max(rows.length, 1);
+    const groupW = plotW / n;
+    const barW = Math.min(26, Math.max(12, groupW * 0.28));
+    const gap = 4;
+    let barsSvg = '';
+    const linePts = [];
+
+    rows.forEach((r, idx) => {
+      const cx = mL + groupW * (idx + 0.5);
+      const costH = ((r.cost || 0) / niceMax) * plotH;
+      const sellH = ((r.sell || 0) / niceMax) * plotH;
+      const profY = mT + plotH - (Math.max(0, r.profit || 0) / niceMax) * plotH;
+      const xCost = cx - barW - gap / 2;
+      const xSell = cx + gap / 2;
+      const yCost = mT + plotH - costH;
+      const ySell = mT + plotH - sellH;
+      const tip = `${r.label} (${r.short_range}): Tiền nhập ${fmtInt(r.cost)} đ · Doanh thu ${fmtInt(r.sell)} đ · Lãi ${fmtInt(r.profit)} đ · ${fmtInt(r.qty)} SL`;
+
+      if (r.is_selected) {
+        barsSvg += `<rect x="${(cx - groupW * 0.42).toFixed(1)}" y="${mT}" width="${(groupW * 0.84).toFixed(1)}" height="${plotH}" rx="8" fill="rgba(20,83,60,0.06)"/>`;
+      }
+      barsSvg += `<g class="combo-group"><title>${tip}</title>`
+        + `<rect x="${xCost.toFixed(1)}" y="${yCost.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(2, costH).toFixed(1)}" rx="4" fill="#14533C"/>`
+        + `<rect x="${xSell.toFixed(1)}" y="${ySell.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(2, sellH).toFixed(1)}" rx="4" fill="#0EA5E9" fill-opacity="0.86"/>`
+        + `<text x="${cx.toFixed(1)}" y="${H - 15}" text-anchor="middle" font-size="11" font-weight="700" fill="${r.is_selected ? '#0C261D' : '#40534B'}">${r.label}</text>`
+        + `<text x="${cx.toFixed(1)}" y="${H - 3}" text-anchor="middle" font-size="9.5" fill="#6B7F76">${r.week_tag || (r.orders ? r.orders + ' đơn' : '')}</text>`
+        + `</g>`;
+      linePts.push([cx, profY, tip]);
+    });
+
+    const linePath = linePts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+    const dotsSvg = linePts.map(p =>
+      `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4" fill="#FFFFFF" stroke="#F59E0B" stroke-width="2.4"><title>${p[2]}</title></circle>`
+    ).join('');
+
+    comboEl.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="exec-combo-svg" preserveAspectRatio="xMidYMid meet">`
+      + gridSvg + barsSvg
+      + (linePts.length > 1 ? `<polyline points="${linePath}" fill="none" stroke="#F59E0B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>` : '')
+      + dotsSvg + `</svg>`;
+  }
+
+  if (comboEl && dash) {
+    renderCombo('clusters');
+    document.querySelectorAll('[data-combo-mode]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-combo-mode]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+        btn.setAttribute('aria-pressed', 'true');
+        renderCombo(btn.getAttribute('data-combo-mode'));
+      });
+    });
+  }
+
+  // 3. SVG Donut Chart (Cơ cấu nhập theo loại SP)
+  const donutEl = document.getElementById('supplierDonutChart');
+  if (donutEl && dash) {
+    const cats = dash.donut_categories || [];
+    const totalQty = (dash.kpi && dash.kpi.total_qty) || 0;
+    const totalCost = cats.reduce((a, c) => a + (c.cost || 0), 0);
+    const size = 136, cx = 68, cy = 68, r = 49, strokeW = 18;
+    const circ = 2 * Math.PI * r;
+    let offset = 0;
+    let arcs = '';
+    if (totalCost > 0) {
+      cats.forEach(c => {
+        const frac = (c.cost || 0) / totalCost;
+        const len = Math.max(0, frac * circ);
+        arcs += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${c.color}" stroke-width="${strokeW}" `
+          + `stroke-dasharray="${len.toFixed(2)} ${(circ - len).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" `
+          + `transform="rotate(-90 ${cx} ${cy})"><title>${c.label}: ${fmtInt(c.cost)} đ (${c.pct}%)</title></circle>`;
+        offset += len;
+      });
+    } else {
+      arcs = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(15,32,24,0.10)" stroke-width="${strokeW}"/>`;
+    }
+    donutEl.innerHTML = `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">`
+      + arcs
+      + `<text x="${cx}" y="${cy - 3}" text-anchor="middle" font-size="16" font-weight="800" fill="#0E1B15">${fmtInt(totalQty)}</text>`
+      + `<text x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#5B6E66">Tổng SL in</text>`
+      + `</svg>`;
+  }
+
+  // 4. Live Spreadsheet Row Calculations + VAT 8%/10% helper + Dirty State Highlight
+  document.querySelectorAll('[data-sheet-row]').forEach(row => {
+    const qtyEl = row.querySelector('[data-sheet-qty]');
+    const priceEl = row.querySelector('[data-sheet-price]');
+    const subEl = row.querySelector('[data-sheet-subtotal]');
+    const vatEl = row.querySelector('[data-sheet-vat]');
+    const extraEl = row.querySelector('[data-sheet-extra]');
+    const saveBtn = row.querySelector('.sheet-act-btn.is-save');
+
+    const updateSubtotal = () => {
+      if (!subEl || !qtyEl || !priceEl) return;
+      const q = parseInt(qtyEl.value || '0', 10) || 0;
+      const pRaw = (priceEl.value || '').trim();
+      if (pRaw === '') {
+        subEl.textContent = 'Tự tính';
+        return;
+      }
+      const p = parseInt(pRaw, 10) || 0;
+      subEl.textContent = fmtInt(q * p) + ' đ';
+    };
+
+    const markDirty = () => {
+      row.classList.add('is-dirty');
+      if (saveBtn) saveBtn.classList.add('is-dirty');
+    };
+
+    row.querySelectorAll('input, select').forEach(ctrl => {
+      ctrl.addEventListener('input', () => {
+        updateSubtotal();
+        markDirty();
+      });
+      ctrl.addEventListener('change', () => {
+        if (ctrl === vatEl && extraEl) {
+          const vStr = (vatEl.value || '').trim().toLowerCase();
+          const curExtra = parseInt(extraEl.value || '0', 10) || 0;
+          const q = parseInt(qtyEl?.value || '0', 10) || 0;
+          const p = parseInt(priceEl?.value || '0', 10) || 0;
+          if (curExtra === 0 && q > 0 && p > 0) {
+            if (vStr.includes('8%')) extraEl.value = String(Math.round(q * p * 0.08));
+            else if (vStr.includes('10%')) extraEl.value = String(Math.round(q * p * 0.10));
+          }
+        }
+        updateSubtotal();
+        markDirty();
+      });
+    });
+  });
+})();
 </script>
 {% endblock %}

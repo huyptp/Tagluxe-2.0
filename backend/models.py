@@ -465,12 +465,21 @@ class CustomerOrder(db.Model):
     cost_extra = db.Column(db.Integer, nullable=False, default=0)
     cost_total = db.Column(db.Integer, nullable=False, default=0)
     manual_cost_override = db.Column(db.Boolean, nullable=False, default=False)
+    vat_status = db.Column(db.String(60), nullable=False, default='')
     order_status = db.Column(db.String(30), nullable=False, default='Đang sản xuất', index=True)
     supplier_paid = db.Column(db.Boolean, nullable=False, default=False, index=True)
     notes = db.Column(db.Text, nullable=False, default='')
     created_at = db.Column(db.DateTime, nullable=False, default=vietnam_now)
     updated_at = db.Column(db.DateTime, nullable=False, default=vietnam_now)
     updated_by = db.Column(db.String(80), nullable=False, default='admin')
+
+    @property
+    def cost_subtotal(self):
+        return max(0, int(self.quantity or 0)) * max(0, int(self.cost_unit_price or 0))
+
+    @property
+    def display_label(self):
+        return (self.product_spec or '').strip() or (self.customer_name or self.id)
 
     @property
     def profit(self):

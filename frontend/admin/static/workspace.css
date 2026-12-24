@@ -2947,6 +2947,1178 @@ body.admin-auth :focus-visible {
   color: #B4C7BE;
 }
 
+/* ==========================================================================
+   11C. EXECUTIVE MONTHLY SUPPLIER DASHBOARD (IMAGE 2 FORMAT, LIQUID GLASS)
+   ========================================================================== */
+.admin-app .exec-dash-shell {
+  margin-bottom: 22px;
+}
+
+.admin-app .exec-dash-topbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.admin-app .exec-dash-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.admin-app .exec-dash-heading h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--ad-ink);
+  line-height: 1.2;
+}
+
+.admin-app .exec-month-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  background: var(--ad-glass-dark);
+  color: #A7F3D0;
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  box-shadow: var(--ad-spec-dark);
+}
+
+.admin-app .exec-dash-sub {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--ad-muted);
+  font-weight: 500;
+}
+
+.admin-app .exec-dash-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.admin-app .exec-month-picker-group {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  border-radius: 999px;
+  padding: 2px;
+  box-shadow: inset 0 1px 0 #FFFFFF, 0 4px 12px rgba(10, 24, 18, 0.06);
+}
+
+.admin-app .exec-icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ad-ink-soft);
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.admin-app .exec-icon-btn:hover {
+  background: rgba(20, 83, 60, 0.10);
+  color: var(--ad-ink);
+}
+
+.admin-app .exec-month-form { margin: 0; }
+
+.admin-app .exec-month-input {
+  border: 0;
+  background: transparent;
+  padding: 4px 8px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ad-ink);
+  min-height: 30px;
+  cursor: pointer;
+}
+
+.admin-app .exec-month-input:focus {
+  outline: none;
+}
+
+/* Row 1: 4 Executive KPI Cards with Delta + Sparkline */
+.admin-app .exec-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.admin-app .exec-kpi-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px 18px;
+  border-radius: 20px;
+  background: var(--ad-glass-card);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  border: 1px solid var(--ad-border);
+  box-shadow: var(--ad-spec-light), var(--ad-shadow-card);
+  overflow: hidden;
+  transition: transform 0.25s var(--ad-spring), box-shadow 0.25s ease;
+}
+
+.admin-app .exec-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--ad-spec-light), 0 18px 36px rgba(10, 24, 18, 0.10);
+}
+
+.admin-app .exec-kpi-card.is-hero {
+  background: linear-gradient(135deg, #0D261D 0%, #164433 58%, #0E3125 100%);
+  border-color: rgba(167, 243, 208, 0.22);
+  color: #FFFFFF;
+  box-shadow: var(--ad-spec-dark), 0 18px 40px rgba(8, 28, 20, 0.28);
+}
+
+.admin-app .exec-kpi-card.is-hero::after {
+  content: '';
+  position: absolute;
+  right: -24px;
+  top: -24px;
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(110, 231, 183, 0.22) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.admin-app .exec-kpi-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-app .exec-kpi-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.14);
+  color: #A7F3D0;
+  flex-shrink: 0;
+}
+
+.admin-app .exec-kpi-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.admin-app .exec-kpi-icon.is-teal {
+  background: rgba(14, 165, 233, 0.14);
+  color: #0284C7;
+}
+
+.admin-app .exec-kpi-icon.is-emerald {
+  background: rgba(16, 185, 129, 0.15);
+  color: #047857;
+}
+
+.admin-app .exec-kpi-icon.is-amber {
+  background: rgba(245, 158, 11, 0.16);
+  color: #B45309;
+}
+
+.admin-app .exec-kpi-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ad-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-app .exec-kpi-card.is-hero .exec-kpi-label {
+  color: rgba(255, 255, 255, 0.84);
+}
+
+.admin-app .exec-kpi-value {
+  font-size: clamp(20px, 1.85vw, 26px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  color: var(--ad-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.admin-app .exec-kpi-value small {
+  font-size: 14px;
+  font-weight: 700;
+  opacity: 0.72;
+}
+
+.admin-app .exec-kpi-card.is-hero .exec-kpi-value {
+  color: #FFFFFF;
+}
+
+.admin-app .exec-kpi-bottom {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.admin-app .exec-kpi-trend {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+}
+
+.admin-app .exec-delta {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.admin-app .exec-delta.is-up {
+  background: rgba(16, 185, 129, 0.15);
+  color: #047857;
+}
+
+.admin-app .exec-delta.is-down {
+  background: rgba(244, 63, 94, 0.14);
+  color: #BE123C;
+}
+
+.admin-app .exec-delta.is-flat {
+  background: rgba(15, 32, 24, 0.08);
+  color: var(--ad-ink-soft);
+}
+
+.admin-app .exec-kpi-card.is-hero .exec-delta.is-up {
+  background: rgba(110, 231, 183, 0.20);
+  color: #A7F3D0;
+}
+
+.admin-app .exec-kpi-card.is-hero .exec-delta.is-down {
+  background: rgba(251, 113, 133, 0.22);
+  color: #FECDD3;
+}
+
+.admin-app .exec-kpi-card.is-hero .exec-delta.is-flat {
+  background: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.admin-app .exec-delta-sub {
+  font-size: 11px;
+  color: var(--ad-muted);
+  white-space: nowrap;
+}
+
+.admin-app .exec-kpi-card.is-hero .exec-delta-sub {
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.admin-app .exec-sparkline {
+  width: 78px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+/* Row 2 & Row 3 Analytics Panels */
+.admin-app .exec-charts-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.admin-app .exec-detail-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.admin-app .exec-panel {
+  padding: 18px 20px;
+  margin-bottom: 0 !important;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.admin-app .exec-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.admin-app .exec-panel-head h2 {
+  margin: 0;
+  font-size: 15.5px !important;
+  font-weight: 800 !important;
+}
+
+.admin-app .exec-panel-head .muted {
+  margin: 2px 0 0;
+  font-size: 12px;
+}
+
+.admin-app .exec-panel-link {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ad-accent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.admin-app .exec-panel-link:hover {
+  text-decoration: underline;
+}
+
+.admin-app .exec-chart-legend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ad-ink-soft);
+  margin-bottom: 6px;
+}
+
+.admin-app .exec-chart-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-app .legend-swatch {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.admin-app .legend-line {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.admin-app .exec-combo-stage {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+
+.admin-app .exec-combo-svg {
+  width: 100%;
+  height: auto;
+  max-height: 230px;
+  display: block;
+}
+
+/* Donut Card */
+.admin-app .exec-donut-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+
+.admin-app .exec-donut-stage {
+  width: 136px;
+  height: 136px;
+  flex-shrink: 0;
+}
+
+.admin-app .exec-donut-legend {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-app .exec-donut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  text-decoration: none;
+  color: var(--ad-ink);
+  background: rgba(255, 255, 255, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  transition: background 0.16s ease, transform 0.18s ease;
+}
+
+.admin-app .exec-donut-row:hover {
+  background: rgba(255, 255, 255, 0.88);
+  transform: translateX(2px);
+}
+
+.admin-app .exec-donut-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  min-width: 0;
+}
+
+.admin-app .exec-donut-val {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.admin-app .exec-donut-val strong {
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.admin-app .exec-donut-val small {
+  font-size: 11px;
+  color: var(--ad-muted);
+}
+
+/* Heatmap Matrix */
+.admin-app .exec-heatmap-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 4px;
+  margin: 0 !important;
+}
+
+.admin-app .exec-heatmap-table th {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ad-muted);
+  padding: 4px 6px !important;
+  border: 0 !important;
+  background: transparent !important;
+  text-align: center;
+}
+
+.admin-app .exec-heatmap-table th:first-child {
+  text-align: left;
+}
+
+.admin-app .exec-heat-col-link {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--ad-ink-soft);
+  transition: background 0.15s ease;
+}
+
+.admin-app .exec-heat-col-link:hover,
+.admin-app .exec-heat-col-link.is-active {
+  background: rgba(20, 83, 60, 0.12);
+  color: var(--ad-ink);
+}
+
+.admin-app .exec-heat-col-link strong {
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.admin-app .exec-heat-col-link span {
+  font-size: 10px;
+  color: var(--ad-muted);
+}
+
+.admin-app .exec-heat-label {
+  padding: 6px 6px !important;
+  border: 0 !important;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.admin-app .exec-heat-label a {
+  color: var(--ad-ink);
+  text-decoration: none;
+}
+
+.admin-app .exec-heat-label a:hover {
+  color: var(--ad-accent);
+  text-decoration: underline;
+}
+
+.admin-app .exec-heat-cell {
+  text-align: center;
+  padding: 7px 6px !important;
+  border-radius: 8px;
+  border: 1px solid rgba(20, 83, 60, 0.08) !important;
+  background: rgba(20, 83, 60, calc(0.06 + var(--heat, 0) * 0.50)) !important;
+  color: var(--ad-ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.admin-app .exec-heat-cell.is-zero {
+  background: rgba(255, 255, 255, 0.45) !important;
+  border-color: rgba(15, 32, 24, 0.06) !important;
+}
+
+.admin-app .exec-heat-cell.is-deep {
+  color: #FFFFFF;
+}
+
+.admin-app .exec-heat-cell.is-deep small {
+  color: rgba(255, 255, 255, 0.80);
+}
+
+.admin-app .exec-heat-cell strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.admin-app .exec-heat-cell small {
+  display: block;
+  font-size: 10px;
+  color: var(--ad-muted);
+}
+
+.admin-app .exec-heat-empty {
+  color: var(--ad-muted);
+  opacity: 0.55;
+  font-size: 12px;
+}
+
+.admin-app .exec-heat-total {
+  text-align: right;
+  padding: 6px 6px !important;
+  border: 0 !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+.admin-app .exec-heat-total strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ad-ink);
+}
+
+.admin-app .exec-heat-total small {
+  display: block;
+  font-size: 10px;
+  color: var(--ad-muted);
+}
+
+/* Top 5 Horizontal Bar List */
+.admin-app .exec-top-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  justify-content: center;
+}
+
+.admin-app .exec-top-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 1.15fr) minmax(80px, 1.25fr) auto;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--ad-ink);
+  padding: 4px 6px;
+  border-radius: 10px;
+  transition: background 0.16s ease;
+}
+
+.admin-app .exec-top-row:hover {
+  background: rgba(255, 255, 255, 0.62);
+}
+
+.admin-app .exec-top-label {
+  min-width: 0;
+}
+
+.admin-app .exec-top-label strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-app .exec-top-label small {
+  display: block;
+  font-size: 10.5px;
+  color: var(--ad-muted);
+}
+
+.admin-app .exec-top-bar-wrap {
+  height: 18px;
+  border-radius: 6px;
+  background: rgba(15, 32, 24, 0.06);
+  overflow: hidden;
+}
+
+.admin-app .exec-top-bar-fill {
+  height: 100%;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #14533C 0%, #1F7A58 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.admin-app .exec-top-amount {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ad-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.admin-app .exec-empty-mini {
+  padding: 28px 14px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ad-muted);
+}
+
+/* ==========================================================================
+   11D. SPREADSHEET-STYLE COLOR-CODED IMPORT LIST (IMAGE 1 FORMAT)
+   ========================================================================== */
+.admin-app .sheet-c1 {
+  --sh-bg: rgba(254, 243, 138, 0.50);
+  --sh-hover: rgba(253, 224, 71, 0.44);
+  --sh-sub: rgba(254, 240, 138, 0.72);
+  --sh-accent: #CA8A04;
+  --sh-deep: #854D0E;
+  --sh-border: rgba(202, 138, 4, 0.34);
+}
+.admin-app .sheet-c2 {
+  --sh-bg: rgba(209, 245, 224, 0.58);
+  --sh-hover: rgba(167, 243, 208, 0.56);
+  --sh-sub: rgba(187, 247, 208, 0.76);
+  --sh-accent: #15803D;
+  --sh-deep: #14532D;
+  --sh-border: rgba(21, 128, 61, 0.30);
+}
+.admin-app .sheet-c3 {
+  --sh-bg: rgba(212, 238, 255, 0.56);
+  --sh-hover: rgba(186, 230, 253, 0.62);
+  --sh-sub: rgba(186, 230, 253, 0.76);
+  --sh-accent: #0284C7;
+  --sh-deep: #075985;
+  --sh-border: rgba(2, 132, 199, 0.30);
+}
+.admin-app .sheet-c4 {
+  --sh-bg: rgba(255, 228, 234, 0.54);
+  --sh-hover: rgba(254, 205, 211, 0.60);
+  --sh-sub: rgba(254, 205, 211, 0.74);
+  --sh-accent: #E11D48;
+  --sh-deep: #9F1239;
+  --sh-border: rgba(225, 29, 72, 0.30);
+}
+
+.admin-app .sheet-ledger-card {
+  padding: 20px;
+}
+
+.admin-app .sheet-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.admin-app .sheet-card-header h2 {
+  margin: 2px 0 3px;
+}
+
+.admin-app .sheet-card-header .muted {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.admin-app .sheet-cluster-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.admin-app .sheet-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  color: var(--sh-deep, var(--ad-ink));
+  background: var(--sh-bg, rgba(255, 255, 255, 0.72));
+  border: 1px solid var(--sh-border, rgba(15, 32, 24, 0.14));
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.admin-app .sheet-filter-pill:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(10, 24, 18, 0.08);
+}
+
+.admin-app .sheet-filter-pill.is-active {
+  background: var(--ad-glass-dark);
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.24);
+  box-shadow: var(--ad-spec-dark);
+}
+
+.admin-app .sheet-filter-pill strong {
+  font-size: 11px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(15, 32, 24, 0.10);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-app .sheet-filter-pill.is-active strong {
+  background: rgba(110, 231, 183, 0.24);
+  color: #A7F3D0;
+}
+
+.admin-app .sheet-cluster-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--sh-accent, var(--ad-accent));
+  flex-shrink: 0;
+}
+
+.admin-app .sheet-toolbar {
+  margin-bottom: 14px;
+}
+
+.admin-app .sheet-scroll-wrap {
+  border-radius: 14px;
+  border: 1px solid rgba(15, 32, 24, 0.16);
+  background: rgba(255, 255, 255, 0.65);
+  overflow-x: auto;
+}
+
+.admin-app .sheet-ledger-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 !important;
+  font-size: 13px;
+}
+
+.admin-app .sheet-ledger-table thead th {
+  background: rgba(248, 252, 249, 0.96) !important;
+  color: var(--ad-ink) !important;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: none;
+  letter-spacing: 0;
+  padding: 9px 7px !important;
+  border-bottom: 1.5px solid rgba(15, 32, 24, 0.22) !important;
+  border-right: 1px solid rgba(15, 32, 24, 0.12);
+  white-space: nowrap;
+}
+
+.admin-app .sheet-ledger-table thead th:last-child {
+  border-right: 0;
+}
+
+.admin-app .sheet-ledger-table thead th.sheet-total-head {
+  background: rgba(209, 245, 224, 0.72) !important;
+  color: #14532D !important;
+}
+
+.admin-app .sheet-ledger-table tbody td {
+  padding: 4px 6px !important;
+  border-bottom: 1px solid rgba(15, 32, 24, 0.14);
+  border-right: 1px solid rgba(15, 32, 24, 0.10);
+  vertical-align: middle;
+}
+
+.admin-app .sheet-ledger-table tbody td:last-child {
+  border-right: 0;
+}
+
+.admin-app .sheet-ledger-table tbody tr.sheet-row td {
+  background: var(--sh-bg);
+  transition: background 0.14s ease;
+}
+
+.admin-app .sheet-ledger-table tbody tr.sheet-row:hover td {
+  background: var(--sh-hover) !important;
+}
+
+.admin-app .sheet-ledger-table tbody tr.sheet-row td:first-child {
+  box-shadow: inset 4px 0 0 var(--sh-accent);
+  padding-left: 9px !important;
+}
+
+.admin-app .sheet-ledger-table tbody tr.sheet-row.is-cluster-first td {
+  border-top: 2px solid var(--sh-accent);
+}
+
+.admin-app .sheet-ledger-table td.num-col {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.admin-app .sheet-ledger-table td.center-col {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.admin-app .sheet-ledger-table td.right-col {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.admin-app .sheet-total-col strong {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ad-ink);
+}
+
+.admin-app .sheet-name-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.admin-app .sheet-mockup-dot {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 6px;
+  overflow: hidden;
+  background: #101614;
+  cursor: zoom-in;
+  flex-shrink: 0;
+}
+
+.admin-app .sheet-mockup-dot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.admin-app .sheet-cust-pin {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ad-muted);
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(15, 32, 24, 0.08);
+  flex-shrink: 0;
+  transition: background 0.15s, color 0.15s;
+}
+
+.admin-app .sheet-cust-pin:hover {
+  background: #FFFFFF;
+  color: var(--ad-accent);
+}
+
+.admin-app .sheet-cust-pin svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* Seamless spreadsheet cell inputs */
+.admin-app .sheet-cell-input,
+.admin-app .sheet-cell-select {
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ad-ink);
+  transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.admin-app .sheet-cell-input::placeholder {
+  color: rgba(15, 32, 24, 0.36);
+  font-weight: 500;
+}
+
+.admin-app .sheet-cell-input:hover,
+.admin-app .sheet-cell-select:hover {
+  background: rgba(255, 255, 255, 0.55);
+  border-color: rgba(15, 32, 24, 0.14);
+}
+
+.admin-app .sheet-cell-input:focus,
+.admin-app .sheet-cell-select:focus {
+  outline: none;
+  background: rgba(255, 255, 255, 0.96);
+  border-color: var(--ad-accent);
+  box-shadow: 0 0 0 2px rgba(20, 83, 60, 0.16);
+}
+
+.admin-app .sheet-name-input {
+  font-weight: 700;
+}
+
+.admin-app .sheet-num-input {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-app .sheet-vat-input {
+  text-align: center;
+  font-size: 11.5px;
+  padding: 2px 2px;
+}
+
+.admin-app .sheet-cell-select {
+  text-align: center;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.admin-app .sheet-cell-select.is-lead-week {
+  font-weight: 800;
+  color: var(--sh-deep, var(--ad-ink));
+}
+
+.admin-app .sheet-price-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.admin-app .sheet-manual-dot {
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #D97706;
+  font-size: 14px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+/* Row Micro-Actions */
+.admin-app .sheet-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.admin-app .sheet-act-btn {
+  height: 26px;
+  min-width: 26px;
+  padding: 0 5px;
+  border-radius: 6px;
+  border: 1px solid rgba(15, 32, 24, 0.14);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--ad-ink-soft);
+  font-size: 10.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.admin-app .sheet-act-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.admin-app .sheet-act-btn:hover {
+  background: #FFFFFF;
+  color: var(--ad-ink);
+  border-color: rgba(15, 32, 24, 0.28);
+}
+
+.admin-app .sheet-act-btn.is-save.is-dirty {
+  background: #14533C;
+  border-color: #14533C;
+  color: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(20, 83, 60, 0.35);
+}
+
+.admin-app .sheet-act-btn.is-paid {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #065F46;
+}
+
+.admin-app .sheet-act-btn.is-unpaid {
+  background: rgba(255, 255, 255, 0.65);
+  color: #9A3412;
+  border-color: rgba(245, 158, 11, 0.40);
+}
+
+.admin-app .sheet-act-btn.is-del:hover {
+  background: #FEE2E2;
+  border-color: #FCA5A5;
+  color: #B91C1C;
+}
+
+/* Cluster Subtotal Strip inside Spreadsheet */
+.admin-app .sheet-ledger-table tbody tr.sheet-subtotal-row td {
+  background: var(--sh-sub) !important;
+  border-top: 1px solid var(--sh-border);
+  border-bottom: 2px solid var(--sh-accent);
+  padding: 6px 7px !important;
+  font-size: 12px;
+}
+
+.admin-app .sheet-ledger-table tbody tr.sheet-subtotal-row td:first-child {
+  box-shadow: inset 4px 0 0 var(--sh-accent);
+  padding-left: 9px !important;
+}
+
+.admin-app .sheet-sub-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.admin-app .sheet-sub-meta,
+.admin-app .sheet-sub-note {
+  font-size: 11px;
+  color: var(--sh-deep, var(--ad-muted));
+  font-weight: 600;
+}
+
+.admin-app .sheet-sub-payable {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--sh-deep, var(--ad-accent));
+}
+
+.admin-app .sheet-week-chip {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--sh-deep);
+  border: 1px solid var(--sh-border);
+}
+
+.admin-app .sheet-mini-export {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  text-decoration: none;
+  color: var(--sh-deep);
+  background: rgba(255, 255, 255, 0.80);
+  border: 1px solid var(--sh-border);
+}
+
+.admin-app .sheet-mini-export svg {
+  width: 12px;
+  height: 12px;
+}
+
+.admin-app .sheet-mini-export:hover {
+  background: #FFFFFF;
+}
+
+/* Quick-Add Spreadsheet Row */
+.admin-app .sheet-ledger-table tbody tr.sheet-quick-add-row td {
+  background: rgba(255, 255, 255, 0.90) !important;
+  border-top: 1.5px dashed rgba(20, 83, 60, 0.30);
+  padding: 6px !important;
+}
+
+.admin-app .sheet-quick-add-row .sheet-cell-input,
+.admin-app .sheet-quick-add-row .sheet-cell-select {
+  background: rgba(244, 249, 246, 0.85);
+  border-color: rgba(15, 32, 24, 0.14);
+}
+
+.admin-app .sheet-add-btn {
+  min-height: 28px !important;
+  padding: 3px 10px !important;
+  font-size: 12px !important;
+}
+
+.admin-app .sheet-empty-row {
+  text-align: center;
+  padding: 22px 14px !important;
+  color: var(--ad-muted);
+  background: rgba(255, 255, 255, 0.72) !important;
+}
+
+.admin-app .sheet-ledger-table tfoot tr.ledger-grand-total td {
+  background: var(--ad-glass-dark) !important;
+  color: #FFFFFF !important;
+  padding: 11px 8px !important;
+  border-top: 2px solid rgba(255, 255, 255, 0.22);
+  font-size: 12.5px;
+}
+
 .admin-app .batch-type-chips {
   display: flex;
   gap: 10px;
@@ -3229,6 +4401,9 @@ body.admin-auth :focus-visible {
   .admin-app .customer-filters .customer-search { grid-column: 1 / -1; }
   .admin-app .website-link { display: none; }
   .admin-app .cluster-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-app .exec-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-app .exec-charts-row,
+  .admin-app .exec-detail-row { grid-template-columns: minmax(0, 1fr); }
   .admin-app .batch-control-deck { grid-template-columns: 1fr; }
   .admin-app .order-composer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -3318,6 +4493,18 @@ body.admin-auth :focus-visible {
   .admin-app .customer-metrics strong { font-size: clamp(18px, 5vw, 24px); }
 
   .admin-app .month-archive-bar { flex-direction: column; align-items: stretch; gap: 8px; }
+  .admin-app .exec-dash-topbar { flex-direction: column; align-items: stretch; gap: 12px; }
+  .admin-app .exec-dash-controls { width: 100%; }
+  .admin-app .exec-dash-controls .btn { flex: 1 1 135px; justify-content: center; }
+  .admin-app .exec-month-picker-group { width: 100%; justify-content: space-between; }
+  .admin-app .exec-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .admin-app .exec-kpi-card { padding: 13px 14px; border-radius: 16px; }
+  .admin-app .exec-kpi-label { white-space: normal; line-height: 1.25; font-size: 11.5px; }
+  .admin-app .exec-kpi-value { font-size: clamp(17px, 4.6vw, 22px); }
+  .admin-app .exec-sparkline { display: none; }
+  .admin-app .exec-donut-wrap { flex-direction: column; align-items: stretch; }
+  .admin-app .exec-donut-stage { margin: 0 auto; }
+  .admin-app .sheet-ledger-card { padding: 14px 12px; }
   .admin-app .batch-month-nav { width: 100%; }
   .admin-app .batch-month-nav .btn { flex: 1 1 auto; }
   .admin-app .batch-month-form { flex: 1 1 100%; }

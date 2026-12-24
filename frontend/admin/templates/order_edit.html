@@ -81,15 +81,24 @@
         <input id="editCostUnit" name="cost_unit_price" type="number" min="0" step="100" value="{{ order.cost_unit_price }}" class="form-control">
       </div>
       <div class="form-group">
-        <label for="editCostExtra">Phụ phí xưởng (đ)</label>
+        <label for="editVatStatus">Xuất VAT</label>
+        <input id="editVatStatus" name="vat_status" list="vatStatusOptions" value="{{ order.vat_status or '' }}" class="form-control" maxlength="60" placeholder="VD: VAT 8%, VAT 10%, Đã xuất">
+        <datalist id="vatStatusOptions">
+          <option value="VAT 8%">
+          <option value="VAT 10%">
+          <option value="Đã xuất HĐ">
+        </datalist>
+      </div>
+      <div class="form-group">
+        <label for="editCostExtra">Tiền VAT + Phí (đ)</label>
         <input id="editCostExtra" name="cost_extra" type="number" min="0" step="500" value="{{ order.cost_extra }}" class="form-control">
       </div>
-      <div class="form-group" style="display:flex;align-items:flex-end;padding-bottom:8px">
-        <label class="team-checkbox">
-          <input type="checkbox" name="supplier_paid" value="1" {% if order.supplier_paid %}checked{% endif %}>
-          Đã thanh toán tiền nhập cho NCC
-        </label>
-      </div>
+    </div>
+    <div class="form-group" style="margin-bottom:14px">
+      <label class="team-checkbox">
+        <input type="checkbox" name="supplier_paid" value="1" {% if order.supplier_paid %}checked{% endif %}>
+        Đã thanh toán tiền nhập cho NCC
+      </label>
     </div>
 
     <div class="form-group">

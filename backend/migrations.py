@@ -274,7 +274,13 @@ def run_migrations(app, db):
                         """
                     ),
                 ]
-            )
+            ),
+            (
+                "v009_add_order_vat_status",
+                [
+                    ("customer_orders", "vat_status", "ALTER TABLE customer_orders ADD COLUMN vat_status VARCHAR(60) DEFAULT '' NOT NULL"),
+                ]
+            ),
         ]
 
         for version, tasks in migrations:

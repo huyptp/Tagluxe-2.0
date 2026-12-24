@@ -20,13 +20,17 @@ from backend.admin.order_services import (
     adjacent_batch_options,
     apply_manual_batch_rate,
     available_order_months,
+    batch_date_range,
     batch_label,
     batch_summary_metrics,
+    batch_week_tag,
     default_batch_key,
     ensure_default_supplier_tiers,
     generate_order_id,
     get_grouped_supplier_tiers,
+    infer_product_type,
     month_batches,
+    monthly_supplier_dashboard_data,
     parse_batch_key,
     parse_year_month,
     recalculate_batch_costs,
@@ -148,15 +152,17 @@ def admin_supplier_batches():
 
     customers_quick = CustomerProfile.query.order_by(CustomerProfile.updated_at.desc()).limit(60).all()
     archive_months = available_order_months(ym_str)
+    dashboard_data = monthly_supplier_dashboard_data(year, month)
 
     return render_template(
         'admin/supplier_batches.html',
-        page_title=f'Đối soát tháng {month:02d}/{year}',
+        page_title=f'Quản lý nhập hàng · Tháng {month:02d}/{year}',
         year_month=ym_str,
         month_label=f'Tháng {month:02d}/{year}',
         prev_month=f'{prev_y:04d}-{prev_m:02d}',
         next_month=f'{next_y:04d}-{next_m:02d}',
         archive_months=archive_months,
+        dashboard_data=dashboard_data,
         selected_batch=selected_batch,
         period_title=period_title,
         batch_tabs=batch_tabs,
@@ -173,6 +179,7 @@ def admin_supplier_batches():
         default_batch=default_batch_key(today),
         customers_quick=customers_quick,
         batch_label=batch_label,
+        batch_week_tag=batch_week_tag,
     )
 
 
@@ -185,9 +192,18 @@ def admin_order_create():
     fallback = url_for('admin.admin_supplier_batches')
     return_to = _safe_admin_return(fallback)
 
+    is_quick_row = request.form.get('quick_supplier_row') == '1'
+    product_spec = (request.form.get('product_spec') or '').strip()[:255]
     raw_phone = request.form.get('customer_phone', '').strip()
     phone = normalize_phone(raw_phone)
     name = request.form.get('customer_name', '').strip()[:120]
+
+    if is_quick_row and not phone:
+        if not product_spec and len(name) < 2:
+            flash('Vui lòng nhập Tên gợi nhớ cho dòng nhập hàng mới.', 'error')
+            return redirect(return_to)
+        phone = '0900000000'
+        name = name or 'Nhập xưởng lẻ'
 
     if not phone:
         flash('Vui lòng nhập số điện thoại Việt Nam hợp lệ cho đơn hàng.', 'error')
@@ -200,9 +216,16 @@ def admin_order_create():
         flash('Vui lòng nhập tên khách hàng từ 2 ký tự trở lên.', 'error')
         return redirect(return_to)
 
+    chosen_batch = (request.form.get('batch_key') or '').strip()
     raw_date = (request.form.get('order_date') or '').strip()
     try:
-        order_dt = date.fromisoformat(raw_date) if raw_date else local_today()
+        if raw_date:
+            order_dt = date.fromisoformat(raw_date)
+        elif chosen_batch and batch_date_range(chosen_batch):
+            d1, _d2, bm, by, _slot = batch_date_range(chosen_batch)
+            order_dt = date(by, bm, d1)
+        else:
+            order_dt = local_today()
         if not (2000 <= order_dt.year <= 2100):
             raise ValueError()
     except ValueError:
@@ -210,7 +233,6 @@ def admin_order_create():
         return redirect(return_to)
 
     auto_batch = default_batch_key(order_dt)
-    chosen_batch = (request.form.get('batch_key') or '').strip()
     if chosen_batch and parse_batch_key(chosen_batch):
         batch_key = chosen_batch
         manual_batch = (chosen_batch != auto_batch)
@@ -218,11 +240,14 @@ def admin_order_create():
         batch_key = auto_batch
         manual_batch = False
 
-    product_type = (request.form.get('product_type') or 'lanyard').strip()
-    if product_type not in PRODUCT_TYPES:
+    raw_ptype = (request.form.get('product_type') or '').strip()
+    if raw_ptype in PRODUCT_TYPES:
+        product_type = raw_ptype
+    elif is_quick_row and product_spec:
+        product_type = infer_product_type(product_spec)
+    else:
         product_type = 'lanyard'
 
-    product_spec = (request.form.get('product_spec') or '').strip()[:255]
     quantity = _parse_int(request.form.get('quantity'), default=10, min_val=1, max_val=10_000_000)
     sell_unit_price = _parse_int(request.form.get('sell_unit_price'), default=0, min_val=0)
     raw_sell_total = (request.form.get('sell_total') or '').strip()
@@ -235,6 +260,7 @@ def admin_order_create():
 
     raw_cost_unit = (request.form.get('cost_unit_price') or '').strip()
     cost_extra = _parse_int(request.form.get('cost_extra'), default=0, min_val=0)
+    vat_status = (request.form.get('vat_status') or '').strip()[:60]
     if raw_cost_unit:
         cost_unit_price = _parse_int(raw_cost_unit, default=0, min_val=0)
         manual_cost = True
@@ -288,6 +314,7 @@ def admin_order_create():
             cost_extra=cost_extra,
             cost_total=cost_total,
             manual_cost_override=manual_cost,
+            vat_status=vat_status,
             order_status=order_status,
             supplier_paid=supplier_paid,
             notes=notes,
@@ -400,6 +427,7 @@ def admin_order_edit(order_id):
             order.sell_unit_price = sell_unit_price
             order.sell_total = sell_total
             order.cost_extra = cost_extra
+            order.vat_status = (request.form.get('vat_status') or '').strip()[:60]
             order.cost_total = quantity * int(order.cost_unit_price or 0) + cost_extra
             order.order_status = order_status
             order.supplier_paid = request.form.get('supplier_paid') == '1'
@@ -454,6 +482,20 @@ def admin_order_quick_update(order_id):
     old_batch = order.batch_key
 
     try:
+        if 'product_spec' in request.form:
+            order.product_spec = (request.form.get('product_spec') or '').strip()[:255]
+
+        if 'quantity' in request.form:
+            old_qty = int(order.quantity or 0)
+            new_qty = _parse_int(request.form.get('quantity'), default=old_qty, min_val=1, max_val=10_000_000)
+            if new_qty != old_qty:
+                order.quantity = new_qty
+                if int(order.sell_unit_price or 0) > 0 and int(order.sell_total or 0) == old_qty * int(order.sell_unit_price or 0):
+                    order.sell_total = new_qty * int(order.sell_unit_price or 0)
+
+        if 'notes' in request.form:
+            order.notes = (request.form.get('notes') or '').strip()[:3000]
+
         if 'batch_key' in request.form:
             bk = request.form.get('batch_key', '').strip()
             if parse_batch_key(bk):
@@ -469,6 +511,9 @@ def admin_order_quick_update(order_id):
                 if new_cu != order.cost_unit_price or request.form.get('force_manual_cost') == '1':
                     order.cost_unit_price = new_cu
                     order.manual_cost_override = True
+
+        if 'vat_status' in request.form:
+            order.vat_status = (request.form.get('vat_status') or '').strip()[:60]
 
         if 'cost_extra' in request.form:
             order.cost_extra = _parse_int(request.form.get('cost_extra'), default=0, min_val=0)

@@ -110,6 +110,15 @@ def batch_label(batch_key: str, short: bool = False) -> str:
     return f'Cụm {slot} ({d1:02d}–{d2:02d}/{month:02d}/{year})'
 
 
+def batch_week_tag(batch_key: str) -> str:
+    """Compact spreadsheet week label matching '1-8/12', '9-16/12', '17-24/12', '25-31/12'."""
+    info = batch_date_range(batch_key)
+    if not info:
+        return batch_key or ''
+    d1, d2, month, _year, _slot = info
+    return f'{d1}-{d2}/{month}'
+
+
 def month_batches(year: int, month: int):
     """Returns list of dicts describing the 4 batches in a given month."""
     last_day = calendar.monthrange(year, month)[1]
@@ -239,6 +248,8 @@ def batch_summary_metrics(orders):
     cancelled_orders = len(orders) - total_orders
     total_qty = sum(int(o.quantity or 0) for o in active)
     sell_total = sum(int(o.sell_total or 0) for o in active)
+    cost_subtotal = sum(int(o.quantity or 0) * int(o.cost_unit_price or 0) for o in active)
+    cost_extra_total = sum(int(o.cost_extra or 0) for o in active)
     cost_total = sum(int(o.cost_total or 0) for o in active)
     cost_unpaid = sum(int(o.cost_total or 0) for o in active if not o.supplier_paid)
     cost_paid = cost_total - cost_unpaid
@@ -272,6 +283,8 @@ def batch_summary_metrics(orders):
         'cancelled_orders': cancelled_orders,
         'total_qty': total_qty,
         'sell_total': sell_total,
+        'cost_subtotal': cost_subtotal,
+        'cost_extra_total': cost_extra_total,
         'cost_total': cost_total,
         'cost_unpaid': cost_unpaid,
         'cost_paid': cost_paid,
@@ -361,3 +374,233 @@ def available_order_months(selected_ym: str):
         item['is_current'] = (ym == current_ym)
         result.append(item)
     return result
+
+
+def _pct_delta(cur: int, prev: int):
+    if prev == 0:
+        return None if cur == 0 else 100.0
+    return round(((cur - prev) / abs(prev)) * 100.0, 1)
+
+
+def _shift_year_month(year: int, month: int, delta_months: int):
+    idx = (year * 12 + (month - 1)) + delta_months
+    return idx // 12, (idx % 12) + 1
+
+
+DONUT_PALETTE = {
+    'lanyard': '#14533C',
+    'holder': '#0EA5E9',
+    'combo': '#F59E0B',
+    'pvc': '#8B5CF6',
+    'accessory': '#EC4899',
+    'other': '#64748B',
+}
+
+
+def monthly_supplier_dashboard_data(year: int, month: int):
+    """Builds executive monthly analytics payload for the visual supplier dashboard."""
+    ym_str = f'{year:04d}-{month:02d}'
+    last_day = calendar.monthrange(year, month)[1]
+    prev_y, prev_m = _shift_year_month(year, month, -1)
+    prev_ym = f'{prev_y:04d}-{prev_m:02d}'
+
+    batches = month_batches(year, month)
+    month_orders = CustomerOrder.query.filter(
+        CustomerOrder.batch_key.like(f'{ym_str}-C%'),
+        CustomerOrder.order_status != 'Đã hủy',
+    ).order_by(CustomerOrder.batch_key.asc(), CustomerOrder.order_date.asc(), CustomerOrder.id.asc()).all()
+
+    prev_orders = CustomerOrder.query.filter(
+        CustomerOrder.batch_key.like(f'{prev_ym}-C%'),
+        CustomerOrder.order_status != 'Đã hủy',
+    ).all()
+
+    cur_m = batch_summary_metrics(month_orders)
+    prev_m_stats = batch_summary_metrics(prev_orders)
+    unpaid_orders = sum(1 for o in month_orders if not o.supplier_paid)
+    vat_orders = sum(1 for o in month_orders if (o.vat_status or '').strip())
+
+    # 4-cluster breakdown for sparklines + combo chart + heatmap
+    combo_clusters = []
+    spark_cost, spark_sell, spark_profit, spark_unpaid = [], [], [], []
+    heat_map = {}  # product_type -> {1: {cost, qty}, 2: ..., 3: ..., 4: ...}
+    for b in batches:
+        slot = b['slot']
+        b_orders = [o for o in month_orders if o.batch_key == b['key']]
+        b_cost = sum(int(o.cost_total or 0) for o in b_orders)
+        b_sell = sum(int(o.sell_total or 0) for o in b_orders)
+        b_profit = b_sell - b_cost
+        b_unpaid = sum(int(o.cost_total or 0) for o in b_orders if not o.supplier_paid)
+        b_qty = sum(int(o.quantity or 0) for o in b_orders)
+        combo_clusters.append({
+            'key': b['key'],
+            'slot': slot,
+            'label': f'Cụm {slot}',
+            'short_range': f'{b["range_text"]}',
+            'week_tag': batch_week_tag(b['key']),
+            'cost': b_cost,
+            'sell': b_sell,
+            'profit': b_profit,
+            'unpaid': b_unpaid,
+            'qty': b_qty,
+            'orders': len(b_orders),
+        })
+        spark_cost.append(b_cost)
+        spark_sell.append(b_sell)
+        spark_profit.append(b_profit)
+        spark_unpaid.append(b_unpaid)
+
+        for o in b_orders:
+            pt = o.product_type if o.product_type in PRODUCT_TYPES else 'other'
+            if pt not in heat_map:
+                heat_map[pt] = {s: {'cost': 0, 'qty': 0} for s in (1, 2, 3, 4)}
+            heat_map[pt][slot]['cost'] += int(o.cost_total or 0)
+            heat_map[pt][slot]['qty'] += int(o.quantity or 0)
+
+    # Last 6 months combo series (ending at selected year/month)
+    six_yms = []
+    for offset in range(-5, 1):
+        sy, sm = _shift_year_month(year, month, offset)
+        six_yms.append((f'{sy:04d}-{sm:02d}', f'T{sm:02d}', f'Tháng {sm:02d}/{sy}'))
+    six_ym_keys = [x[0] for x in six_yms]
+
+    agg_rows = db.session.query(
+        func.substr(CustomerOrder.batch_key, 1, 7).label('ym'),
+        func.count(CustomerOrder.id).label('cnt'),
+        func.coalesce(func.sum(CustomerOrder.quantity), 0).label('qty'),
+        func.coalesce(func.sum(CustomerOrder.cost_total), 0).label('cost'),
+        func.coalesce(func.sum(CustomerOrder.sell_total), 0).label('sell'),
+    ).filter(
+        CustomerOrder.order_status != 'Đã hủy',
+        func.substr(CustomerOrder.batch_key, 1, 7).in_(six_ym_keys),
+    ).group_by(func.substr(CustomerOrder.batch_key, 1, 7)).all()
+    agg_by_ym = {
+        r.ym: {'orders': int(r.cnt or 0), 'qty': int(r.qty or 0), 'cost': int(r.cost or 0), 'sell': int(r.sell or 0)}
+        for r in agg_rows
+    }
+    combo_months = []
+    for ym_k, short_lbl, full_lbl in six_yms:
+        st = agg_by_ym.get(ym_k, {'orders': 0, 'qty': 0, 'cost': 0, 'sell': 0})
+        combo_months.append({
+            'ym': ym_k,
+            'label': short_lbl,
+            'short_range': full_lbl,
+            'cost': st['cost'],
+            'sell': st['sell'],
+            'profit': st['sell'] - st['cost'],
+            'qty': st['qty'],
+            'orders': st['orders'],
+            'is_selected': (ym_k == ym_str),
+        })
+
+    # Donut breakdown by product type (sorted by cost desc)
+    total_cost_for_pct = sum(item['cost_total'] for item in cur_m['by_type'])
+    donut_categories = []
+    for item in sorted(cur_m['by_type'], key=lambda x: x['cost_total'], reverse=True):
+        pct = round((item['cost_total'] / total_cost_for_pct) * 100, 1) if total_cost_for_pct > 0 else 0.0
+        donut_categories.append({
+            'type': item['type'],
+            'label': item['label'],
+            'cost': item['cost_total'],
+            'qty': item['qty'],
+            'orders': item['count'],
+            'pct': pct,
+            'color': DONUT_PALETTE.get(item['type'], '#64748B'),
+        })
+
+    # Heatmap rows: active product types ordered by total monthly cost desc
+    active_pts = sorted(
+        heat_map.keys(),
+        key=lambda pt: sum(heat_map[pt][s]['cost'] for s in (1, 2, 3, 4)),
+        reverse=True,
+    )
+    if not active_pts:
+        active_pts = ['lanyard', 'holder', 'combo', 'pvc']
+        for pt in active_pts:
+            heat_map[pt] = {s: {'cost': 0, 'qty': 0} for s in (1, 2, 3, 4)}
+
+    max_cell_cost = max(
+        (heat_map[pt][s]['cost'] for pt in active_pts for s in (1, 2, 3, 4)),
+        default=0,
+    )
+    heatmap_rows = []
+    for pt in active_pts:
+        cells = []
+        row_cost = 0
+        row_qty = 0
+        for s in (1, 2, 3, 4):
+            c_cost = heat_map[pt][s]['cost']
+            c_qty = heat_map[pt][s]['qty']
+            row_cost += c_cost
+            row_qty += c_qty
+            intensity = round(c_cost / max_cell_cost, 3) if max_cell_cost > 0 and c_cost > 0 else 0.0
+            cells.append({'slot': s, 'cost': c_cost, 'qty': c_qty, 'intensity': intensity})
+        heatmap_rows.append({
+            'type': pt,
+            'label': PRODUCT_TYPES.get(pt, pt),
+            'cells': cells,
+            'total_cost': row_cost,
+            'total_qty': row_qty,
+        })
+
+    # Top 5 highest-cost items in this month
+    top_sorted = sorted(month_orders, key=lambda o: (int(o.cost_total or 0), int(o.quantity or 0)), reverse=True)[:5]
+    top_max = max((int(o.cost_total or 0) for o in top_sorted), default=0)
+    top_items = []
+    for o in top_sorted:
+        ct = int(o.cost_total or 0)
+        top_items.append({
+            'id': o.id,
+            'label': o.display_label,
+            'customer_name': o.customer_name,
+            'customer_phone': o.customer_phone,
+            'qty': int(o.quantity or 0),
+            'cost_total': ct,
+            'week_tag': batch_week_tag(o.batch_key),
+            'pct_of_max': round((ct / top_max) * 100, 1) if top_max > 0 else 0.0,
+        })
+
+    return {
+        'year_month': ym_str,
+        'month_label': f'Tháng {month:02d}/{year}',
+        'date_range_text': f'01/{month:02d}/{year} – {last_day:02d}/{month:02d}/{year}',
+        'prev_label': f'T{prev_m:02d}/{prev_y}',
+        'kpi': {
+            'cost_total': cur_m['cost_total'],
+            'cost_subtotal': cur_m['cost_subtotal'],
+            'cost_extra_total': cur_m['cost_extra_total'],
+            'sell_total': cur_m['sell_total'],
+            'profit_total': cur_m['profit_total'],
+            'margin_pct': cur_m['margin_pct'],
+            'cost_unpaid': cur_m['cost_unpaid'],
+            'cost_paid': cur_m['cost_paid'],
+            'total_orders': cur_m['total_orders'],
+            'total_qty': cur_m['total_qty'],
+            'unpaid_orders': unpaid_orders,
+            'vat_orders': vat_orders,
+            'deltas': {
+                'cost_pct': _pct_delta(cur_m['cost_total'], prev_m_stats['cost_total']),
+                'sell_pct': _pct_delta(cur_m['sell_total'], prev_m_stats['sell_total']),
+                'profit_pct': _pct_delta(cur_m['profit_total'], prev_m_stats['profit_total']),
+                'unpaid_pct': _pct_delta(cur_m['cost_unpaid'], prev_m_stats['cost_unpaid']),
+            },
+            'sparklines': {
+                'cost': spark_cost,
+                'sell': spark_sell,
+                'profit': spark_profit,
+                'unpaid': spark_unpaid,
+            },
+        },
+        'combo_clusters': combo_clusters,
+        'combo_months': combo_months,
+        'donut_categories': donut_categories,
+        'heatmap': {
+            'columns': [
+                {'slot': b['slot'], 'key': b['key'], 'label': f'C{b["slot"]}', 'week_tag': batch_week_tag(b['key'])}
+                for b in batches
+            ],
+            'rows': heatmap_rows,
+            'max_cell_cost': max_cell_cost,
+        },
+        'top_items': top_items,
+    }

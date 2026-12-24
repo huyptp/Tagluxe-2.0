@@ -129,10 +129,10 @@ def _styles_xml():
     <fill><patternFill patternType="solid"><fgColor rgb="FF111B17"/></patternFill></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FFE6F3EC"/></patternFill></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FFECF5F0"/></patternFill></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FFEBFBF3"/></patternFill></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FFEDF6FE"/></patternFill></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FFFFF8E6"/></patternFill></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FFFFF0F2"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFFF9C4"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFE2F3E8"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFE3F2FD"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFCE4EC"/></patternFill></fill>
   </fills>
   <borders count="3">
     <border><left/><right/><top/><bottom/><diagonal/></border>
@@ -263,7 +263,8 @@ def generate_supplier_settlement_xlsx(orders, period_title: str, site_origin: st
             return ''
         return url if url.startswith('http') else f'{origin}{url}'
 
-    # --- Sheet 1: Đối soát nhà cung cấp (safe to send directly to supplier) ---
+    # --- Sheet 1: Đối soát nhà cung cấp (khớp bảng kê: Tên gợi nhớ, SL, Note, Giá, Tổng, Tuần, Xuất VAT, Tiền VAT + Phí) ---
+    from backend.admin.order_services import batch_week_tag
     s1_rows = [
         {'height': 30, 'cells': [{'v': f'TAGLUXE · BẢNG ĐỐI SOÁT TIỀN NHẬP NHÀ CUNG CẤP ({period_title})', 's': STYLE_TITLE}]},
         {'height': 20, 'cells': [{'v': f'Ngày xuất: {exported_at} · Tổng số đơn tính tiền: {len(active_orders)} · Mỗi cụm tuần được tô màu riêng biệt', 's': STYLE_SUBTITLE}]},
@@ -272,9 +273,9 @@ def generate_supplier_settlement_xlsx(orders, period_title: str, site_origin: st
             'height': 28,
             'cells': [
                 {'v': h, 's': STYLE_HEADER} for h in (
-                    'STT', 'Mã đơn', 'Ngày đơn', 'Cụm kỳ', 'Khách hàng',
-                    'Loại sản phẩm', 'Quy cách in', 'SL in', 'Đơn giá nhập',
-                    'Phụ phí xưởng', 'Thành tiền nhập', 'TT NCC', 'Link ảnh mockup', 'Ghi chú xưởng'
+                    'STT', 'Tên gợi nhớ', 'Số lượng', 'Note', 'Giá', 'Tổng',
+                    'Tuần', 'Xuất VAT', 'Tiền VAT + Phí', 'Tổng phải trả NCC',
+                    'TT NCC', 'Khách hàng', 'Link ảnh mockup'
                 )
             ]
         },
@@ -287,19 +288,18 @@ def generate_supplier_settlement_xlsx(orders, period_title: str, site_origin: st
             'height': 24,
             'cells': [
                 {'v': idx, 's': st_num},
-                {'v': o.id, 's': st_txt},
-                {'v': o.order_date.strftime('%d/%m/%Y') if o.order_date else '', 's': st_txt},
-                {'v': batch_label(o.batch_key, short=True), 's': st_txt},
-                {'v': o.customer_name, 's': st_txt},
-                {'v': PRODUCT_TYPES.get(o.product_type, o.product_type), 's': st_txt},
-                {'v': o.product_spec or '—', 's': st_txt},
+                {'v': o.display_label, 's': st_txt},
                 {'v': int(o.quantity or 0), 's': st_num},
-                {'v': int(o.cost_unit_price or 0), 's': st_cur},
-                {'v': int(o.cost_extra or 0), 's': st_cur},
-                {'f': f'H{r}*I{r}+J{r}', 's': st_cur},
-                {'v': 'Đã TT' if o.supplier_paid else 'Chưa TT', 's': st_txt},
-                {'v': full_mockup(o), 's': STYLE_LINK if o.mockup_url else st_txt},
                 {'v': o.notes or '', 's': st_txt},
+                {'v': int(o.cost_unit_price or 0), 's': st_cur},
+                {'f': f'C{r}*E{r}', 's': st_cur},
+                {'v': batch_week_tag(o.batch_key), 's': st_txt},
+                {'v': o.vat_status or '', 's': st_txt},
+                {'v': int(o.cost_extra or 0), 's': st_cur},
+                {'f': f'F{r}+I{r}', 's': st_cur},
+                {'v': 'Đã TT' if o.supplier_paid else 'Chưa TT', 's': st_txt},
+                {'v': o.customer_name, 's': st_txt},
+                {'v': full_mockup(o), 's': STYLE_LINK if o.mockup_url else st_txt},
             ],
         })
 
@@ -309,16 +309,15 @@ def generate_supplier_settlement_xlsx(orders, period_title: str, site_origin: st
             'height': 28,
             'cells': [
                 {'v': '', 's': STYLE_TOTAL_LABEL},
-                {'v': 'TỔNG CỘNG PHẢI TRẢ NCC', 's': STYLE_TOTAL_LABEL},
+                {'v': f'TỔNG CỘNG ({len(active_orders)} đơn)', 's': STYLE_TOTAL_LABEL},
+                {'f': f'SUM(C{start_row}:C{end_row})', 's': STYLE_TOTAL_NUM},
                 {'v': '', 's': STYLE_TOTAL_LABEL},
                 {'v': '', 's': STYLE_TOTAL_LABEL},
-                {'v': f'{len(active_orders)} đơn', 's': STYLE_TOTAL_LABEL},
+                {'f': f'SUM(F{start_row}:F{end_row})', 's': STYLE_TOTAL_CURRENCY},
                 {'v': '', 's': STYLE_TOTAL_LABEL},
                 {'v': '', 's': STYLE_TOTAL_LABEL},
-                {'f': f'SUM(H{start_row}:H{end_row})', 's': STYLE_TOTAL_NUM},
-                {'v': '', 's': STYLE_TOTAL_LABEL},
+                {'f': f'SUM(I{start_row}:I{end_row})', 's': STYLE_TOTAL_CURRENCY},
                 {'f': f'SUM(J{start_row}:J{end_row})', 's': STYLE_TOTAL_CURRENCY},
-                {'f': f'SUM(K{start_row}:K{end_row})', 's': STYLE_TOTAL_CURRENCY},
                 {'v': '', 's': STYLE_TOTAL_LABEL},
                 {'v': '', 's': STYLE_TOTAL_LABEL},
                 {'v': '', 's': STYLE_TOTAL_LABEL},
@@ -328,9 +327,9 @@ def generate_supplier_settlement_xlsx(orders, period_title: str, site_origin: st
     sheets = [{
         'name': 'Doi_soat_NCC',
         'rows': s1_rows,
-        'widths': [6, 16, 13, 20, 22, 18, 30, 10, 15, 15, 18, 12, 34, 28],
+        'widths': [6, 32, 11, 22, 14, 16, 12, 13, 16, 18, 12, 22, 32],
         'freeze_row': 4,
-        'merges': ['A1:N1', 'A2:N2'],
+        'merges': ['A1:M1', 'A2:M2'],
     }]
 
     if mode == 'full':
