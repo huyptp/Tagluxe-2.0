@@ -1305,9 +1305,10 @@ def admin_toggle_campaign_banner():
 
 
 
-# Register customer, order, and quote-workflow pages after authentication helpers exist.
+# Register customer, order, AI company, and quote-workflow pages after authentication helpers exist.
 from backend.admin import workspace_routes  # noqa: E402,F401
 from backend.admin import order_routes  # noqa: E402,F401
+from backend.admin import agent_routes  # noqa: E402,F401
 from backend.admin import team_routes  # noqa: E402,F401
 from backend.admin import billing_routes  # noqa: E402,F401
 from backend.admin import reminder_routes  # noqa: E402,F401

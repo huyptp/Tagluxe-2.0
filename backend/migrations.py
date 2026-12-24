@@ -281,6 +281,32 @@ def run_migrations(app, db):
                     ("customer_orders", "vat_status", "ALTER TABLE customer_orders ADD COLUMN vat_status VARCHAR(60) DEFAULT '' NOT NULL"),
                 ]
             ),
+            (
+                "v010_add_agent_action_logs",
+                [
+                    (
+                        "agent_action_logs",
+                        None,
+                        f"""
+                        CREATE TABLE IF NOT EXISTS agent_action_logs (
+                            id {sync_task_pk},
+                            agent_role VARCHAR(40) NOT NULL,
+                            action_type VARCHAR(50) NOT NULL,
+                            target_type VARCHAR(40) DEFAULT '' NOT NULL,
+                            target_id VARCHAR(64) DEFAULT '' NOT NULL,
+                            status VARCHAR(24) DEFAULT 'executed' NOT NULL,
+                            estimated_revenue INTEGER DEFAULT 0 NOT NULL,
+                            summary VARCHAR(300) DEFAULT '' NOT NULL,
+                            payload_json TEXT DEFAULT '{{}}' NOT NULL,
+                            ai_engine VARCHAR(24) DEFAULT 'rule' NOT NULL,
+                            created_at {dt_type} DEFAULT CURRENT_TIMESTAMP NOT NULL,
+                            resolved_at {dt_type},
+                            resolved_by VARCHAR(80) DEFAULT '' NOT NULL
+                        )
+                        """
+                    ),
+                ]
+            ),
         ]
 
         for version, tasks in migrations:

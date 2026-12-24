@@ -77,3 +77,28 @@ def admin_quote_bill_qr(id):
     response = Response(qr_svg(payload), mimetype='image/svg+xml')
     response.headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
     return response
+
+
+@admin_bp.route('/quotes/<id>/pdf')
+@login_required
+def admin_quote_pdf(id):
+    from backend.database import db
+    from backend.models import CustomerProfile, Quote
+    from backend.services.quote_pdf import generate_quote_pdf_from_model
+
+    quote = db.session.get(Quote, id) or abort(404)
+    profile = db.session.get(CustomerProfile, quote.phone) if quote.phone else None
+    overrides = {}
+    if request.args.get('recipient'):
+        overrides['recipient'] = request.args.get('recipient', '').strip()
+    if request.args.get('delivery_address'):
+        overrides['delivery_address'] = request.args.get('delivery_address', '').strip()
+    if request.args.get('lead_time'):
+        overrides['lead_time'] = request.args.get('lead_time', '').strip()
+    pdf_bytes, filename = generate_quote_pdf_from_model(quote, customer_profile=profile, overrides=overrides)
+    disp = 'inline' if request.args.get('view') == '1' else 'attachment'
+    response = Response(pdf_bytes, mimetype='application/pdf')
+    response.headers['Content-Disposition'] = f'{disp}; filename="{filename}"'
+    response.headers['Cache-Control'] = 'private, no-store'
+    return response
+

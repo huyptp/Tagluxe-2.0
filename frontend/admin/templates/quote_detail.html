@@ -9,6 +9,7 @@
   </div>
   <div class="heading-actions">
     <a class="btn btn-secondary" href="{{ url_for('admin.admin_quotes') }}">← Báo giá từ web</a>
+    <a class="btn btn-secondary" href="{{ url_for('admin.admin_quote_pdf', id=quote.id) }}">Xuất PDF báo giá</a>
     <a class="btn btn-secondary" target="_blank" rel="noopener" href="{{ url_for('admin.admin_quote_bill', id=quote.id) }}">In bill / QR</a>
     <a class="btn btn-secondary" href="{{ url_for('admin.admin_customer_detail', phone=quote.phone) }}">Hồ sơ khách</a>
     <a class="btn btn-primary" href="{{ url_for('admin.admin_customer_detail', phone=quote.phone, from_quote=quote.id) }}#addOrderSection">Chốt &amp; tạo đơn hàng →</a>

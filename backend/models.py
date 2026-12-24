@@ -513,3 +513,46 @@ class SupplierCostTier(db.Model):
             'unit_price': self.unit_price,
         }
 
+
+class AgentActionLog(db.Model):
+    """Audit trail and 1-tap approval queue for TAGLUXE autonomous revenue agents."""
+    __tablename__ = 'agent_action_logs'
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    agent_role = db.Column(db.String(40), nullable=False, index=True)  # ceo, sales, cskh, ops
+    action_type = db.Column(db.String(50), nullable=False, index=True)  # create_quote, sales_sprint, email_draft, update_quote, margin_ops
+    target_type = db.Column(db.String(40), nullable=False, default='')
+    target_id = db.Column(db.String(64), nullable=False, default='', index=True)
+    status = db.Column(db.String(24), nullable=False, default='executed', index=True)  # executed, pending_approval, approved, rejected, failed
+    estimated_revenue = db.Column(db.Integer, nullable=False, default=0)
+    summary = db.Column(db.String(300), nullable=False, default='')
+    payload_json = db.Column(db.Text, nullable=False, default='{}')
+    ai_engine = db.Column(db.String(24), nullable=False, default='rule')  # gemini, rule, antigravity
+    created_at = db.Column(db.DateTime, nullable=False, default=vietnam_now, index=True)
+    resolved_at = db.Column(db.DateTime, nullable=True)
+    resolved_by = db.Column(db.String(80), nullable=False, default='')
+
+    @property
+    def payload(self):
+        try:
+            return json.loads(self.payload_json or '{}')
+        except Exception:
+            return {}
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'agent_role': self.agent_role,
+            'action_type': self.action_type,
+            'target_type': self.target_type,
+            'target_id': self.target_id,
+            'status': self.status,
+            'estimated_revenue': int(self.estimated_revenue or 0),
+            'summary': self.summary,
+            'payload': self.payload,
+            'ai_engine': self.ai_engine,
+            'created_at': self.created_at.strftime('%d/%m/%Y %H:%M:%S') if self.created_at else '',
+            'resolved_at': self.resolved_at.strftime('%d/%m/%Y %H:%M:%S') if self.resolved_at else '',
+            'resolved_by': self.resolved_by or '',
+        }
+

@@ -12,7 +12,10 @@ ROLE_PERMISSIONS = {'manager':{'quotes','catalog','pricing','content'},
 OWNER_ONLY = {'admin_staff','admin_staff_edit','admin_notifications','admin_notification_edit',
               'admin_system','admin_migration_backup','admin_restore_sheet_quotes','admin_activity',
               'admin_export_quotes','admin_delete_quote','admin_delete_customer','admin_delete_product','admin_delete_accessory',
-              'admin_order_delete','admin_payments','admin_reminders'}
+              'admin_order_delete','admin_payments','admin_reminders',
+              'admin_ai_company','admin_ai_company_config','admin_ai_company_run',
+              'admin_ai_company_quote_preview','admin_ai_company_quote_create','admin_ai_company_quote_pdf',
+              'admin_ai_company_resolve','admin_ai_company_rotate_token'}
 
 
 def epoch_matches(value, expected):

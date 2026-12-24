@@ -10,11 +10,11 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script defer src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js" crossorigin="anonymous"></script>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-<link rel="stylesheet" href="{{ url_for('admin.static', filename='admin.css', v='20261224_admin_lg6') }}">
-<script defer src="{{ url_for('admin.static', filename='admin.js', v='20261224_admin_lg6') }}"></script>
-<script defer src="{{ url_for('admin.static', filename='save.js', v='20261224_admin_lg6') }}"></script>
-<script defer src="{{ url_for('admin.static', filename='crm.js', v='20261224_admin_lg6') }}"></script>
-<link rel="stylesheet" href="{{ url_for('admin.static', filename='workspace.css', v='20261224_admin_lg6') }}">
+<link rel="stylesheet" href="{{ url_for('admin.static', filename='admin.css', v='20261224_admin_lg7') }}">
+<script defer src="{{ url_for('admin.static', filename='admin.js', v='20261224_admin_lg7') }}"></script>
+<script defer src="{{ url_for('admin.static', filename='save.js', v='20261224_admin_lg7') }}"></script>
+<script defer src="{{ url_for('admin.static', filename='crm.js', v='20261224_admin_lg7') }}"></script>
+<link rel="stylesheet" href="{{ url_for('admin.static', filename='workspace.css', v='20261224_admin_lg7') }}">
 </head>
 <body class="{% if session.get('logged_in') %}admin-app{% else %}admin-auth{% endif %}">
 <a class="skip-link" href="#mainContent">Đến nội dung chính</a>
@@ -22,6 +22,7 @@
 {% set nav_groups = [
   ('BÁN HÀNG & XƯỞNG IN', [
     ('admin.admin_dashboard', 'layout-dashboard', 'Tổng quan'),
+    ('admin.admin_ai_company', 'bot', 'Công ty AI (Doanh thu)'),
     ('admin.admin_quotes', 'file-text', 'Báo giá từ web'),
     ('admin.admin_customers', 'users', 'Khách hàng'),
     ('admin.admin_supplier_batches', 'calculator', 'Đơn hàng & đối soát NCC'),

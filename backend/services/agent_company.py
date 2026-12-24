@@ -1,0 +1,1364 @@
+"""TAGLUXE AI Revenue Company Engine — Hybrid Gemini API + Rule Playbook, Auto-Quote, Upsell, CSKH & Margin Ops."""
+import json
+import logging
+import os
+import secrets
+import uuid
+from datetime import timedelta
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+
+from backend.database import db
+from backend.models import (
+    AgentActionLog,
+    AuditLog,
+    CustomerOrder,
+    CustomerProfile,
+    PriceTier,
+    Quote,
+    QuoteAdminState,
+    SiteSetting,
+)
+from backend.services.billing import payment_reference, payment_settings
+from backend.services.data_service import calculate_product_price, create_quote_with_idempotency
+from backend.services.settings_storage import read_setting
+from backend.security import generate_canonical_hash
+from backend.time_utils import vietnam_now
+from backend.validators import normalize_phone
+from backend.admin.order_services import (
+    PRODUCT_TYPES,
+    batch_label,
+    default_batch_key,
+    ensure_default_supplier_tiers,
+    generate_order_id,
+    infer_product_type,
+    lookup_supplier_tier_price,
+    month_batches,
+    recalculate_batch_costs,
+)
+from backend.admin.workspace_services import CLOSED_STATUSES, local_today
+
+logger = logging.getLogger(__name__)
+
+COMPANY_SETTINGS_KEY = 'agent_company_config'
+AGENT_TOKEN_KEY = '_agent_company_token'
+
+DEFAULT_COMPANY_CONFIG = {
+    'company_enabled': True,
+    'monthly_revenue_target': 50_000_000,
+    'max_auto_order_value': 15_000_000,
+    'max_auto_discount_pct': 5,
+    'min_gross_margin_pct': 25,
+    'auto_create_quotes': True,
+    'auto_update_status': True,
+    'auto_recalc_batches': True,
+    'auto_send_email': True,
+    'gemini_model': 'gemini-2.5-flash',
+}
+
+AGENT_ROLES = {
+    'ceo': {
+        'name': 'CEO · Giám đốc Doanh thu',
+        'short': 'CEO Doanh thu',
+        'mission': 'Giữ mục tiêu tối thượng là doanh thu, theo dõi tỷ lệ chốt đơn, duyệt ngoại lệ và điều phối toàn bộ phòng ban AI.',
+        'authority': 'Toàn quyền tổng hợp số liệu, lập mục tiêu ngày/tuần và điều phối Sale · CSKH · Xưởng.',
+        'skill': 'tagluxe-ceo-revenue',
+    },
+    'sales': {
+        'name': 'Trưởng phòng Sale & Tạo Báo Giá',
+        'short': 'Sale & Báo giá',
+        'mission': 'Chấm điểm lead nóng, tự tạo báo giá chuẩn theo bảng giá thật kèm gói Upsell Combo/SL và gửi kịch bản chốt đơn Zalo/Email.',
+        'authority': 'Tự tạo báo giá, tự gợi ý Combo Upsell, tự nâng trạng thái tư vấn & gửi email trong ngưỡng an toàn.',
+        'skill': 'tagluxe-sales-closer',
+    },
+    'cskh': {
+        'name': 'Chuyên viên CSKH & Tái Đặt Hàng',
+        'short': 'CSKH & Tái đặt',
+        'mission': 'Không để lọt khách quá hạn chăm sóc, bám đuổi báo giá mở theo nhịp 1–3–7 ngày và gọi lại khách cũ sau 30–120 ngày.',
+        'authority': 'Tự đặt lịch chăm sóc, soạn tin nhắn bám đuổi/tái đặt hàng và cập nhật ghi chú CRM.',
+        'skill': 'tagluxe-cskh-retention',
+    },
+    'ops': {
+        'name': 'Quản lý Xưởng & Bảo Vệ Biên Lãi',
+        'short': 'Xưởng & Biên lãi',
+        'mission': 'Gom cụm tuần (1–8, 9–16, 17–24, 25–cuối), giữ biên lãi gộp ≥ ngưỡng, cảnh báo thiếu mockup và chuẩn bị quyết toán NCC.',
+        'authority': 'Tự tính lại đơn giá nhập cụm (đơn không khóa tay) và cảnh báo biên lãi thấp trước sản xuất.',
+        'skill': 'tagluxe-ops-margin',
+    },
+}
+
+
+# ---------------------------------------------------------------------------
+# Configuration, Token Auth & Gemini Hybrid AI Brain
+# ---------------------------------------------------------------------------
+
+def get_company_config() -> dict:
+    raw = read_setting(COMPANY_SETTINGS_KEY)
+    cfg = dict(DEFAULT_COMPANY_CONFIG)
+    if isinstance(raw, dict):
+        for k, default_val in DEFAULT_COMPANY_CONFIG.items():
+            if k not in raw:
+                continue
+            val = raw[k]
+            if isinstance(default_val, bool):
+                cfg[k] = bool(val)
+            elif isinstance(default_val, int):
+                try:
+                    cfg[k] = max(0, int(val))
+                except (TypeError, ValueError):
+                    pass
+            elif isinstance(default_val, str) and isinstance(val, str) and val.strip():
+                cfg[k] = val.strip()[:80]
+    cfg['gemini_configured'] = bool((os.environ.get('GEMINI_API_KEY') or '').strip())
+    return cfg
+
+
+def save_company_config(data: dict) -> dict:
+    cur = get_company_config()
+    cur.pop('gemini_configured', None)
+
+    def _int_val(key, min_v, max_v):
+        if key in data:
+            raw = str(data.get(key) or '').replace('.', '').replace(',', '').strip()
+            try:
+                cur[key] = max(min_v, min(max_v, int(raw)))
+            except ValueError:
+                pass
+
+    _int_val('monthly_revenue_target', 1_000_000, 10_000_000_000)
+    _int_val('max_auto_order_value', 500_000, 1_000_000_000)
+    _int_val('max_auto_discount_pct', 0, 30)
+    _int_val('min_gross_margin_pct', 5, 80)
+
+    for bkey in ('company_enabled', 'auto_create_quotes', 'auto_update_status', 'auto_recalc_batches', 'auto_send_email'):
+        if bkey in data:
+            v = data.get(bkey)
+            cur[bkey] = (v is True or str(v).lower() in ('1', 'true', 'on', 'yes'))
+
+    model_name = (data.get('gemini_model') or '').strip()
+    if model_name in ('gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'):
+        cur['gemini_model'] = model_name
+
+    row = db.session.get(SiteSetting, COMPANY_SETTINGS_KEY)
+    if row is None:
+        row = SiteSetting(key=COMPANY_SETTINGS_KEY)
+        db.session.add(row)
+    row.value_json = json.dumps(cur, ensure_ascii=False)
+    db.session.commit()
+    return get_company_config()
+
+
+def get_or_create_agent_token() -> str:
+    env_tok = (os.environ.get('TAGLUXE_AGENT_TOKEN') or '').strip()
+    if env_tok:
+        return env_tok
+    row = db.session.get(SiteSetting, AGENT_TOKEN_KEY)
+    if row and (row.value_json or '').strip():
+        return row.value_json.strip()
+    token = 'tlx_ag_' + secrets.token_urlsafe(36)
+    row = SiteSetting(key=AGENT_TOKEN_KEY, value_json=token)
+    db.session.add(row)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        row = db.session.get(SiteSetting, AGENT_TOKEN_KEY)
+        return row.value_json.strip() if row else token
+    return token
+
+
+def rotate_agent_token() -> str:
+    token = 'tlx_ag_' + secrets.token_urlsafe(36)
+    row = db.session.get(SiteSetting, AGENT_TOKEN_KEY)
+    if row is None:
+        row = SiteSetting(key=AGENT_TOKEN_KEY, value_json=token)
+        db.session.add(row)
+    else:
+        row.value_json = token
+    db.session.commit()
+    return token
+
+
+def verify_agent_token(auth_header: str) -> bool:
+    if not auth_header or len(auth_header) > 512 or not auth_header.startswith('Bearer '):
+        return False
+    supplied = auth_header[7:].strip()
+    expected = get_or_create_agent_token()
+    if not expected or not supplied:
+        return False
+    return secrets.compare_digest(supplied.encode('utf-8'), expected.encode('utf-8'))
+
+
+def _call_gemini_text(system_prompt: str, user_prompt: str, cfg: dict = None):
+    """Calls Gemini REST API if GEMINI_API_KEY is configured; returns (text, 'gemini') or (None, 'rule')."""
+    api_key = (os.environ.get('GEMINI_API_KEY') or '').strip()
+    if not api_key:
+        return None, 'rule'
+    cfg = cfg or get_company_config()
+    model = cfg.get('gemini_model') or 'gemini-2.5-flash'
+    url = f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
+    payload = {
+        'system_instruction': {'parts': [{'text': system_prompt}]},
+        'contents': [{'role': 'user', 'parts': [{'text': user_prompt}]}],
+        'generationConfig': {'temperature': 0.5, 'maxOutputTokens': 700},
+    }
+    try:
+        import requests
+        resp = requests.post(
+            url,
+            params={'key': api_key},
+            json=payload,
+            timeout=(5, 18),
+        )
+        if resp.status_code != 200:
+            logger.warning('[AGENT_GEMINI] HTTP %s', resp.status_code)
+            return None, 'rule'
+        body = resp.json()
+        parts = body.get('candidates', [{}])[0].get('content', {}).get('parts', [])
+        text = ''.join(p.get('text', '') for p in parts if isinstance(p, dict)).strip()
+        if text:
+            return text, 'gemini'
+    except Exception as exc:
+        logger.warning('[AGENT_GEMINI] Fallback to rule engine: %s', exc)
+    return None, 'rule'
+
+
+def _log_agent_action(
+    agent_role: str,
+    action_type: str,
+    summary: str,
+    status: str = 'executed',
+    target_type: str = '',
+    target_id: str = '',
+    estimated_revenue: int = 0,
+    payload: dict = None,
+    ai_engine: str = 'rule',
+    resolved_by: str = '',
+) -> AgentActionLog:
+    now = vietnam_now()
+    rec = AgentActionLog(
+        agent_role=agent_role[:40],
+        action_type=action_type[:50],
+        target_type=target_type[:40],
+        target_id=str(target_id or '')[:64],
+        status=status[:24],
+        estimated_revenue=max(0, int(estimated_revenue or 0)),
+        summary=summary[:300],
+        payload_json=json.dumps(payload or {}, ensure_ascii=False),
+        ai_engine=ai_engine[:24],
+        created_at=now,
+        resolved_at=now if status in ('executed', 'approved', 'rejected') else None,
+        resolved_by=resolved_by[:80],
+    )
+    db.session.add(rec)
+    return rec
+
+
+def _fmt_vnd(amount) -> str:
+    return f'{int(round(amount or 0)):,} đ'.replace(',', '.')
+
+
+# ---------------------------------------------------------------------------
+# Smart Quote Preview, Upsell Generator & Auto-Quote Creation
+# ---------------------------------------------------------------------------
+
+def _next_volume_tier(category_key: str, current_qty: int):
+    tier = PriceTier.query.filter(
+        PriceTier.category == category_key,
+        PriceTier.min_qty > current_qty,
+    ).order_by(PriceTier.min_qty.asc()).first()
+    return tier
+
+
+def _normalize_category_key(raw: str) -> str:
+    low = (raw or 'lanyard').strip().lower()
+    if 'combo' in low:
+        return 'combo'
+    if 'pvc' in low or 'thẻ nhựa' in low or 'the nhua' in low:
+        return 'pvc'
+    if 'holder' in low or 'vỏ' in low or 'vo' in low or 'bao' in low:
+        return 'holder'
+    return 'lanyard'
+
+
+def build_sales_scripts(customer_name: str, quote_id: str, pricing: dict, upsells: list, cfg: dict, discount_pct: int = 0):
+    """Generates ready-to-send Vietnamese Zalo script + Email subject/body via Gemini API or Rule Playbook."""
+    cat_label = pricing.get('category', 'Dây đeo thẻ')
+    qty = int(pricing.get('quantity', 0))
+    unit_p = int(pricing.get('unit_price', 0))
+    total_p = int(pricing.get('total_price', 0))
+    specs = pricing.get('specs') or pricing.get('width') or ''
+    vat_note = f' (đã gồm VAT 8%: {_fmt_vnd(pricing.get("vat_amount", 0))})' if pricing.get('include_vat') else ' (chưa gồm VAT)'
+
+    upsell_lines = []
+    for u in upsells:
+        upsell_lines.append(f"- {u['title']}: {_fmt_vnd(u['total_price'])} ({_fmt_vnd(u['unit_price'])}/cái) — {u['pitch']}")
+    upsell_block = '\n'.join(upsell_lines)
+
+    bank = payment_settings()
+    pay_line = ''
+    if bank and quote_id:
+        ref = payment_reference(quote_id)
+        deposit = int(round(total_p * 0.5))
+        pay_line = f"Cọc sản xuất 50% ({_fmt_vnd(deposit)}) qua {bank['bank_name']} · STK {bank['account_number']} ({bank['account_name']}) · Nội dung: {ref}"
+
+    system_prompt = (
+        'Bạn là Trưởng phòng Sale của TAGLUXE (xưởng in dây đeo thẻ, thẻ nhựa PVC, bao đựng thẻ cao cấp tại TP.HCM). '
+        'Mục tiêu tối thượng là CHỐT ĐƠN nhanh và TĂNG DOANH THU bằng upsell Combo/số lượng tự nhiên, lịch sự, chuyên nghiệp. '
+        'Luôn trả lời bằng JSON hợp lệ với đúng 3 khóa: "zalo_script", "email_subject", "email_body". Không bọc markdown.'
+    )
+    user_prompt = (
+        f"Khách hàng: {customer_name}\n"
+        f"Mã báo giá: {quote_id or 'Dự thảo'}\n"
+        f"Sản phẩm: {cat_label} ({specs}) × {qty} cái\n"
+        f"Đơn giá: {_fmt_vnd(unit_p)}/cái · Tổng cộng: {_fmt_vnd(total_p)}{vat_note}\n"
+        f"Chiết khấu áp dụng: {discount_pct}%\n"
+        f"Gợi ý nâng giá trị đơn (Upsell):\n{upsell_block or 'Không có'}\n"
+        f"Thông tin đặt cọc: {pay_line or 'Cọc 50% sau khi duyệt mockup miễn phí'}\n"
+        "Hãy viết:\n"
+        "1) zalo_script: tin nhắn Zalo ngắn gọn, ấm áp, nhấn mạnh duyệt mockup miễn phí trước khi in, giao nhanh, kèm 1 gợi ý upsell hấp dẫn để chốt ngay.\n"
+        "2) email_subject: tiêu đề email báo giá chuyên nghiệp có mã báo giá.\n"
+        "3) email_body: nội dung email báo giá rõ ràng, có bảng tóm tắt giá, phương án upsell và bước chốt mockup."
+    )
+
+    ai_raw, engine = _call_gemini_text(system_prompt, user_prompt, cfg)
+    if ai_raw:
+        cleaned = ai_raw.strip()
+        if cleaned.startswith('```'):
+            cleaned = cleaned.split('\n', 1)[-1].rsplit('```', 1)[0].strip()
+        try:
+            parsed = json.loads(cleaned)
+            if all(isinstance(parsed.get(k), str) and parsed.get(k).strip() for k in ('zalo_script', 'email_subject', 'email_body')):
+                return {
+                    'zalo_script': parsed['zalo_script'].strip(),
+                    'email_subject': parsed['email_subject'].strip(),
+                    'email_body': parsed['email_body'].strip(),
+                    'ai_engine': engine,
+                }
+        except Exception:
+            pass
+
+    # Deterministic High-Converting Vietnamese Revenue Playbook Fallback
+    upsell_zalo = ''
+    if upsells:
+        top_u = upsells[0]
+        upsell_zalo = f"\n\nGợi ý tiết kiệm hơn cho team mình: {top_u['title']} chỉ {_fmt_vnd(top_u['unit_price'])}/bộ (tổng {_fmt_vnd(top_u['total_price'])}) — {top_u['pitch']}."
+
+    zalo_script = (
+        f"Chào anh/chị {customer_name}, em gửi anh/chị báo giá từ xưởng TAGLUXE"
+        f"{' (Mã #' + quote_id + ')' if quote_id else ''} ạ:\n"
+        f"• Sản phẩm: {cat_label}{(' · ' + specs) if specs else ''}\n"
+        f"• Số lượng: {qty:,} cái · Đơn giá: {_fmt_vnd(unit_p)}/cái\n"
+        f"• Tổng cộng: {_fmt_vnd(total_p)}{vat_note}"
+        f"{upsell_zalo}\n\n"
+        "Bên em hỗ trợ lên file mockup theo logo hoàn toàn MIỄN PHÍ trước khi in. "
+        "Anh/chị gửi em xin file logo để em lên demo gửi mình duyệt luôn trong hôm nay nhé!"
+    )
+
+    email_subject = f"[TAGLUXE] Báo giá {cat_label} ({qty} cái){' - #' + quote_id if quote_id else ''}"
+    email_body = (
+        f"Kính gửi anh/chị {customer_name},\n\n"
+        f"Cảm ơn anh/chị đã quan tâm đến sản phẩm in ấn thẻ & dây đeo của TAGLUXE. "
+        f"Em xin gửi chi tiết báo giá như sau:\n\n"
+        f"- Mã báo giá: {quote_id or 'Dự thảo'}\n"
+        f"- Hạng mục: {cat_label}{(' (' + specs + ')') if specs else ''}\n"
+        f"- Số lượng: {qty:,} cái\n"
+        f"- Đơn giá: {_fmt_vnd(unit_p)}/cái\n"
+        f"- Thành tiền: {_fmt_vnd(total_p)}{vat_note}\n"
+    )
+    if upsell_block:
+        email_body += f"\nPhương án tối ưu chi phí & đồng bộ nhận diện:\n{upsell_block}\n"
+    if pay_line:
+        email_body += f"\nThông tin đặt cọc sản xuất:\n{pay_line}\n"
+    email_body += (
+        "\nQuy trình nhanh tại TAGLUXE:\n"
+        "1. Gửi logo / yêu cầu màu sắc -> TAGLUXE thiết kế mockup miễn phí.\n"
+        "2. Duyệt mẫu & sản xuất nhanh đúng tiến độ sự kiện.\n\n"
+        "Anh/chị phản hồi email này hoặc nhắn Zalo để em lên mockup ngay ạ.\n"
+        "Trân trọng,\nĐội ngũ Tư vấn Doanh nghiệp TAGLUXE · https://tagluxe.store"
+    )
+
+    return {
+        'zalo_script': zalo_script,
+        'email_subject': email_subject,
+        'email_body': email_body,
+        'ai_engine': 'rule',
+    }
+
+
+def preview_smart_quote(params: dict) -> dict:
+    """Calculates real TAGLUXE price + Combo/Volume Upsell packages + Estimated Supplier Margin + Guardrail verdict."""
+    ensure_default_supplier_tiers()
+    cfg = get_company_config()
+
+    cat_key = _normalize_category_key(params.get('category', 'lanyard'))
+    try:
+        qty = max(1, min(1_000_000, int(params.get('quantity', 50))))
+    except (TypeError, ValueError):
+        qty = 50
+    try:
+        discount_pct = max(0, min(50, int(params.get('discount_pct', 0) or 0)))
+    except (TypeError, ValueError):
+        discount_pct = 0
+
+    width = str(params.get('width') or '2.0').strip()
+    accessories = params.get('accessories') or []
+    if isinstance(accessories, str):
+        accessories = [a.strip() for a in accessories.split(',') if a.strip()]
+    include_vat = bool(params.get('include_vat', False))
+
+    pricing = calculate_product_price(
+        category=cat_key,
+        quantity=qty,
+        width=width,
+        accessories=accessories,
+        finish=params.get('finish', 'matte'),
+        effects=params.get('effects') or [],
+        orientation=params.get('orientation', 'vertical'),
+        printed_logo=params.get('printed_logo', True),
+        holder_type=params.get('holder_type'),
+        include_vat=include_vat,
+        size=params.get('size'),
+        punched_hole=params.get('punched_hole', 'none'),
+    )
+
+    base_total = int(pricing.get('total_price', 0))
+    discount_amount = int(round(base_total * (discount_pct / 100.0))) if discount_pct > 0 else 0
+    final_total = max(0, base_total - discount_amount)
+    final_unit = int(round(final_total / qty)) if qty > 0 else 0
+    pricing['discount_pct'] = discount_pct
+    pricing['discount_amount'] = discount_amount
+    pricing['original_total'] = base_total
+    pricing['total_price'] = final_total
+    pricing['unit_price'] = final_unit if discount_pct > 0 else int(pricing.get('unit_price', 0))
+
+    # Estimate supplier wholesale cost & gross margin
+    est_cost_unit = lookup_supplier_tier_price(cat_key, qty)
+    est_cost_total = est_cost_unit * qty
+    revenue_ex_vat = int(pricing.get('subtotal', final_total)) - discount_amount
+    est_profit = revenue_ex_vat - est_cost_total
+    est_margin_pct = round((est_profit / revenue_ex_vat) * 100, 1) if revenue_ex_vat > 0 else 0.0
+
+    # Revenue-Lifting Upsells
+    upsells = []
+    if cat_key in ('lanyard', 'holder', 'pvc'):
+        combo_p = calculate_product_price(category='combo', quantity=qty, width=width, include_vat=include_vat)
+        if combo_p.get('total_price', 0) > final_total:
+            extra_rev = combo_p['total_price'] - final_total
+            upsells.append({
+                'kind': 'combo_upsell',
+                'title': f'Gói Combo đồng bộ ({qty} bộ dây + thẻ/bao)',
+                'quantity': qty,
+                'unit_price': combo_p['unit_price'],
+                'total_price': combo_p['total_price'],
+                'revenue_lift': extra_rev,
+                'pitch': f'Đồng bộ cả bộ sự kiện, tăng trải nghiệm chuyên nghiệp (tăng doanh thu +{_fmt_vnd(extra_rev)})',
+            })
+
+    next_tier = _next_volume_tier(cat_key, qty)
+    if next_tier and next_tier.min_qty <= int(qty * 2.2) + 20:
+        up_qty = int(next_tier.min_qty)
+        up_p = calculate_product_price(
+            category=cat_key, quantity=up_qty, width=width, accessories=accessories, include_vat=include_vat
+        )
+        if up_p.get('unit_price', 0) < int(pricing.get('unit_price', 0)):
+            saved_per_unit = int(pricing['unit_price']) - int(up_p['unit_price'])
+            extra_rev = int(up_p['total_price']) - final_total
+            upsells.append({
+                'kind': 'volume_upsell',
+                'title': f'Nâng lên bậc {up_qty} cái (thêm {up_qty - qty} cái dự phòng)',
+                'quantity': up_qty,
+                'unit_price': up_p['unit_price'],
+                'total_price': up_p['total_price'],
+                'revenue_lift': max(0, extra_rev),
+                'pitch': f'Giảm ngay {_fmt_vnd(saved_per_unit)}/cái khi chạm mốc {up_qty} cái',
+            })
+
+    # Safety Guardrails check
+    guardrail_reasons = []
+    if not cfg['company_enabled']:
+        guardrail_reasons.append('Công ty AI đang ở chế độ tạm dừng.')
+    if not cfg['auto_create_quotes']:
+        guardrail_reasons.append('Quyền tự tạo báo giá đang tắt.')
+    if final_total > cfg['max_auto_order_value']:
+        guardrail_reasons.append(f'Giá trị báo giá ({_fmt_vnd(final_total)}) vượt ngưỡng tự động ({_fmt_vnd(cfg["max_auto_order_value"])}).')
+    if discount_pct > cfg['max_auto_discount_pct']:
+        guardrail_reasons.append(f'Mức giảm giá ({discount_pct}%) vượt ngưỡng tự động ({cfg["max_auto_discount_pct"]}%).')
+    if est_cost_unit > 0 and est_margin_pct < cfg['min_gross_margin_pct']:
+        guardrail_reasons.append(f'Biên lãi gộp ước tính ({est_margin_pct}%) thấp hơn ngưỡng an toàn ({cfg["min_gross_margin_pct"]}%).')
+
+    customer_name = (params.get('customer_name') or 'Quý khách').strip()[:120]
+    scripts = build_sales_scripts(customer_name, '', pricing, upsells, cfg, discount_pct=discount_pct)
+
+    return {
+        'category_key': cat_key,
+        'pricing': pricing,
+        'margin': {
+            'est_cost_unit': est_cost_unit,
+            'est_cost_total': est_cost_total,
+            'est_profit': est_profit,
+            'est_margin_pct': est_margin_pct,
+        },
+        'upsells': upsells,
+        'guardrails': {
+            'auto_allowed': len(guardrail_reasons) == 0,
+            'reasons': guardrail_reasons,
+        },
+        'scripts': scripts,
+    }
+
+
+def _upsert_customer_for_quote(phone: str, name: str, company: str, email: str, needs: str, follow_up_days: int, actor: str):
+    now = vietnam_now()
+    follow_date = local_today() + timedelta(days=max(1, follow_up_days))
+    profile = db.session.get(CustomerProfile, phone)
+    if profile is None:
+        profile = CustomerProfile(
+            phone=phone,
+            customer_name=name,
+            source='agent',
+            status='Đang tư vấn',
+            company=company[:160],
+            email=email[:254],
+            needs=needs[:1000],
+            notes=f'[{now.strftime("%d/%m %H:%M")}] AI Sale tạo báo giá tự động.',
+            owner=actor,
+            follow_up_on=follow_date,
+            version=1,
+            created_at=now,
+            updated_at=now,
+            updated_by=actor,
+        )
+        db.session.add(profile)
+    else:
+        if company and not profile.company:
+            profile.company = company[:160]
+        if email and not profile.email:
+            profile.email = email[:254]
+        if needs:
+            profile.needs = needs[:1000]
+        if not profile.follow_up_on or profile.follow_up_on > follow_date:
+            profile.follow_up_on = follow_date
+        profile.updated_at = now
+        profile.updated_by = actor
+        profile.version = int(profile.version or 1) + 1
+    return profile
+
+
+def agent_create_quote(params: dict, actor: str = 'agent:sales', force_execute: bool = False) -> dict:
+    """
+    Creates an official TAGLUXE quote (real pricing DB + CustomerProfile + QuoteAdminState + Sheets sync)
+    within safety guardrails, or queues for 1-Tap Owner Approval when over limits.
+    """
+    raw_phone = str(params.get('phone') or '').strip()
+    phone = normalize_phone(raw_phone)
+    name = str(params.get('customer_name') or '').strip()[:120]
+    if not phone:
+        return {'success': False, 'error': 'Vui lòng cung cấp số điện thoại Việt Nam hợp lệ.'}
+    if len(name) < 2:
+        return {'success': False, 'error': 'Vui lòng nhập tên khách hàng từ 2 ký tự trở lên.'}
+
+    cfg = get_company_config()
+    preview = preview_smart_quote(params)
+    pricing = preview['pricing']
+    final_total = int(pricing['total_price'])
+    discount_pct = int(pricing.get('discount_pct', 0))
+    cat_key = preview['category_key']
+    company = str(params.get('company') or '').strip()[:160]
+    email = str(params.get('email') or '').strip()[:254]
+    notes = str(params.get('notes') or '').strip()[:1000]
+
+    # Guardrail Gate
+    if not force_execute and not preview['guardrails']['auto_allowed']:
+        pending_payload = {
+            'params': {
+                'customer_name': name,
+                'phone': phone,
+                'company': company,
+                'email': email,
+                'category': cat_key,
+                'quantity': pricing['quantity'],
+                'width': params.get('width', '2.0'),
+                'accessories': params.get('accessories') or [],
+                'include_vat': bool(params.get('include_vat', False)),
+                'discount_pct': discount_pct,
+                'notes': notes,
+            },
+            'preview_total': final_total,
+            'est_margin_pct': preview['margin']['est_margin_pct'],
+            'reasons': preview['guardrails']['reasons'],
+            'scripts': preview['scripts'],
+        }
+        log_rec = _log_agent_action(
+            agent_role='sales',
+            action_type='create_quote',
+            target_type='customer',
+            target_id=phone,
+            status='pending_approval',
+            estimated_revenue=final_total,
+            summary=f'Chờ duyệt tạo báo giá {name} ({pricing["quantity"]} {pricing["category"]} · {_fmt_vnd(final_total)})',
+            payload=pending_payload,
+            ai_engine=preview['scripts']['ai_engine'],
+        )
+        db.session.commit()
+        return {
+            'success': True,
+            'status': 'pending_approval',
+            'action_id': log_rec.id,
+            'reasons': preview['guardrails']['reasons'],
+            'preview': preview,
+            'message': 'Báo giá vượt ngưỡng tự động — đã chuyển vào Hàng chờ duyệt 1 chạm của chủ shop.',
+        }
+
+    # Execute official quote creation atomically via TAGLUXE's core idempotent pipeline
+    clean_notes = notes
+    if discount_pct > 0:
+        tag = f'[Ưu đãi {discount_pct}%: -{_fmt_vnd(pricing["discount_amount"])}]'
+        clean_notes = f'{clean_notes} {tag}'.strip() if clean_notes else tag
+
+    clean_data = {
+        'customer_name': name,
+        'phone': phone,
+        'category': cat_key,
+        'quantity': pricing['quantity'],
+        'width': str(params.get('width') or '2.0'),
+        'accessories': params.get('accessories') if isinstance(params.get('accessories'), list) else [],
+        'finish': params.get('finish', 'matte'),
+        'effects': params.get('effects') if isinstance(params.get('effects'), list) else [],
+        'orientation': params.get('orientation', 'vertical'),
+        'printed_logo': params.get('printed_logo', True),
+        'holder_type': params.get('holder_type'),
+        'include_vat': bool(params.get('include_vat', False)),
+        'size': params.get('size'),
+        'punched_hole': params.get('punched_hole', 'none'),
+        'notes': clean_notes,
+    }
+    req_id = f'agent-{uuid.uuid4().hex[:12]}'
+    c_hash = generate_canonical_hash(clean_data)
+    idemp_key = f'agent_{uuid.uuid4().hex[:20]}'
+
+    status_code, resp = create_quote_with_idempotency(clean_data, idemp_key, req_id, c_hash)
+    if status_code not in (200, 201) or not resp.get('success'):
+        return {'success': False, 'error': resp.get('message', 'Không thể tạo báo giá trong cơ sở dữ liệu.')}
+
+    quote_data = resp.get('quote') or resp.get('data') or {}
+    quote_id = quote_data.get('id') or quote_data.get('quote_id') or resp.get('quote_id')
+    if not quote_id:
+        return {'success': False, 'error': 'Không nhận được mã báo giá sau khi lưu.'}
+
+    try:
+        # Apply approved discount if any & set CRM state
+        q_obj = db.session.get(Quote, quote_id)
+        if q_obj and discount_pct > 0:
+            q_obj.total_price = final_total
+            q_obj.unit_price = pricing['unit_price']
+
+        priority = 'urgent' if final_total >= 5_000_000 else ('high' if final_total >= 2_000_000 else 'normal')
+        follow_days = 1 if final_total >= 2_000_000 else 2
+        now = vietnam_now()
+
+        state = db.session.get(QuoteAdminState, quote_id)
+        if state is None:
+            state = QuoteAdminState(
+                quote_id=quote_id,
+                internal_notes=f'[{now.strftime("%d/%m %H:%M")}] {actor} tạo báo giá tự động (Biên lãi ước tính {preview["margin"]["est_margin_pct"]}%).',
+                owner=actor,
+                priority=priority,
+                follow_up_on=local_today() + timedelta(days=follow_days),
+                version=1,
+                updated_at=now,
+                updated_by=actor,
+            )
+            db.session.add(state)
+
+        _upsert_customer_for_quote(
+            phone=phone,
+            name=name,
+            company=company,
+            email=email,
+            needs=f'{pricing["category"]} × {pricing["quantity"]} ({_fmt_vnd(final_total)})',
+            follow_up_days=follow_days,
+            actor=actor,
+        )
+
+        # Regenerate final closing scripts with the official quote_id & VietQR ref
+        scripts = build_sales_scripts(name, quote_id, pricing, preview['upsells'], cfg, discount_pct=discount_pct)
+        bank = payment_settings()
+        vietqr_info = None
+        if bank and quote_id:
+            vietqr_info = {
+                'bank_name': bank['bank_name'],
+                'account_number': bank['account_number'],
+                'account_name': bank['account_name'],
+                'reference': payment_reference(quote_id),
+                'deposit_50_pct': int(round(final_total * 0.5)),
+            }
+
+        log_rec = _log_agent_action(
+            agent_role='sales',
+            action_type='create_quote',
+            target_type='quote',
+            target_id=quote_id,
+            status='executed',
+            estimated_revenue=final_total,
+            summary=f'Đã tạo báo giá #{quote_id} cho {name} ({pricing["quantity"]} {pricing["category"]} · {_fmt_vnd(final_total)})',
+            payload={
+                'quote_id': quote_id,
+                'phone': phone,
+                'email': email,
+                'total_price': final_total,
+                'est_margin_pct': preview['margin']['est_margin_pct'],
+                'upsells': preview['upsells'],
+                'scripts': scripts,
+                'vietqr': vietqr_info,
+            },
+            ai_engine=scripts['ai_engine'],
+            resolved_by=actor,
+        )
+        db.session.add(AuditLog(
+            admin_user=actor,
+            action='agent_create_quote',
+            target_type='quote',
+            target_id=quote_id,
+            details=f'AI Sale tạo báo giá #{quote_id} · {name} · {_fmt_vnd(final_total)}',
+            ip_address='agent',
+        ))
+        db.session.commit()
+
+        return {
+            'success': True,
+            'status': 'executed',
+            'action_id': log_rec.id,
+            'quote_id': quote_id,
+            'quote': q_obj.to_dict() if q_obj else quote_data,
+            'margin': preview['margin'],
+            'upsells': preview['upsells'],
+            'scripts': scripts,
+            'vietqr': vietqr_info,
+            'message': f'Đã tạo báo giá chính thức #{quote_id} ({_fmt_vnd(final_total)}) kèm kịch bản chốt đơn.',
+        }
+    except SQLAlchemyError as exc:
+        db.session.rollback()
+        logger.exception('[AGENT_CREATE_QUOTE_ERROR] %s', exc)
+        return {'success': False, 'error': 'Lỗi lưu trạng thái báo giá.'}
+
+
+# ---------------------------------------------------------------------------
+# Revenue & Pipeline Briefing (North Star = DOANH THU)
+# ---------------------------------------------------------------------------
+
+def _score_quote_lead(q: Quote, now):
+    score = 20
+    val = int(q.total_price or 0)
+    qty = int(q.quantity or 0)
+    if val >= 10_000_000:
+        score += 40
+    elif val >= 5_000_000:
+        score += 32
+    elif val >= 2_000_000:
+        score += 22
+    elif val >= 1_000_000:
+        score += 12
+
+    if qty >= 200:
+        score += 18
+    elif qty >= 100:
+        score += 12
+    elif qty >= 50:
+        score += 6
+
+    if q.status == 'Mới':
+        score += 15
+    if q.created_at:
+        age_hours = max(0, (now - q.created_at).total_seconds() / 3600.0)
+        if age_hours <= 4:
+            score += 10  # Speed-to-lead bonus!
+        elif age_hours <= 24:
+            score += 6
+    tier = 'HOT' if score >= 65 else ('WARM' if score >= 42 else 'COLD')
+    return min(100, score), tier
+
+
+def compute_revenue_briefing() -> dict:
+    """Computes live executive revenue briefing across Orders, Quotes, CSKH, Repeat Buyers & Margin Ops."""
+    ensure_default_supplier_tiers()
+    cfg = get_company_config()
+    now = vietnam_now()
+    today = local_today()
+    ym_str = f'{today.year:04d}-{today.month:02d}'
+
+    # 1. Month-to-date confirmed order revenue & margin
+    month_orders = CustomerOrder.query.filter(
+        CustomerOrder.batch_key.like(f'{ym_str}-C%'),
+        CustomerOrder.order_status != 'Đã hủy',
+    ).all()
+    mtd_order_revenue = sum(int(o.sell_total or 0) for o in month_orders)
+    mtd_order_cost = sum(int(o.cost_total or 0) for o in month_orders)
+    mtd_order_profit = mtd_order_revenue - mtd_order_cost
+    mtd_margin_pct = round((mtd_order_profit / mtd_order_revenue) * 100, 1) if mtd_order_revenue > 0 else 0.0
+    linked_quote_ids = {o.quote_id for o in month_orders if o.quote_id}
+
+    # Closed web quotes this month not already linked to an order
+    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    closed_quotes = Quote.query.filter(
+        Quote.created_at >= month_start,
+        Quote.status.in_(('Đã chốt', 'Đã xong')),
+    ).all()
+    unlinked_closed_rev = sum(int(q.total_price or 0) for q in closed_quotes if q.id not in linked_quote_ids)
+    mtd_revenue = mtd_order_revenue + unlinked_closed_rev
+
+    target = max(1, int(cfg['monthly_revenue_target']))
+    target_pct = round((mtd_revenue / target) * 100, 1)
+    revenue_gap = max(0, target - mtd_revenue)
+
+    # 2. Open Pipeline & Scored Hot Leads
+    open_quotes = Quote.query.filter(
+        Quote.status.notin_(CLOSED_STATUSES)
+    ).order_by(Quote.created_at.desc()).limit(60).all()
+
+    phone_set = {q.phone for q in open_quotes if q.phone}
+    profiles_by_phone = {
+        p.phone: p for p in CustomerProfile.query.filter(CustomerProfile.phone.in_(phone_set)).all()
+    } if phone_set else {}
+
+    scored_leads = []
+    open_pipeline_value = 0
+    new_quotes_count = 0
+    for q in open_quotes:
+        val = int(q.total_price or 0)
+        open_pipeline_value += val
+        if q.status == 'Mới':
+            new_quotes_count += 1
+        sc, tier = _score_quote_lead(q, now)
+        prof = profiles_by_phone.get(q.phone)
+        st = q.admin_state
+        age_h = round(max(0, (now - q.created_at).total_seconds() / 3600.0), 1) if q.created_at else 0
+        scored_leads.append({
+            'quote_id': q.id,
+            'customer_name': q.customer_name,
+            'phone': q.phone,
+            'email': prof.email if prof else '',
+            'company': prof.company if prof else '',
+            'category': q.category,
+            'quantity': int(q.quantity or 0),
+            'total_price': val,
+            'status': q.status,
+            'score': sc,
+            'tier': tier,
+            'age_hours': age_h,
+            'priority': st.priority if st else 'normal',
+            'follow_up_on': st.follow_up_on.isoformat() if (st and st.follow_up_on) else '',
+            'created_at': q.created_at.strftime('%d/%m/%Y %H:%M') if q.created_at else '',
+        })
+    scored_leads.sort(key=lambda x: (-x['score'], -x['total_price']))
+
+    # 3. Due / Overdue CSKH follow-ups
+    due_customers = CustomerProfile.query.filter(
+        CustomerProfile.follow_up_on.isnot(None),
+        CustomerProfile.follow_up_on <= today,
+        CustomerProfile.status.notin_(('Đã chốt', 'Chưa chốt', 'Tạm dừng')),
+    ).order_by(CustomerProfile.follow_up_on.asc()).limit(25).all()
+    due_followups = [
+        {
+            'phone': c.phone,
+            'customer_name': c.customer_name,
+            'company': c.company,
+            'email': c.email,
+            'status': c.status,
+            'needs': c.needs,
+            'follow_up_on': c.follow_up_on.isoformat() if c.follow_up_on else '',
+            'days_overdue': (today - c.follow_up_on).days if c.follow_up_on else 0,
+        }
+        for c in due_customers
+    ]
+
+    # 4. Repeat Buyer Reactivation Candidates (ordered 30-150 days ago, none in last 30 days)
+    recent_cutoff = today - timedelta(days=30)
+    old_cutoff = today - timedelta(days=150)
+    recent_phones = {
+        r[0] for r in db.session.query(CustomerOrder.customer_phone).filter(
+            CustomerOrder.order_date >= recent_cutoff,
+            CustomerOrder.order_status != 'Đã hủy',
+        ).distinct().all()
+    }
+    past_orders = db.session.query(
+        CustomerOrder.customer_phone,
+        func.max(CustomerOrder.customer_name).label('cname'),
+        func.max(CustomerOrder.order_date).label('last_dt'),
+        func.count(CustomerOrder.id).label('cnt'),
+        func.sum(CustomerOrder.sell_total).label('rev'),
+    ).filter(
+        CustomerOrder.order_date >= old_cutoff,
+        CustomerOrder.order_date < recent_cutoff,
+        CustomerOrder.order_status != 'Đã hủy',
+        CustomerOrder.customer_phone != '0900000000',
+    ).group_by(CustomerOrder.customer_phone).order_by(func.sum(CustomerOrder.sell_total).desc()).limit(10).all()
+
+    repeat_candidates = [
+        {
+            'phone': r.customer_phone,
+            'customer_name': r.cname,
+            'last_order_date': r.last_dt.isoformat() if r.last_dt else '',
+            'past_orders': int(r.cnt or 0),
+            'past_revenue': int(r.rev or 0),
+        }
+        for r in past_orders
+        if r.customer_phone not in recent_phones
+    ]
+
+    # 5. Margin & Cluster Ops Health
+    missing_mockups = [
+        {'id': o.id, 'label': o.display_label, 'customer_name': o.customer_name, 'qty': int(o.quantity or 0)}
+        for o in month_orders
+        if not o.mockup_image and o.order_status in ('Chờ duyệt mockup', 'Đang sản xuất')
+    ][:10]
+    low_margin_orders = []
+    for o in month_orders:
+        st = int(o.sell_total or 0)
+        ct = int(o.cost_total or 0)
+        if st > 0:
+            mp = round(((st - ct) / st) * 100, 1)
+            if mp < cfg['min_gross_margin_pct']:
+                low_margin_orders.append({
+                    'id': o.id,
+                    'label': o.display_label,
+                    'sell_total': st,
+                    'cost_total': ct,
+                    'margin_pct': mp,
+                })
+
+    pending_approvals_count = AgentActionLog.query.filter_by(status='pending_approval').count()
+    current_batch = default_batch_key(today)
+
+    return {
+        'generated_at': now.strftime('%d/%m/%Y %H:%M:%S'),
+        'month': ym_str,
+        'current_batch': current_batch,
+        'current_batch_label': batch_label(current_batch),
+        'config': cfg,
+        'north_star': {
+            'monthly_revenue_target': target,
+            'mtd_revenue': mtd_revenue,
+            'mtd_order_revenue': mtd_order_revenue,
+            'mtd_order_profit': mtd_order_profit,
+            'mtd_margin_pct': mtd_margin_pct,
+            'target_pct': target_pct,
+            'revenue_gap': revenue_gap,
+            'open_pipeline_value': open_pipeline_value,
+            'open_quotes_count': len(open_quotes),
+            'new_quotes_count': new_quotes_count,
+            'due_followups_count': len(due_followups),
+            'pending_approvals_count': pending_approvals_count,
+        },
+        'hot_leads': scored_leads[:12],
+        'due_followups': due_followups,
+        'repeat_candidates': repeat_candidates,
+        'ops_alerts': {
+            'missing_mockups': missing_mockups,
+            'low_margin_orders': low_margin_orders[:10],
+            'unpaid_supplier_total': sum(int(o.cost_total or 0) for o in month_orders if not o.supplier_paid),
+        },
+    }
+
+
+# ---------------------------------------------------------------------------
+# Autonomous Department Sprints (Sale/CSKH & Margin Ops)
+# ---------------------------------------------------------------------------
+
+def run_sales_cskh_sprint(actor: str = 'agent:sales', max_quotes: int = 10) -> dict:
+    """
+    Autonomous Sale & CSKH Sprint:
+    - Scores every uncontacted ('Mới') web quote
+    - Generates tailored Zalo & Email closing scripts (with Combo/Volume Upsells)
+    - Within safety guardrails: advances status 'Mới' -> 'Đang tư vấn', assigns priority & next follow-up
+    - Over threshold: escalates to Owner 1-Tap Approval queue
+    - Also gathers due CSKH follow-ups & ready-to-send email dispatches for Antigravity Gmail plugin!
+    """
+    cfg = get_company_config()
+    if not cfg['company_enabled']:
+        return {'success': False, 'message': 'Công ty AI đang tạm dừng trong cấu hình.'}
+
+    now = vietnam_now()
+    today = local_today()
+    new_quotes = Quote.query.filter_by(status='Mới').order_by(Quote.total_price.desc(), Quote.created_at.asc()).limit(max_quotes).all()
+
+    processed = []
+    pending_count = 0
+    auto_count = 0
+    email_dispatches = []
+    engine_used = 'rule'
+
+    for q in new_quotes:
+        score, tier = _score_quote_lead(q, now)
+        val = int(q.total_price or 0)
+        cat_key = _normalize_category_key(q.category)
+        prof = db.session.get(CustomerProfile, q.phone)
+        cust_email = (prof.email if prof else '').strip()
+
+        preview = preview_smart_quote({
+            'customer_name': q.customer_name,
+            'category': cat_key,
+            'quantity': q.quantity,
+            'width': q.specs or '2.0',
+            'include_vat': bool(q.include_vat),
+        })
+        scripts = build_sales_scripts(q.customer_name, q.id, preview['pricing'], preview['upsells'], cfg)
+        engine_used = scripts['ai_engine']
+
+        priority = 'urgent' if score >= 70 else ('high' if score >= 48 else 'normal')
+        follow_days = 1 if tier == 'HOT' else 2
+        next_follow = today + timedelta(days=follow_days)
+
+        within_guardrail = cfg['auto_update_status'] and (val <= cfg['max_auto_order_value'])
+        if within_guardrail:
+            q.status = 'Đang tư vấn'
+            st = db.session.get(QuoteAdminState, q.id)
+            if st is None:
+                st = QuoteAdminState(
+                    quote_id=q.id,
+                    internal_notes='',
+                    owner=actor,
+                    priority=priority,
+                    follow_up_on=next_follow,
+                    version=1,
+                    updated_at=now,
+                    updated_by=actor,
+                )
+                db.session.add(st)
+            else:
+                st.priority = priority
+                if not st.follow_up_on:
+                    st.follow_up_on = next_follow
+                st.updated_at = now
+                st.updated_by = actor
+                st.version = int(st.version or 1) + 1
+            note_stamp = f'[{now.strftime("%d/%m %H:%M")}] AI Sale chấm {score}/100 ({tier}) · đặt lịch chăm sóc {next_follow.strftime("%d/%m")}.'
+            st.internal_notes = f'{st.internal_notes}\n{note_stamp}'.strip()
+
+            _upsert_customer_for_quote(
+                phone=q.phone,
+                name=q.customer_name,
+                company=prof.company if prof else '',
+                email=cust_email,
+                needs=f'Báo giá #{q.id}: {q.category} × {q.quantity} ({_fmt_vnd(val)})',
+                follow_up_days=follow_days,
+                actor=actor,
+            )
+
+            _log_agent_action(
+                agent_role='sales',
+                action_type='triage_quote',
+                target_type='quote',
+                target_id=q.id,
+                status='executed',
+                estimated_revenue=val,
+                summary=f'Chấm {tier} ({score}đ) & chuyển Đang tư vấn cho #{q.id} ({q.customer_name} · {_fmt_vnd(val)})',
+                payload={'score': score, 'tier': tier, 'upsells': preview['upsells'], 'scripts': scripts, 'email': cust_email},
+                ai_engine=scripts['ai_engine'],
+                resolved_by=actor,
+            )
+            db.session.add(AuditLog(
+                admin_user=actor,
+                action='agent_triage_quote',
+                target_type='quote',
+                target_id=q.id,
+                details=f'AI Sale phân loại {tier} ({score}đ) -> Đang tư vấn',
+                ip_address='agent',
+            ))
+            auto_count += 1
+            if cust_email and cfg['auto_send_email']:
+                email_dispatches.append({
+                    'quote_id': q.id,
+                    'to': cust_email,
+                    'customer_name': q.customer_name,
+                    'subject': scripts['email_subject'],
+                    'body': scripts['email_body'],
+                })
+        else:
+            reason = f'Giá trị {_fmt_vnd(val)} vượt ngưỡng tự động ({_fmt_vnd(cfg["max_auto_order_value"])})' if val > cfg['max_auto_order_value'] else 'Chế độ tự cập nhật trạng thái đang tắt'
+            _log_agent_action(
+                agent_role='sales',
+                action_type='triage_quote',
+                target_type='quote',
+                target_id=q.id,
+                status='pending_approval',
+                estimated_revenue=val,
+                summary=f'Lead VIP #{q.id} ({q.customer_name} · {_fmt_vnd(val)}) cần chủ shop duyệt chốt',
+                payload={'quote_id': q.id, 'score': score, 'tier': tier, 'reason': reason, 'upsells': preview['upsells'], 'scripts': scripts, 'email': cust_email},
+                ai_engine=scripts['ai_engine'],
+            )
+            pending_count += 1
+
+        processed.append({
+            'quote_id': q.id,
+            'customer_name': q.customer_name,
+            'phone': q.phone,
+            'email': cust_email,
+            'total_price': val,
+            'score': score,
+            'tier': tier,
+            'action': 'executed' if within_guardrail else 'pending_approval',
+            'upsells': preview['upsells'],
+            'zalo_script': scripts['zalo_script'],
+            'email_subject': scripts['email_subject'],
+        })
+
+    # Log CSKH summary if there are due follow-ups
+    due_cnt = CustomerProfile.query.filter(
+        CustomerProfile.follow_up_on.isnot(None),
+        CustomerProfile.follow_up_on <= today,
+        CustomerProfile.status.notin_(('Đã chốt', 'Chưa chốt', 'Tạm dừng')),
+    ).count()
+
+    if not new_quotes:
+        _log_agent_action(
+            agent_role='cskh',
+            action_type='sales_sprint',
+            target_type='pipeline',
+            target_id=today.isoformat(),
+            status='executed',
+            estimated_revenue=0,
+            summary=f'Quét pipeline sạch: 0 báo giá mới tồn · {due_cnt} khách đến hẹn CSKH hôm nay.',
+            payload={'due_followups': due_cnt},
+            ai_engine=engine_used,
+            resolved_by=actor,
+        )
+
+    db.session.commit()
+    return {
+        'success': True,
+        'ai_engine': engine_used,
+        'processed_count': len(processed),
+        'auto_executed': auto_count,
+        'pending_approval': pending_count,
+        'due_followups_count': due_cnt,
+        'items': processed,
+        'email_dispatches': email_dispatches,
+    }
+
+
+def run_margin_ops_sprint(actor: str = 'agent:ops') -> dict:
+    """Recalculates current month's 4 weekly clusters (non-manual orders) and flags margin/mockup risks."""
+    cfg = get_company_config()
+    if not cfg['company_enabled']:
+        return {'success': False, 'message': 'Công ty AI đang tạm dừng.'}
+
+    today = local_today()
+    ym_str = f'{today.year:04d}-{today.month:02d}'
+    updated_orders = 0
+
+    if cfg['auto_recalc_batches']:
+        for b in month_batches(today.year, today.month):
+            res = recalculate_batch_costs(b['key'], include_manual=False)
+            updated_orders += sum(info.get('updated', 0) for info in res.values())
+
+    month_orders = CustomerOrder.query.filter(
+        CustomerOrder.batch_key.like(f'{ym_str}-C%'),
+        CustomerOrder.order_status != 'Đã hủy',
+    ).all()
+    missing_mockups = [o.id for o in month_orders if not o.mockup_image and o.order_status in ('Chờ duyệt mockup', 'Đang sản xuất')]
+    low_margin = [
+        {'id': o.id, 'label': o.display_label, 'margin_pct': round(((o.sell_total - o.cost_total) / o.sell_total) * 100, 1)}
+        for o in month_orders
+        if (o.sell_total or 0) > 0 and (((o.sell_total - o.cost_total) / o.sell_total) * 100) < cfg['min_gross_margin_pct']
+    ]
+    unpaid_total = sum(int(o.cost_total or 0) for o in month_orders if not o.supplier_paid)
+
+    _log_agent_action(
+        agent_role='ops',
+        action_type='margin_ops',
+        target_type='month',
+        target_id=ym_str,
+        status='executed',
+        estimated_revenue=sum(int(o.sell_total or 0) for o in month_orders),
+        summary=f'Đối soát cụm tháng {today.month:02d}/{today.year}: cập nhật {updated_orders} đơn · {len(missing_mockups)} thiếu mockup · {len(low_margin)} biên lãi thấp.',
+        payload={
+            'updated_orders': updated_orders,
+            'missing_mockups': missing_mockups,
+            'low_margin': low_margin,
+            'unpaid_supplier_total': unpaid_total,
+        },
+        ai_engine='rule',
+        resolved_by=actor,
+    )
+    db.session.commit()
+    return {
+        'success': True,
+        'month': ym_str,
+        'updated_orders': updated_orders,
+        'missing_mockups_count': len(missing_mockups),
+        'low_margin_count': len(low_margin),
+        'low_margin': low_margin,
+        'unpaid_supplier_total': unpaid_total,
+    }
+
+
+def agent_update_quote(quote_id: str, data: dict, actor: str = 'agent:sales') -> dict:
+    """Allows Antigravity agents to update quote status, priority, follow_up_on, and internal notes safely."""
+    q = db.session.get(Quote, quote_id)
+    if not q:
+        return {'success': False, 'error': 'Không tìm thấy báo giá.'}
+    cfg = get_company_config()
+    now = vietnam_now()
+
+    allowed_statuses = ('Mới', 'Đang tư vấn', 'Đã gửi mẫu', 'Đã chốt', 'Đã xong', 'Đã hủy')
+    new_status = (data.get('status') or '').strip()
+    if new_status and new_status in allowed_statuses:
+        if new_status == 'Đã hủy' and int(q.total_price or 0) > cfg['max_auto_order_value']:
+            return {'success': False, 'error': 'Báo giá vượt ngưỡng tự động — cần chủ shop tự thao tác hủy.'}
+        q.status = new_status
+
+    st = db.session.get(QuoteAdminState, quote_id)
+    if st is None:
+        st = QuoteAdminState(quote_id=quote_id, internal_notes='', owner=actor, priority='normal', version=1, updated_at=now, updated_by=actor)
+        db.session.add(st)
+
+    if data.get('priority') in ('normal', 'high', 'urgent'):
+        st.priority = data['priority']
+    if data.get('follow_up_on'):
+        from datetime import date as _date
+        try:
+            st.follow_up_on = _date.fromisoformat(str(data['follow_up_on']).strip())
+        except ValueError:
+            pass
+    if data.get('note'):
+        entry = f'[{now.strftime("%d/%m %H:%M")}] {actor}: {str(data["note"]).strip()[:500]}'
+        st.internal_notes = f'{st.internal_notes}\n{entry}'.strip()
+
+    st.updated_at = now
+    st.updated_by = actor
+    st.version = int(st.version or 1) + 1
+
+    _log_agent_action(
+        agent_role='sales',
+        action_type='update_quote',
+        target_type='quote',
+        target_id=quote_id,
+        status='executed',
+        estimated_revenue=int(q.total_price or 0),
+        summary=f'Cập nhật báo giá #{quote_id} -> {q.status} (ưu tiên {st.priority})',
+        payload={'status': q.status, 'priority': st.priority},
+        ai_engine='antigravity',
+        resolved_by=actor,
+    )
+    db.session.add(AuditLog(
+        admin_user=actor, action='agent_update_quote', target_type='quote',
+        target_id=quote_id, details=f'Agent cập nhật #{quote_id} -> {q.status}', ip_address='agent',
+    ))
+    db.session.commit()
+    return {'success': True, 'quote': q.to_dict(), 'priority': st.priority}
+
+
+def agent_convert_quote_to_order(quote_id: str, actor: str = 'agent:sales') -> dict:
+    """Converts a closed quote into a real CustomerOrder inside the active weekly cluster."""
+    q = db.session.get(Quote, quote_id)
+    if not q:
+        return {'success': False, 'error': 'Không tìm thấy báo giá.'}
+
+    existing = CustomerOrder.query.filter_by(quote_id=quote_id).first()
+    if existing:
+        return {'success': True, 'order_id': existing.id, 'already_exists': True, 'message': f'Báo giá #{quote_id} đã có đơn #{existing.id}.'}
+
+    now = vietnam_now()
+    today = local_today()
+    bkey = default_batch_key(today)
+    ptype = infer_product_type(q.category)
+    qty = max(1, int(q.quantity or 10))
+    sell_total = int(q.total_price or 0)
+    sell_unit = int(q.unit_price or 0) or (round(sell_total / qty) if qty > 0 else 0)
+    vat_status = 'VAT 8%' if q.include_vat else ''
+    spec = f'{q.specs or q.category} · {q.customer_name}'[:255]
+
+    order = CustomerOrder(
+        id=generate_order_id(),
+        customer_phone=q.phone,
+        customer_name=q.customer_name,
+        quote_id=q.id,
+        order_date=today,
+        batch_key=bkey,
+        manual_batch_override=False,
+        product_type=ptype,
+        product_spec=spec,
+        quantity=qty,
+        sell_unit_price=sell_unit,
+        sell_total=sell_total,
+        cost_unit_price=0,
+        cost_extra=0,
+        cost_total=0,
+        manual_cost_override=False,
+        vat_status=vat_status,
+        order_status='Chờ duyệt mockup',
+        supplier_paid=False,
+        notes=(q.notes or '')[:1000],
+        created_at=now,
+        updated_at=now,
+        updated_by=actor,
+    )
+    q.status = 'Đã chốt'
+    db.session.add(order)
+    db.session.flush()
+    recalculate_batch_costs(bkey, include_manual=False)
+
+    _log_agent_action(
+        agent_role='sales',
+        action_type='convert_to_order',
+        target_type='order',
+        target_id=order.id,
+        status='executed',
+        estimated_revenue=sell_total,
+        summary=f'Chuyển báo giá #{quote_id} thành đơn #{order.id} ({qty} cái · {_fmt_vnd(sell_total)}) vào {batch_label(bkey, short=True)}',
+        payload={'quote_id': quote_id, 'order_id': order.id, 'batch_key': bkey},
+        ai_engine='antigravity',
+        resolved_by=actor,
+    )
+    db.session.add(AuditLog(
+        admin_user=actor, action='agent_convert_order', target_type='order',
+        target_id=order.id, details=f'Chuyển #{quote_id} -> đơn #{order.id}', ip_address='agent',
+    ))
+    db.session.commit()
+    return {'success': True, 'order_id': order.id, 'batch_key': bkey, 'sell_total': sell_total, 'cost_total': order.cost_total}
+
+
+def resolve_agent_action(action_id: int, decision: str, actor: str = 'admin') -> dict:
+    """Owner 1-Tap Approve or Reject for escalated actions in AgentActionLog."""
+    rec = db.session.get(AgentActionLog, action_id)
+    if not rec:
+        return {'success': False, 'error': 'Không tìm thấy yêu cầu duyệt.'}
+    if rec.status != 'pending_approval':
+        return {'success': False, 'error': 'Yêu cầu này đã được xử lý trước đó.'}
+
+    now = vietnam_now()
+    if decision == 'reject':
+        rec.status = 'rejected'
+        rec.resolved_at = now
+        rec.resolved_by = actor
+        db.session.commit()
+        return {'success': True, 'status': 'rejected', 'message': f'Đã từ chối đề xuất #{action_id}.'}
+
+    payload = rec.payload
+    if rec.action_type == 'create_quote' and isinstance(payload.get('params'), dict):
+        res = agent_create_quote(payload['params'], actor=f'owner:{actor}', force_execute=True)
+        if not res.get('success'):
+            return res
+        rec.status = 'approved'
+        rec.target_id = res.get('quote_id', rec.target_id)
+        rec.resolved_at = now
+        rec.resolved_by = actor
+        db.session.commit()
+        return {'success': True, 'status': 'approved', 'quote_id': res.get('quote_id'), 'message': f'Đã duyệt & tạo báo giá #{res.get("quote_id")}.'}
+
+    if rec.action_type == 'triage_quote' and rec.target_id:
+        q = db.session.get(Quote, rec.target_id)
+        if q and q.status == 'Mới':
+            q.status = 'Đang tư vấn'
+        rec.status = 'approved'
+        rec.resolved_at = now
+        rec.resolved_by = actor
+        db.session.commit()
+        return {'success': True, 'status': 'approved', 'message': f'Đã duyệt chăm sóc lead VIP #{rec.target_id}.'}
+
+    rec.status = 'approved'
+    rec.resolved_at = now
+    rec.resolved_by = actor
+    db.session.commit()
+    return {'success': True, 'status': 'approved', 'message': f'Đã duyệt đề xuất #{action_id}.'}

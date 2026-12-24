@@ -1,0 +1,561 @@
+{% extends 'admin/base.html' %}
+{% block content %}
+{% set ns = briefing.north_star %}
+{% set ops = briefing.ops_alerts %}
+
+<!-- 1. NORTH STAR HERO: REVENUE-FIRST AI COMPANY -->
+<section class="ai-hq-hero">
+  <div class="ai-hq-hero-main">
+    <div class="ai-hq-badges">
+      <span class="ai-pill-dark"><i data-lucide="bot" aria-hidden="true"></i> CÔNG TY AI VẬN HÀNH TAGLUXE</span>
+      <span class="ai-pill-status {{ 'is-live' if cfg.company_enabled else 'is-paused' }}">
+        {{ '● Đang vận hành tự chủ' if cfg.company_enabled else '○ Đang tạm dừng' }}
+      </span>
+      <span class="ai-pill-brain">
+        {% if cfg.gemini_configured %}
+        ✦ Bộ não: Gemini API ({{ cfg.gemini_model }})
+        {% else %}
+        ⚡ Bộ não: Rule Engine (sẵn sàng cắm GEMINI_API_KEY)
+        {% endif %}
+      </span>
+    </div>
+    <h1>Mục tiêu tối thượng: Doanh thu</h1>
+    <p>Hệ thống 4 phòng ban AI kết nối trực tiếp dữ liệu bán hàng, tạo báo giá tự động kèm Upsell Combo, bám đuổi CSKH và bảo vệ biên lãi xưởng trong ngưỡng an toàn bạn quy định.</p>
+
+    <div class="ai-revenue-meter">
+      <div class="ai-revenue-meter-head">
+        <span>Doanh thu tháng {{ briefing.month }}: <strong>{{ '{:,.0f}'.format(ns.mtd_revenue) }} đ</strong> / Mục tiêu <strong>{{ '{:,.0f}'.format(ns.monthly_revenue_target) }} đ</strong></span>
+        <strong class="ai-revenue-pct">{{ ns.target_pct }}%</strong>
+      </div>
+      <div class="ai-revenue-track">
+        <div class="ai-revenue-fill" style="width: {{ [ns.target_pct, 100]|min }}%"></div>
+      </div>
+      <div class="ai-revenue-sub">
+        <span>Còn thiếu để đạt mục tiêu: <strong>{{ '{:,.0f}'.format(ns.revenue_gap) }} đ</strong></span>
+        <span>·</span>
+        <span>Pipeline đang mở: <strong>{{ '{:,.0f}'.format(ns.open_pipeline_value) }} đ</strong> ({{ ns.open_quotes_count }} báo giá)</span>
+        <span>·</span>
+        <span>Biên lãi gộp đơn tháng: <strong>{{ ns.mtd_margin_pct }}%</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="ai-hq-hero-actions">
+    <form method="POST" action="{{ url_for('admin.admin_ai_company_run') }}" style="margin:0">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="department" value="all">
+      <button type="submit" class="btn btn-primary">
+        <i data-lucide="play" aria-hidden="true"></i>
+        <span>Chạy toàn công ty ngay</span>
+      </button>
+    </form>
+    <a class="btn btn-secondary" href="#autoQuoteStudio">
+      <i data-lucide="sparkles" aria-hidden="true"></i>
+      <span>Tạo báo giá AI</span>
+    </a>
+    <a class="btn btn-secondary" href="#guardrailSettings">
+      <i data-lucide="shield-check" aria-hidden="true"></i>
+      <span>Giới hạn &amp; Token</span>
+    </a>
+  </div>
+</section>
+
+<!-- 2. ORG CHART: 4 AI DEPARTMENTS -->
+<section class="ai-org-grid" aria-label="Sơ đồ tổ chức 4 phòng ban AI TAGLUXE">
+  <article class="admin-card ai-agent-card">
+    <div class="ai-agent-head">
+      <span class="ai-agent-icon is-ceo"><i data-lucide="crown" aria-hidden="true"></i></span>
+      <div>
+        <h3>{{ agent_roles.ceo.name }}</h3>
+        <code>Skill: {{ agent_roles.ceo.skill }}</code>
+      </div>
+    </div>
+    <p class="ai-agent-desc">{{ agent_roles.ceo.mission }}</p>
+    <div class="ai-agent-foot">
+      <span class="badge {{ 'badge-live' if ns.pending_approvals_count == 0 else '' }}">{{ ns.pending_approvals_count }} chờ duyệt</span>
+      <form method="POST" action="{{ url_for('admin.admin_ai_company_run') }}" style="margin:0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="department" value="all">
+        <button type="submit" class="btn btn-secondary btn-sm">Điều phối</button>
+      </form>
+    </div>
+  </article>
+
+  <article class="admin-card ai-agent-card">
+    <div class="ai-agent-head">
+      <span class="ai-agent-icon is-sales"><i data-lucide="trending-up" aria-hidden="true"></i></span>
+      <div>
+        <h3>{{ agent_roles.sales.name }}</h3>
+        <code>Skill: {{ agent_roles.sales.skill }}</code>
+      </div>
+    </div>
+    <p class="ai-agent-desc">{{ agent_roles.sales.mission }}</p>
+    <div class="ai-agent-foot">
+      <span class="badge">{{ ns.new_quotes_count }} báo giá mới</span>
+      <form method="POST" action="{{ url_for('admin.admin_ai_company_run') }}" style="margin:0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="department" value="sales">
+        <button type="submit" class="btn btn-primary btn-sm">Chạy Sale</button>
+      </form>
+    </div>
+  </article>
+
+  <article class="admin-card ai-agent-card">
+    <div class="ai-agent-head">
+      <span class="ai-agent-icon is-cskh"><i data-lucide="heart-handshake" aria-hidden="true"></i></span>
+      <div>
+        <h3>{{ agent_roles.cskh.name }}</h3>
+        <code>Skill: {{ agent_roles.cskh.skill }}</code>
+      </div>
+    </div>
+    <p class="ai-agent-desc">{{ agent_roles.cskh.mission }}</p>
+    <div class="ai-agent-foot">
+      <span class="badge">{{ ns.due_followups_count }} hẹn gọi · {{ briefing.repeat_candidates|length }} khách cũ</span>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin_customers', view='due') }}">Mở CSKH</a>
+    </div>
+  </article>
+
+  <article class="admin-card ai-agent-card">
+    <div class="ai-agent-head">
+      <span class="ai-agent-icon is-ops"><i data-lucide="factory" aria-hidden="true"></i></span>
+      <div>
+        <h3>{{ agent_roles.ops.name }}</h3>
+        <code>Skill: {{ agent_roles.ops.skill }}</code>
+      </div>
+    </div>
+    <p class="ai-agent-desc">{{ agent_roles.ops.mission }}</p>
+    <div class="ai-agent-foot">
+      <span class="badge">{{ ops.missing_mockups|length }} thiếu mockup · {{ ops.low_margin_orders|length }} lãi thấp</span>
+      <form method="POST" action="{{ url_for('admin.admin_ai_company_run') }}" style="margin:0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="department" value="ops">
+        <button type="submit" class="btn btn-secondary btn-sm">Đối soát</button>
+      </form>
+    </div>
+  </article>
+</section>
+
+<!-- 3. WORKSPACE ROW: AUTO-QUOTE STUDIO + 1-TAP APPROVAL QUEUE & HOT LEADS -->
+<div class="ai-two-col">
+  <!-- LEFT: AUTO-QUOTE & UPSELL STUDIO -->
+  <section id="autoQuoteStudio" class="admin-card">
+    <div class="panel-title">
+      <div>
+        <h2>Tạo báo giá tự động &amp; Gợi ý Upsell tăng doanh thu</h2>
+        <p class="muted">Nối thẳng bảng giá thật của TAGLUXE, tự tính biên lãi xưởng, sinh thêm gói Combo/SL nâng giá trị đơn và soạn sẵn kịch bản chốt Zalo + Email.</p>
+      </div>
+      <span class="badge badge-live">Nối DB giá thật</span>
+    </div>
+
+    <form id="aiQuoteForm" method="POST" action="{{ url_for('admin.admin_ai_company_quote_create') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-two-columns">
+        <div class="form-group">
+          <label for="aqName">Tên khách hàng <span class="required-mark">*</span></label>
+          <input id="aqName" name="customer_name" class="form-control" required placeholder="VD: Anh Minh · Event Saigon">
+        </div>
+        <div class="form-group">
+          <label for="aqPhone">Số điện thoại <span class="required-mark">*</span></label>
+          <input id="aqPhone" name="phone" class="form-control" required placeholder="0901234567">
+        </div>
+      </div>
+
+      <div class="form-two-columns">
+        <div class="form-group">
+          <label for="aqEmail">Email khách (để gửi báo giá tự động)</label>
+          <input id="aqEmail" name="email" type="email" class="form-control" placeholder="khach@congty.vn">
+        </div>
+        <div class="form-group">
+          <label for="aqCompany">Công ty / Tổ chức</label>
+          <input id="aqCompany" name="company" class="form-control" placeholder="Tên công ty hoặc CLB">
+        </div>
+      </div>
+
+      <div class="ai-quote-spec-grid">
+        <div class="form-group">
+          <label for="aqCat">Sản phẩm</label>
+          <select id="aqCat" name="category" class="form-control">
+            <option value="lanyard">Dây đeo thẻ</option>
+            <option value="combo">Combo dây + thẻ/bao</option>
+            <option value="holder">Bao đựng thẻ ABS</option>
+            <option value="pvc">Thẻ nhựa PVC</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="aqQty">Số lượng</label>
+          <input id="aqQty" name="quantity" type="number" min="10" value="100" required class="form-control">
+        </div>
+        <div class="form-group">
+          <label for="aqWidth">Bản rộng / Size</label>
+          <select id="aqWidth" name="width" class="form-control">
+            <option value="2.0">2.0 cm</option>
+            <option value="1.5">1.5 cm</option>
+            <option value="2.5">2.5 cm</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="aqDiscount">Chiết khấu (%)</label>
+          <input id="aqDiscount" name="discount_pct" type="number" min="0" max="30" value="0" class="form-control">
+        </div>
+      </div>
+
+      <div class="form-two-columns">
+        <div class="form-group">
+          <label for="aqAddress">Địa chỉ nhận hàng (hiển thị trên file PDF báo giá)</label>
+          <input id="aqAddress" name="delivery_address" class="form-control" placeholder="VD: 28A Phố Huế, Phường Cửa Nam, Thành phố Hà Nội">
+        </div>
+        <div class="form-group">
+          <label for="aqCustomUnit">Đơn giá riêng cho PDF (VNĐ · để trống = lấy bảng giá chuẩn)</label>
+          <input id="aqCustomUnit" name="custom_unit_price" type="number" min="0" step="500" class="form-control" placeholder="VD: 21000">
+        </div>
+      </div>
+
+      <div class="form-two-columns">
+        <div class="form-group">
+          <label for="aqNotes">Ghi chú / Mô tả quy cách in (mỗi dòng 1 ý cho cột Mô tả PDF)</label>
+          <textarea id="aqNotes" name="item_description" rows="2" class="form-control" placeholder="Chất liệu: Lụa satin&#10;Gia công: 1 móc kim loại&#10;In: 2 mặt"></textarea>
+        </div>
+        <div class="form-group ai-quote-flags">
+          <label class="team-checkbox"><input type="checkbox" name="include_vat" value="1" checked> Xuất VAT 8%</label>
+          <label class="team-checkbox"><input type="checkbox" name="force_execute" value="1"> Bỏ qua ngưỡng duyệt (Chủ shop)</label>
+        </div>
+      </div>
+
+      <div class="heading-actions" style="justify-content:flex-start;margin-bottom:14px">
+        <button type="button" class="btn btn-secondary" id="btnPreviewAiQuote">
+          <i data-lucide="sparkles" aria-hidden="true"></i>
+          <span>Tính giá, Upsell &amp; Soạn kịch bản</span>
+        </button>
+        <button type="submit" class="btn btn-secondary" formaction="{{ url_for('admin.admin_ai_company_quote_pdf') }}" formnovalidate>
+          <i data-lucide="file-down" aria-hidden="true"></i>
+          <span>Xuất file PDF mẫu Đức Anh</span>
+        </button>
+        <button type="submit" class="btn btn-primary">
+          <i data-lucide="file-plus" aria-hidden="true"></i>
+          <span>Tạo báo giá chính thức vào hệ thống</span>
+        </button>
+      </div>
+    </form>
+
+    <!-- Live AI Quote Preview Output -->
+    <div id="aiQuotePreviewBox" class="ai-preview-box" hidden>
+      <div class="ai-preview-summary" id="aiPreviewSummary"></div>
+      <div class="ai-preview-upsells" id="aiPreviewUpsells"></div>
+      <div class="ai-script-grid">
+        <div class="ai-script-card">
+          <div class="ai-script-head">
+            <strong>Kịch bản gửi Zalo chốt đơn</strong>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="copyTextEl('aiZaloPreview')">Sao chép</button>
+          </div>
+          <textarea id="aiZaloPreview" rows="6" class="form-control" readonly></textarea>
+        </div>
+        <div class="ai-script-card">
+          <div class="ai-script-head">
+            <strong>Email báo giá tự động</strong>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="copyTextEl('aiEmailPreview')">Sao chép</button>
+          </div>
+          <textarea id="aiEmailPreview" rows="6" class="form-control" readonly></textarea>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT: 1-TAP APPROVAL QUEUE + HOT LEADS -->
+  <div class="ai-side-stack">
+    <section class="admin-card">
+      <div class="panel-title">
+        <div>
+          <h2>Hàng chờ duyệt 1 chạm</h2>
+          <p class="muted">Các đề xuất vượt giới hạn an toàn (giá trị lớn, chiết khấu sâu hoặc biên lãi thấp)</p>
+        </div>
+        <span class="badge {{ 'badge-live' if not pending_actions else '' }}">{{ pending_actions|length }} chờ duyệt</span>
+      </div>
+
+      {% if pending_actions %}
+      <div class="ai-approval-list">
+        {% for act in pending_actions %}
+        {% set p = act.payload %}
+        <div class="ai-approval-item">
+          <div class="ai-approval-top">
+            <span class="badge">{{ act.agent_role|upper }} · {{ act.action_type }}</span>
+            <strong>{{ '{:,.0f}'.format(act.estimated_revenue) }} đ</strong>
+          </div>
+          <div class="ai-approval-summary">{{ act.summary }}</div>
+          {% if p.reasons %}
+          <ul class="ai-reason-list">
+            {% for r in p.reasons %}<li>{{ r }}</li>{% endfor %}
+          </ul>
+          {% elif p.reason %}
+          <div class="muted" style="font-size:12px;margin-top:4px">{{ p.reason }}</div>
+          {% endif %}
+          <div class="ai-approval-actions">
+            <form method="POST" action="{{ url_for('admin.admin_ai_company_resolve', action_id=act.id) }}" style="margin:0">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="decision" value="approve">
+              <button type="submit" class="btn btn-primary btn-sm">✓ Duyệt &amp; thực thi</button>
+            </form>
+            <form method="POST" action="{{ url_for('admin.admin_ai_company_resolve', action_id=act.id) }}" style="margin:0">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="decision" value="reject">
+              <button type="submit" class="btn btn-danger btn-sm">✕ Từ chối</button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="ai-empty-clean">
+        <i data-lucide="check-circle-2" aria-hidden="true"></i>
+        <span>Không có hành động nào vượt ngưỡng đang chờ duyệt. Các agent đang tự vận hành trơn tru trong phạm vi an toàn.</span>
+      </div>
+      {% endif %}
+    </section>
+
+    <section class="admin-card">
+      <div class="panel-title">
+        <div>
+          <h2>Lead nóng cần chốt doanh thu</h2>
+          <p class="muted">Tự động chấm điểm (0–100) theo giá trị đơn, số lượng và độ mới</p>
+        </div>
+        <a href="{{ url_for('admin.admin_quotes') }}">Tất cả báo giá →</a>
+      </div>
+      {% if briefing.hot_leads %}
+      <div class="ai-lead-list">
+        {% for ld in briefing.hot_leads[:6] %}
+        <a class="ai-lead-row" href="{{ url_for('admin.admin_quote_detail', id=ld.quote_id) }}">
+          <div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <span class="ai-tier-tag is-{{ ld.tier|lower }}">{{ ld.tier }} {{ ld.score }}</span>
+              <strong>{{ ld.customer_name }}</strong>
+            </div>
+            <div class="muted" style="font-size:12px">{{ ld.category }} × {{ ld.quantity }} · {{ ld.status }} · {{ ld.created_at }}</div>
+          </div>
+          <div style="text-align:right;white-space:nowrap">
+            <strong>{{ '{:,.0f}'.format(ld.total_price) }} đ</strong>
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="muted" style="font-size:13px">Chưa có báo giá nào đang mở.</div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+
+<!-- 4. GOVERNANCE: SAFETY GUARDRAILS + ANTIGRAVITY BRIDGE TOKEN -->
+<div id="guardrailSettings" class="ai-two-col" style="margin-top:18px">
+  <section class="admin-card">
+    <div class="panel-title">
+      <div>
+        <h2>Giới hạn an toàn &amp; Quyền tự chủ</h2>
+        <p class="muted">Agent được phép tự thực thi toàn phần trong các ngưỡng này; vượt ngưỡng sẽ tự chuyển vào hàng chờ duyệt.</p>
+      </div>
+    </div>
+
+    <form method="POST" action="{{ url_for('admin.admin_ai_company_config') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-two-columns">
+        <div class="form-group">
+          <label for="cfgTarget">Mục tiêu doanh thu tháng (VNĐ)</label>
+          <input id="cfgTarget" name="monthly_revenue_target" type="number" min="1000000" step="1000000" value="{{ cfg.monthly_revenue_target }}" class="form-control">
+        </div>
+        <div class="form-group">
+          <label for="cfgMaxVal">Giá trị tối đa Agent tự xử lý (VNĐ)</label>
+          <input id="cfgMaxVal" name="max_auto_order_value" type="number" min="500000" step="500000" value="{{ cfg.max_auto_order_value }}" class="form-control">
+        </div>
+      </div>
+
+      <div class="form-two-columns">
+        <div class="form-group">
+          <label for="cfgMaxDisc">Chiết khấu tối đa Agent tự cấp (%)</label>
+          <input id="cfgMaxDisc" name="max_auto_discount_pct" type="number" min="0" max="30" value="{{ cfg.max_auto_discount_pct }}" class="form-control">
+        </div>
+        <div class="form-group">
+          <label for="cfgMinMargin">Biên lãi gộp tối thiểu an toàn (%)</label>
+          <input id="cfgMinMargin" name="min_gross_margin_pct" type="number" min="5" max="80" value="{{ cfg.min_gross_margin_pct }}" class="form-control">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="cfgModel">Mô hình Gemini AI (khi đã cài GEMINI_API_KEY trên Render)</label>
+        <select id="cfgModel" name="gemini_model" class="form-control">
+          <option value="gemini-2.5-flash" {% if cfg.gemini_model == 'gemini-2.5-flash' %}selected{% endif %}>gemini-2.5-flash (Nhanh &amp; tiết kiệm)</option>
+          <option value="gemini-2.5-pro" {% if cfg.gemini_model == 'gemini-2.5-pro' %}selected{% endif %}>gemini-2.5-pro (Suy luận sâu)</option>
+          <option value="gemini-2.0-flash" {% if cfg.gemini_model == 'gemini-2.0-flash' %}selected{% endif %}>gemini-2.0-flash</option>
+        </select>
+      </div>
+
+      <div class="ai-toggles-grid">
+        <label class="team-checkbox"><input type="checkbox" name="company_enabled" value="1" {% if cfg.company_enabled %}checked{% endif %}> Bật Công ty AI vận hành</label>
+        <label class="team-checkbox"><input type="checkbox" name="auto_create_quotes" value="1" {% if cfg.auto_create_quotes %}checked{% endif %}> Tự động tạo báo giá thật</label>
+        <label class="team-checkbox"><input type="checkbox" name="auto_update_status" value="1" {% if cfg.auto_update_status %}checked{% endif %}> Tự cập nhật trạng thái báo giá &amp; lịch CSKH</label>
+        <label class="team-checkbox"><input type="checkbox" name="auto_send_email" value="1" {% if cfg.auto_send_email %}checked{% endif %}> Cho phép Agent tự gửi email báo giá</label>
+        <label class="team-checkbox"><input type="checkbox" name="auto_recalc_batches" value="1" {% if cfg.auto_recalc_batches %}checked{% endif %}> Tự tính lại đơn giá nhập cụm tuần</label>
+      </div>
+
+      <div style="margin-top:14px;text-align:right">
+        <button type="submit" class="btn btn-primary">Lưu cấu hình Công ty AI</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="admin-card">
+    <div class="panel-title">
+      <div>
+        <h2>Cầu nối Antigravity Agents &amp; API Token</h2>
+        <p class="muted">Dùng token này để các Skill &amp; lịch chạy tự động trong Antigravity gọi thẳng vào dữ liệu sống của TAGLUXE.</p>
+      </div>
+    </div>
+
+    <div class="ai-token-box">
+      <div class="muted" style="font-size:11.5px;font-weight:700;margin-bottom:6px">TAGLUXE_AGENT_TOKEN (Header: <code>Authorization: Bearer …</code>)</div>
+      <div class="ai-token-row">
+        <input id="agentTokenField" type="password" value="{{ agent_token }}" readonly class="form-control">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="toggleTokenMask()">Hiện</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="copyTextEl('agentTokenField')">Chép</button>
+      </div>
+      <div class="ai-token-meta">
+        <span>Endpoint briefing: <code>{{ site_origin_url }}/api/agent/briefing</code></span>
+        {% if not token_from_env %}
+        <form method="POST" action="{{ url_for('admin.admin_ai_company_rotate_token') }}" style="margin:0" onsubmit="return confirm('Tạo token mới sẽ vô hiệu hóa token cũ ngay lập tức. Tiếp tục?');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn-link-subtle">Xoay vòng token</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="ai-endpoint-list">
+      <div><strong>Các quyền API đã mở cho Antigravity Agent:</strong></div>
+      <ul>
+        <li><code>GET /api/agent/briefing</code> — Quét doanh thu, lead nóng, lịch CSKH &amp; cảnh báo lãi</li>
+        <li><code>POST /api/agent/quote/create</code> — Tạo báo giá thật + Upsell Combo + kịch bản chốt</li>
+        <li><code>POST /api/agent/quote/pdf</code> — Xuất file PDF báo giá đúng mẫu Công ty Đức Anh</li>
+        <li><code>POST /api/agent/sales/run</code> — Chạy sprint Sale &amp; CSKH theo ngưỡng an toàn</li>
+        <li><code>POST /api/agent/order/convert</code> — Chuyển báo giá đã chốt thành đơn cụm tuần</li>
+        <li><code>POST /api/agent/ops/reconcile</code> — Đối soát cụm tuần &amp; biên lãi xưởng</li>
+      </ul>
+      <p class="muted" style="font-size:12px;margin:8px 0 0">
+        Muốn bật viết kịch bản bằng Gemini ngay trên server Render: vào <strong>Render → Environment → thêm biến <code>GEMINI_API_KEY</code></strong> (không cần sửa code).
+      </p>
+    </div>
+  </section>
+</div>
+
+<!-- 5. AGENT AUDIT & EXECUTION LOG -->
+<section class="admin-card" style="margin-top:18px">
+  <div class="panel-title">
+    <div>
+      <h2>Nhật ký thực thi của Công ty AI</h2>
+      <p class="muted">Mọi quyết định tạo báo giá, phân loại lead, đặt lịch CSKH và đối soát xưởng đều được ghi nhận minh bạch.</p>
+    </div>
+    <span class="badge badge-neutral">{{ recent_logs|length }} bản ghi gần nhất</span>
+  </div>
+  {% if recent_logs %}
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Thời gian</th>
+          <th>Phòng ban</th>
+          <th>Hành động</th>
+          <th>Mô tả kết quả</th>
+          <th style="text-align:right">Doanh thu ước tính</th>
+          <th>Bộ não</th>
+          <th>Trạng thái</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in recent_logs %}
+        <tr>
+          <td style="white-space:nowrap;font-size:12px">{{ log.created_at.strftime('%d/%m %H:%M') if log.created_at else '—' }}</td>
+          <td><strong>{{ agent_roles.get(log.agent_role, {}).get('short', log.agent_role) }}</strong></td>
+          <td><code>{{ log.action_type }}</code></td>
+          <td>{{ log.summary }}</td>
+          <td style="text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums"><strong>{{ '{:,.0f}'.format(log.estimated_revenue) }} đ</strong></td>
+          <td><span class="badge badge-neutral">{{ log.ai_engine }}</span></td>
+          <td>
+            <span class="badge {{ 'badge-live' if log.status in ('executed','approved') else '' }}">{{ log.status }}</span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="muted" style="font-size:13px">Chưa có hoạt động nào. Bấm <strong>Chạy toàn công ty ngay</strong> hoặc tạo 1 báo giá thử nghiệm ở trên.</div>
+  {% endif %}
+</section>
+
+<script>
+function toggleTokenMask() {
+  const el = document.getElementById('agentTokenField');
+  if (!el) return;
+  el.type = el.type === 'password' ? 'text' : 'password';
+}
+function copyTextEl(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const val = el.value || el.textContent || '';
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(val);
+  } else {
+    const prevType = el.type;
+    if (prevType === 'password') el.type = 'text';
+    el.select();
+    document.execCommand('copy');
+    if (prevType === 'password') el.type = 'password';
+  }
+}
+document.getElementById('btnPreviewAiQuote')?.addEventListener('click', async () => {
+  const form = document.getElementById('aiQuoteForm');
+  const box = document.getElementById('aiQuotePreviewBox');
+  const sumEl = document.getElementById('aiPreviewSummary');
+  const upEl = document.getElementById('aiPreviewUpsells');
+  const zaloEl = document.getElementById('aiZaloPreview');
+  const emailEl = document.getElementById('aiEmailPreview');
+  if (!form || !box) return;
+
+  const fd = new FormData(form);
+  const payload = Object.fromEntries(fd.entries());
+  payload.include_vat = form.querySelector('[name="include_vat"]')?.checked || false;
+
+  const btn = document.getElementById('btnPreviewAiQuote');
+  btn.disabled = true;
+  try {
+    const resp = await fetch('{{ url_for("admin.admin_ai_company_quote_preview") }}', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': payload.csrf_token || '' },
+      body: JSON.stringify(payload),
+    });
+    const json = await resp.json();
+    if (!json.success || !json.data) {
+      alert(json.error || 'Chưa tính được báo giá.');
+      return;
+    }
+    const d = json.data;
+    const p = d.pricing || {};
+    const m = d.margin || {};
+    const g = d.guardrails || {};
+    const fmt = v => Math.round(Number(v || 0)).toLocaleString('en-US') + ' đ';
+
+    sumEl.innerHTML = `<div class="ai-preview-stat"><span>Giá báo khách</span><strong>${fmt(p.total_price)}</strong><small>${fmt(p.unit_price)}/cái × ${p.quantity}</small></div>`
+      + `<div class="ai-preview-stat"><span>Biên lãi gộp ước tính</span><strong>${m.est_margin_pct}%</strong><small>Lãi ~${fmt(m.est_profit)}</small></div>`
+      + `<div class="ai-preview-stat"><span>Quyền thực thi</span><strong>${g.auto_allowed ? '✓ Tự động duyệt' : '⚠ Chờ chủ shop duyệt'}</strong><small>${g.auto_allowed ? 'Trong ngưỡng an toàn' : (g.reasons || []).join(' · ')}</small></div>`;
+
+    upEl.innerHTML = (d.upsells || []).map(u =>
+      `<div class="ai-upsell-chip"><strong>✦ ${u.title}</strong><span>${fmt(u.total_price)} (+${fmt(u.revenue_lift)} doanh thu)</span><small>${u.pitch}</small></div>`
+    ).join('');
+
+    zaloEl.value = (d.scripts && d.scripts.zalo_script) || '';
+    emailEl.value = ((d.scripts && d.scripts.email_subject) ? 'Tiêu đề: ' + d.scripts.email_subject + '\n\n' : '') + ((d.scripts && d.scripts.email_body) || '');
+    box.hidden = false;
+  } catch (_err) {
+    alert('Lỗi kết nối khi xem trước báo giá AI.');
+  } finally {
+    btn.disabled = false;
+  }
+});
+</script>
+{% endblock %}

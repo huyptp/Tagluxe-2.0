@@ -1,0 +1,183 @@
+"""Bearer-authenticated RPC API for TAGLUXE Autonomous Revenue Agents (Antigravity Skills & Triggers)."""
+from flask import jsonify, request
+from backend.api.routes import api_bp
+from backend.security import rate_limit
+from backend.services.agent_company import (
+    agent_convert_quote_to_order,
+    agent_create_quote,
+    agent_update_quote,
+    compute_revenue_briefing,
+    preview_smart_quote,
+    run_margin_ops_sprint,
+    run_sales_cskh_sprint,
+    verify_agent_token,
+)
+
+
+def _unauthorized():
+    resp = jsonify(success=False, error='Unauthorized')
+    resp.status_code = 401
+    resp.headers['Cache-Control'] = 'private, no-store'
+    return resp
+
+
+def _json_resp(payload: dict, status_code: int = 200):
+    resp = jsonify(payload)
+    resp.status_code = status_code
+    resp.headers['Cache-Control'] = 'private, no-store'
+    return resp
+
+
+def _check_auth():
+    return verify_agent_token(request.headers.get('Authorization', ''))
+
+
+@api_bp.route('/agent/briefing', methods=['GET'])
+@rate_limit(limit=60, window_sec=60)
+def api_agent_briefing():
+    if not _check_auth():
+        return _unauthorized()
+    return _json_resp({'success': True, 'data': compute_revenue_briefing()})
+
+
+@api_bp.route('/agent/quote/calculate', methods=['POST'])
+@rate_limit(limit=60, window_sec=60)
+def api_agent_quote_calculate():
+    if not _check_auth():
+        return _unauthorized()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _json_resp({'success': False, 'error': 'Payload phải là JSON object.'}, 400)
+    return _json_resp({'success': True, 'data': preview_smart_quote(data)})
+
+
+@api_bp.route('/agent/quote/create', methods=['POST'])
+@rate_limit(limit=30, window_sec=60)
+def api_agent_quote_create():
+    if not _check_auth():
+        return _unauthorized()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _json_resp({'success': False, 'error': 'Payload phải là JSON object.'}, 400)
+    actor = str(data.get('actor') or 'agent:sales')[:60]
+    res = agent_create_quote(data, actor=actor, force_execute=False)
+    code = 200 if res.get('success') else 400
+    return _json_resp(res, code)
+
+
+@api_bp.route('/agent/quote/<quote_id>/update', methods=['POST'])
+@rate_limit(limit=40, window_sec=60)
+def api_agent_quote_update(quote_id):
+    if not _check_auth():
+        return _unauthorized()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _json_resp({'success': False, 'error': 'Payload phải là JSON object.'}, 400)
+    actor = str(data.get('actor') or 'agent:sales')[:60]
+    res = agent_update_quote(quote_id, data, actor=actor)
+    return _json_resp(res, 200 if res.get('success') else 400)
+
+
+@api_bp.route('/agent/order/convert', methods=['POST'])
+@rate_limit(limit=30, window_sec=60)
+def api_agent_order_convert():
+    if not _check_auth():
+        return _unauthorized()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not data.get('quote_id'):
+        return _json_resp({'success': False, 'error': 'Thiếu quote_id.'}, 400)
+    actor = str(data.get('actor') or 'agent:sales')[:60]
+    res = agent_convert_quote_to_order(str(data['quote_id']).strip(), actor=actor)
+    return _json_resp(res, 200 if res.get('success') else 400)
+
+
+@api_bp.route('/agent/sales/run', methods=['POST'])
+@rate_limit(limit=20, window_sec=60)
+def api_agent_sales_run():
+    if not _check_auth():
+        return _unauthorized()
+    data = request.get_json(silent=True) or {}
+    actor = str(data.get('actor') or 'agent:sales')[:60]
+    try:
+        limit = max(1, min(25, int(data.get('max_quotes', 10))))
+    except (TypeError, ValueError):
+        limit = 10
+    return _json_resp(run_sales_cskh_sprint(actor=actor, max_quotes=limit))
+
+
+@api_bp.route('/agent/ops/reconcile', methods=['POST'])
+@rate_limit(limit=20, window_sec=60)
+def api_agent_ops_reconcile():
+    if not _check_auth():
+        return _unauthorized()
+    data = request.get_json(silent=True) or {}
+    actor = str(data.get('actor') or 'agent:ops')[:60]
+    return _json_resp(run_margin_ops_sprint(actor=actor))
+
+
+@api_bp.route('/agent/quote/pdf', methods=['POST'])
+@rate_limit(limit=30, window_sec=60)
+def api_agent_quote_pdf():
+    from flask import Response
+    from backend.services.quote_pdf import generate_quote_pdf_bytes
+
+    if not _check_auth():
+        return _unauthorized()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _json_resp({'success': False, 'error': 'Payload phải là JSON object.'}, 400)
+
+    # Auto-price any item that omitted unit_price/total_price using TAGLUXE's real DB pricing
+    if isinstance(data.get('items'), list):
+        enriched_items = []
+        for it in data['items']:
+            item_copy = dict(it)
+            if not item_copy.get('unit_price') and not item_copy.get('total_price') and item_copy.get('category'):
+                prev = preview_smart_quote({
+                    'category': item_copy.get('category'),
+                    'quantity': item_copy.get('quantity', 100),
+                    'width': item_copy.get('width', '2.0'),
+                    'include_vat': False,
+                })
+                item_copy['unit_price'] = prev['pricing']['unit_price']
+                item_copy['total_price'] = prev['pricing']['total_price']
+                item_copy.setdefault('name', prev['pricing']['category'])
+            enriched_items.append(item_copy)
+        data = dict(data, items=enriched_items)
+
+    try:
+        pdf_bytes, filename = generate_quote_pdf_bytes(data)
+    except ValueError as exc:
+        return _json_resp({'success': False, 'error': str(exc)}, 400)
+
+    resp = Response(pdf_bytes, mimetype='application/pdf')
+    resp.headers['Content-Disposition'] = f'attachment; filename="{filename}"'
+    resp.headers['Cache-Control'] = 'private, no-store'
+    return resp
+
+
+@api_bp.route('/agent/quote/<quote_id>/pdf', methods=['GET'])
+@rate_limit(limit=30, window_sec=60)
+def api_agent_quote_id_pdf(quote_id):
+    from flask import Response
+    from backend.database import db
+    from backend.models import CustomerProfile, Quote
+    from backend.services.quote_pdf import generate_quote_pdf_from_model
+
+    if not _check_auth():
+        return _unauthorized()
+    quote = db.session.get(Quote, quote_id)
+    if not quote:
+        return _json_resp({'success': False, 'error': 'Không tìm thấy báo giá.'}, 404)
+    profile = db.session.get(CustomerProfile, quote.phone) if quote.phone else None
+    overrides = {
+        k: request.args.get(k, '').strip()
+        for k in ('recipient', 'delivery_address', 'lead_time')
+        if request.args.get(k)
+    }
+    pdf_bytes, filename = generate_quote_pdf_from_model(quote, customer_profile=profile, overrides=overrides)
+    resp = Response(pdf_bytes, mimetype='application/pdf')
+    resp.headers['Content-Disposition'] = f'attachment; filename="{filename}"'
+    resp.headers['Cache-Control'] = 'private, no-store'
+    return resp
+

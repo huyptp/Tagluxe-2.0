@@ -1,0 +1,64 @@
+name: TAGLUXE AI Company Revenue Schedules
+
+on:
+  schedule:
+    # 08:30 ICT (UTC+7) Mon-Sat -> 01:30 UTC Mon-Sat: Morning Sale & CSKH Sprint
+    - cron: '30 1 * * 1-6'
+    # 15:30 ICT (UTC+7) Mon-Fri -> 08:30 UTC Mon-Fri: Afternoon Hot-Lead Closing Push
+    - cron: '30 8 * * 1-5'
+    # 20:00 ICT (UTC+7) Sunday -> 13:00 UTC Sunday: Weekly Margin & Ops Reconciliation
+    - cron: '0 13 * * 0'
+  workflow_dispatch:
+    inputs:
+      department:
+        description: 'Phòng ban chạy (sales | ops | all)'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - sales
+          - ops
+
+jobs:
+  run-ai-company:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run TAGLUXE AI Revenue Agents
+        env:
+          TAGLUXE_AGENT_TOKEN: ${{ secrets.TAGLUXE_AGENT_TOKEN }}
+          SITE_URL: ${{ vars.TAGLUXE_SITE_URL || 'https://tagluxe.store' }}
+          EVENT_CRON: ${{ github.event.schedule }}
+          MANUAL_DEPT: ${{ inputs.department }}
+        run: |
+          if [ -z "$TAGLUXE_AGENT_TOKEN" ]; then
+            echo "::notice::Chưa cấu hình GitHub Secret TAGLUXE_AGENT_TOKEN (lấy tại ${SITE_URL}/admin/ai-company). Bỏ qua lượt chạy."
+            exit 0
+          fi
+
+          DEPT="$MANUAL_DEPT"
+          if [ -z "$DEPT" ]; then
+            if [ "$EVENT_CRON" = "0 13 * * 0" ]; then
+              DEPT="all"
+            else
+              DEPT="sales"
+            fi
+          fi
+
+          if [ "$DEPT" = "sales" ] || [ "$DEPT" = "all" ]; then
+            echo "Running Sale & CSKH Sprint..."
+            curl -fsS -X POST "${SITE_URL}/api/agent/sales/run" \
+              -H "Authorization: Bearer ${TAGLUXE_AGENT_TOKEN}" \
+              -H "Content-Type: application/json" \
+              -d '{"actor":"cron:github-sales","max_quotes":20}'
+            echo ""
+          fi
+
+          if [ "$DEPT" = "ops" ] || [ "$DEPT" = "all" ]; then
+            echo "Running Ops & Margin Reconciliation..."
+            curl -fsS -X POST "${SITE_URL}/api/agent/ops/reconcile" \
+              -H "Authorization: Bearer ${TAGLUXE_AGENT_TOKEN}" \
+              -H "Content-Type: application/json" \
+              -d '{"actor":"cron:github-ops"}'
+            echo ""
+          fi

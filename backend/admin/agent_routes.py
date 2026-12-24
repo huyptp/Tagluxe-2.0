@@ -1,0 +1,262 @@
+"""Owner-only Admin Control Room for the TAGLUXE AI Revenue Company."""
+import os
+from flask import abort, flash, jsonify, redirect, render_template, request, session, url_for
+from backend.models import AgentActionLog
+from backend.admin.routes import admin_bp, login_required, record_audit, validate_csrf
+from backend.services.agent_company import (
+    AGENT_ROLES,
+    agent_create_quote,
+    compute_revenue_briefing,
+    get_company_config,
+    get_or_create_agent_token,
+    preview_smart_quote,
+    resolve_agent_action,
+    rotate_agent_token,
+    run_margin_ops_sprint,
+    run_sales_cskh_sprint,
+    save_company_config,
+)
+
+
+@admin_bp.route('/ai-company')
+@login_required
+def admin_ai_company():
+    briefing = compute_revenue_briefing()
+    cfg = briefing['config']
+    pending_actions = AgentActionLog.query.filter_by(status='pending_approval').order_by(AgentActionLog.created_at.desc()).limit(25).all()
+    recent_logs = AgentActionLog.query.order_by(AgentActionLog.created_at.desc()).limit(30).all()
+    agent_token = get_or_create_agent_token()
+    token_from_env = bool((os.environ.get('TAGLUXE_AGENT_TOKEN') or '').strip())
+
+    return render_template(
+        'admin/ai_company.html',
+        page_title='Công ty AI · Doanh thu TAGLUXE',
+        briefing=briefing,
+        cfg=cfg,
+        agent_roles=AGENT_ROLES,
+        pending_actions=pending_actions,
+        recent_logs=recent_logs,
+        agent_token=agent_token,
+        token_from_env=token_from_env,
+        site_origin_url=request.url_root.rstrip('/'),
+    )
+
+
+@admin_bp.route('/ai-company/config', methods=['POST'])
+@login_required
+def admin_ai_company_config():
+    if not validate_csrf():
+        abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
+
+    form_data = {
+        'monthly_revenue_target': request.form.get('monthly_revenue_target'),
+        'max_auto_order_value': request.form.get('max_auto_order_value'),
+        'max_auto_discount_pct': request.form.get('max_auto_discount_pct'),
+        'min_gross_margin_pct': request.form.get('min_gross_margin_pct'),
+        'gemini_model': request.form.get('gemini_model', 'gemini-2.5-flash'),
+        'company_enabled': request.form.get('company_enabled') == '1',
+        'auto_create_quotes': request.form.get('auto_create_quotes') == '1',
+        'auto_update_status': request.form.get('auto_update_status') == '1',
+        'auto_recalc_batches': request.form.get('auto_recalc_batches') == '1',
+        'auto_send_email': request.form.get('auto_send_email') == '1',
+    }
+    cfg = save_company_config(form_data)
+    record_audit(
+        'update_ai_company_config',
+        'setting',
+        'agent_company_config',
+        f'Cập nhật mục tiêu {cfg["monthly_revenue_target"]:,} đ · ngưỡng tự động {cfg["max_auto_order_value"]:,} đ',
+    )
+    flash('Đã lưu cấu hình mục tiêu doanh thu và giới hạn an toàn cho Công ty AI.', 'success')
+    return redirect(url_for('admin.admin_ai_company'))
+
+
+@admin_bp.route('/ai-company/run', methods=['POST'])
+@login_required
+def admin_ai_company_run():
+    if not validate_csrf():
+        abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
+
+    dept = (request.form.get('department') or 'sales').strip()
+    actor = f'agent:{dept}'
+    if dept == 'sales':
+        res = run_sales_cskh_sprint(actor=actor)
+        if res.get('success'):
+            flash(
+                f'Phòng Sale & CSKH đã chạy xong ({res.get("ai_engine", "rule")}): xử lý {res["processed_count"]} báo giá mới '
+                f'({res["auto_executed"]} tự động, {res["pending_approval"]} chờ duyệt) · {res["due_followups_count"]} lịch chăm sóc.',
+                'success',
+            )
+        else:
+            flash(res.get('message', 'Không thể chạy Phòng Sale & CSKH.'), 'error')
+    elif dept == 'ops':
+        res = run_margin_ops_sprint(actor=actor)
+        if res.get('success'):
+            flash(
+                f'Phòng Xưởng & Biên lãi đã đối soát tháng {res["month"]}: cập nhật {res["updated_orders"]} đơn · '
+                f'{res["missing_mockups_count"]} thiếu mockup · {res["low_margin_count"]} biên lãi thấp.',
+                'success',
+            )
+        else:
+            flash(res.get('message', 'Không thể chạy Phòng Xưởng & Biên lãi.'), 'error')
+    else:
+        s_res = run_sales_cskh_sprint(actor='agent:ceo')
+        o_res = run_margin_ops_sprint(actor='agent:ceo')
+        if s_res.get('success') and o_res.get('success'):
+            flash(
+                f'CEO đã điều phối toàn công ty: xử lý {s_res["processed_count"]} báo giá mới & cập nhật {o_res["updated_orders"]} đơn cụm tuần.',
+                'success',
+            )
+        else:
+            flash(s_res.get('message') or o_res.get('message') or 'Công ty AI đang tạm dừng.', 'error')
+    return redirect(url_for('admin.admin_ai_company'))
+
+
+@admin_bp.route('/ai-company/quote-preview', methods=['POST'])
+@login_required
+def admin_ai_company_quote_preview():
+    if not validate_csrf():
+        return jsonify(success=False, error='Phiên làm việc đã hết hạn.'), 400
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        data = request.form.to_dict()
+    return jsonify(success=True, data=preview_smart_quote(data))
+
+
+@admin_bp.route('/ai-company/quote-create', methods=['POST'])
+@login_required
+def admin_ai_company_quote_create():
+    if not validate_csrf():
+        abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
+
+    raw_notes = (request.form.get('notes') or request.form.get('item_description') or '').strip()
+    delivery_addr = (request.form.get('delivery_address') or '').strip()
+    combined_notes = raw_notes
+    if delivery_addr:
+        combined_notes = f'{combined_notes}\nĐịa chỉ nhận: {delivery_addr}'.strip()
+    data = {
+        'customer_name': request.form.get('customer_name', ''),
+        'phone': request.form.get('phone', ''),
+        'company': request.form.get('company', ''),
+        'email': request.form.get('email', ''),
+        'category': request.form.get('category', 'lanyard'),
+        'quantity': request.form.get('quantity', '50'),
+        'width': request.form.get('width', '2.0'),
+        'include_vat': request.form.get('include_vat') == '1',
+        'discount_pct': request.form.get('discount_pct', '0'),
+        'notes': combined_notes,
+    }
+    force_exec = request.form.get('force_execute') == '1'
+    actor = f'agent:sales({session.get("admin_username", "admin")})'
+    res = agent_create_quote(data, actor=actor, force_execute=force_exec)
+    if res.get('success'):
+        flash(res.get('message', 'Đã xử lý tạo báo giá tự động.'), 'success')
+    else:
+        flash(res.get('error', 'Không thể tạo báo giá.'), 'error')
+    return redirect(url_for('admin.admin_ai_company'))
+
+
+@admin_bp.route('/ai-company/actions/<int:action_id>/resolve', methods=['POST'])
+@login_required
+def admin_ai_company_resolve(action_id):
+    if not validate_csrf():
+        abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
+
+    decision = 'approve' if request.form.get('decision') == 'approve' else 'reject'
+    res = resolve_agent_action(action_id, decision, actor=session.get('admin_username', 'admin'))
+    if res.get('success'):
+        flash(res.get('message', 'Đã xử lý đề xuất.'), 'success')
+    else:
+        flash(res.get('error', 'Không thể xử lý đề xuất.'), 'error')
+    return redirect(url_for('admin.admin_ai_company'))
+
+
+@admin_bp.route('/ai-company/quote-pdf', methods=['POST'])
+@login_required
+def admin_ai_company_quote_pdf():
+    from flask import Response
+    from backend.services.quote_pdf import _default_item_description, generate_quote_pdf_bytes
+
+    if not validate_csrf():
+        abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
+
+    company = (request.form.get('company') or '').strip()
+    customer_name = (request.form.get('customer_name') or '').strip()
+    recipient = company or customer_name or 'QUÝ KHÁCH HÀNG'
+    cat = (request.form.get('category') or 'lanyard').strip()
+    width = (request.form.get('width') or '2.0').strip()
+    include_vat = request.form.get('include_vat') == '1'
+    notes = (request.form.get('notes') or '').strip()
+    delivery_address = (request.form.get('delivery_address') or '').strip()
+    raw_desc = (request.form.get('item_description') or '').strip()
+    try:
+        qty = max(1, int(request.form.get('quantity') or 100))
+    except (TypeError, ValueError):
+        qty = 100
+    try:
+        discount_pct = max(0, min(50, int(request.form.get('discount_pct') or 0)))
+    except (TypeError, ValueError):
+        discount_pct = 0
+    raw_custom_unit = (request.form.get('custom_unit_price') or '').replace('.', '').replace(',', '').strip()
+    custom_unit = int(raw_custom_unit) if raw_custom_unit.isdigit() and int(raw_custom_unit) > 0 else 0
+
+    cat_names = {
+        'lanyard': 'Dây đeo thẻ',
+        'combo': 'Combo dây đeo + thẻ/bao',
+        'holder': 'Bao đựng thẻ ABS',
+        'pvc': 'Thẻ nhựa PVC',
+    }
+    if custom_unit > 0:
+        item_name = cat_names.get(cat, cat)
+        unit_price = custom_unit
+        line_total = custom_unit * qty
+    else:
+        prev = preview_smart_quote({
+            'customer_name': recipient,
+            'category': cat,
+            'quantity': qty,
+            'width': width,
+            'include_vat': False,
+            'discount_pct': 0,
+        })
+        item_name = prev['pricing'].get('category') or cat_names.get(cat, 'Dây đeo thẻ')
+        unit_price = int(prev['pricing'].get('unit_price') or 0)
+        line_total = int(prev['pricing'].get('total_price') or (unit_price * qty))
+
+    desc_lines = raw_desc if raw_desc else _default_item_description(cat, width=width, notes=notes)
+    spec = {
+        'recipient': recipient,
+        'delivery_address': delivery_address,
+        'include_vat': include_vat,
+        'vat_rate': 8,
+        'discount_pct': discount_pct,
+        'items': [{
+            'name': item_name,
+            'unit': 'Bộ' if cat == 'combo' else 'Cái',
+            'quantity': qty,
+            'unit_price': unit_price,
+            'total_price': line_total,
+            'description': desc_lines,
+        }],
+    }
+    pdf_bytes, filename = generate_quote_pdf_bytes(spec)
+    record_audit('export_ai_quote_pdf', 'quote_pdf', recipient[:64], f'Xuất PDF báo giá mẫu Đức Anh: {recipient} ({qty} {item_name})')
+    resp = Response(pdf_bytes, mimetype='application/pdf')
+    resp.headers['Content-Disposition'] = f'attachment; filename="{filename}"'
+    resp.headers['Cache-Control'] = 'private, no-store'
+    return resp
+
+
+@admin_bp.route('/ai-company/rotate-token', methods=['POST'])
+@login_required
+def admin_ai_company_rotate_token():
+    if not validate_csrf():
+        abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
+    if (os.environ.get('TAGLUXE_AGENT_TOKEN') or '').strip():
+        flash('Token đang được khóa qua biến môi trường TAGLUXE_AGENT_TOKEN trên Render.', 'error')
+        return redirect(url_for('admin.admin_ai_company'))
+    rotate_agent_token()
+    record_audit('rotate_agent_token', 'setting', '_agent_company_token', 'Xoay vòng TAGLUXE Agent API Token')
+    flash('Đã tạo mã Agent API Token mới (mã cũ đã bị thu hồi ngay lập tức).', 'success')
+    return redirect(url_for('admin.admin_ai_company'))
+

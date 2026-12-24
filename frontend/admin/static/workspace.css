@@ -4628,6 +4628,651 @@ body.admin-auth :focus-visible {
 }
 
 /* ==========================================================================
+   11E. AI REVENUE COMPANY CONTROL ROOM (Liquid Glass HQ)
+   ========================================================================== */
+.admin-app .ai-hq-hero {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 26px 28px;
+  margin-bottom: 18px;
+  border-radius: 24px;
+  background:
+    radial-gradient(540px circle at 92% 12%, rgba(52, 211, 153, 0.22), transparent 60%),
+    radial-gradient(420px circle at 10% 100%, rgba(94, 234, 212, 0.14), transparent 58%),
+    linear-gradient(132deg, #0B2018 0%, #13392A 54%, #0E291F 100%);
+  color: #F4FBF7;
+  border: 1px solid rgba(167, 243, 208, 0.22);
+  box-shadow: var(--ad-spec-dark), 0 24px 56px rgba(6, 20, 14, 0.24);
+  overflow: hidden;
+}
+
+.admin-app .ai-hq-hero-main {
+  flex: 1 1 560px;
+  min-width: 0;
+}
+
+.admin-app .ai-hq-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.admin-app .ai-pill-dark,
+.admin-app .ai-pill-status,
+.admin-app .ai-pill-brain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.09);
+  color: #E8F8F0;
+  backdrop-filter: blur(12px);
+}
+
+.admin-app .ai-pill-dark svg {
+  width: 14px;
+  height: 14px;
+  color: #5EEAD4;
+}
+
+.admin-app .ai-pill-status.is-live {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #A7F3D0;
+}
+
+.admin-app .ai-pill-status.is-paused {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(251, 191, 36, 0.4);
+  color: #FDE68A;
+}
+
+.admin-app .ai-pill-brain {
+  background: rgba(94, 234, 212, 0.12);
+  border-color: rgba(94, 234, 212, 0.28);
+  color: #CCFBF1;
+}
+
+.admin-app .ai-hq-hero h1 {
+  margin: 0 0 8px;
+  font-size: clamp(24px, 2.5vw, 31px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.18;
+  color: #FFFFFF;
+}
+
+.admin-app .ai-hq-hero p {
+  margin: 0 0 18px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: rgba(232, 248, 240, 0.82);
+  max-width: 720px;
+}
+
+.admin-app .ai-revenue-meter {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(7, 17, 13, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  backdrop-filter: blur(14px);
+}
+
+.admin-app .ai-revenue-meter-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: rgba(232, 248, 240, 0.88);
+  margin-bottom: 9px;
+}
+
+.admin-app .ai-revenue-meter-head strong {
+  color: #FFFFFF;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-app .ai-revenue-pct {
+  font-size: 18px;
+  font-weight: 800;
+  color: #5EEAD4 !important;
+}
+
+.admin-app .ai-revenue-track {
+  height: 10px;
+  width: 100%;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+
+.admin-app .ai-revenue-fill {
+  height: 100%;
+  min-width: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #34D399 0%, #5EEAD4 100%);
+  box-shadow: 0 0 14px rgba(94, 234, 212, 0.55);
+  transition: width 0.45s var(--ad-spring);
+}
+
+.admin-app .ai-revenue-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 12px;
+  color: rgba(212, 237, 224, 0.8);
+}
+
+.admin-app .ai-revenue-sub strong {
+  color: #FFFFFF;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-app .ai-hq-hero-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 0 0 220px;
+  align-self: stretch;
+  justify-content: center;
+}
+
+.admin-app .ai-hq-hero-actions .btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.admin-app .ai-hq-hero-actions .btn-primary {
+  background: linear-gradient(135deg, #34D399 0%, #10B981 100%);
+  color: #052016;
+  border: 1px solid rgba(167, 243, 208, 0.72);
+  font-weight: 800;
+  box-shadow: 0 10px 24px rgba(16, 185, 129, 0.34);
+}
+
+.admin-app .ai-hq-hero-actions .btn-primary:hover {
+  background: linear-gradient(135deg, #6EE7B7 0%, #34D399 100%);
+  color: #041A12;
+}
+
+.admin-app .ai-hq-hero-actions .btn-secondary {
+  background: rgba(255, 255, 255, 0.11);
+  color: #F4FBF7;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(12px);
+}
+
+.admin-app .ai-hq-hero-actions .btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.2);
+  color: #FFFFFF;
+}
+
+/* 4-Department Org Chart */
+.admin-app .ai-org-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.admin-app .ai-agent-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px;
+  margin: 0;
+}
+
+.admin-app .ai-agent-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-app .ai-agent-head h3 {
+  margin: 0 0 2px;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--ad-ink);
+  line-height: 1.25;
+}
+
+.admin-app .ai-agent-head code {
+  display: inline-block;
+  white-space: nowrap;
+  font-size: 10.5px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(14, 30, 22, 0.06);
+  color: var(--ad-muted);
+}
+
+.admin-app .ai-agent-icon {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: var(--ad-spec-light), 0 6px 14px rgba(10, 24, 18, 0.08);
+}
+
+.admin-app .ai-agent-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+.admin-app .ai-agent-icon.is-ceo {
+  background: linear-gradient(135deg, #FEF3C7 0%, #FDE68A 100%);
+  color: #92400E;
+}
+
+.admin-app .ai-agent-icon.is-sales {
+  background: linear-gradient(135deg, #D1FAE5 0%, #A7F3D0 100%);
+  color: #065F46;
+}
+
+.admin-app .ai-agent-icon.is-cskh {
+  background: linear-gradient(135deg, #E0F2FE 0%, #BAE6FD 100%);
+  color: #075985;
+}
+
+.admin-app .ai-agent-icon.is-ops {
+  background: linear-gradient(135deg, #EDE9FE 0%, #DDD6FE 100%);
+  color: #5B21B6;
+}
+
+.admin-app .ai-agent-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ad-ink-soft);
+}
+
+.admin-app .ai-agent-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ad-border-inner);
+  flex-wrap: wrap;
+}
+
+/* Main Workspace Two-Column Split */
+.admin-app .ai-two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, 0.98fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.admin-app .ai-two-col > .admin-card,
+.admin-app .ai-side-stack > .admin-card {
+  margin: 0;
+}
+
+.admin-app .ai-side-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+/* Auto-Quote Form & Live Preview */
+.admin-app .ai-quote-spec-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.admin-app .ai-quote-flags {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding-bottom: 8px;
+}
+
+.admin-app .ai-preview-box {
+  margin-top: 14px;
+  padding: 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid var(--ad-accent-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+.admin-app .ai-preview-box[hidden] {
+  display: none !important;
+}
+
+.admin-app .ai-preview-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.admin-app .ai-preview-stat {
+  padding: 12px 13px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid var(--ad-border-inner);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.admin-app .ai-preview-stat span {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ad-muted);
+}
+
+.admin-app .ai-preview-stat strong {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ad-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-app .ai-preview-stat small {
+  font-size: 11.5px;
+  color: var(--ad-ink-soft);
+  line-height: 1.35;
+}
+
+.admin-app .ai-preview-upsells {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.admin-app .ai-upsell-chip {
+  padding: 11px 13px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, rgba(209, 250, 229, 0.72) 0%, rgba(236, 253, 245, 0.86) 100%);
+  border: 1px solid rgba(16, 185, 129, 0.32);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.admin-app .ai-upsell-chip strong {
+  font-size: 13px;
+  color: #065F46;
+}
+
+.admin-app .ai-upsell-chip span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ad-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-app .ai-upsell-chip small {
+  font-size: 11.5px;
+  color: var(--ad-ink-soft);
+  line-height: 1.4;
+}
+
+.admin-app .ai-script-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.admin-app .ai-script-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.admin-app .ai-script-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.admin-app .ai-script-head strong {
+  font-size: 12.5px;
+  color: var(--ad-ink);
+}
+
+.admin-app .ai-script-card textarea {
+  font-size: 12.5px;
+  line-height: 1.5;
+  resize: vertical;
+  background: rgba(255, 255, 255, 0.88);
+}
+
+/* 1-Tap Approval Queue */
+.admin-app .ai-approval-list {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.admin-app .ai-approval-item {
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: var(--ad-warning-bg);
+  border: 1px solid var(--ad-warning-border);
+}
+
+.admin-app .ai-approval-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.admin-app .ai-approval-top strong {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ad-ink);
+}
+
+.admin-app .ai-approval-summary {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ad-ink);
+  line-height: 1.45;
+}
+
+.admin-app .ai-reason-list {
+  margin: 6px 0 0 18px;
+  padding: 0;
+  font-size: 12px;
+  color: var(--ad-warning);
+}
+
+.admin-app .ai-approval-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+.admin-app .ai-empty-clean {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: var(--ad-accent-soft);
+  border: 1px solid var(--ad-accent-line);
+  color: var(--ad-accent);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.admin-app .ai-empty-clean svg {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+}
+
+/* Hot Leads List */
+.admin-app .ai-lead-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-app .ai-lead-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.58);
+  border: 1px solid var(--ad-border-inner);
+  text-decoration: none;
+  color: var(--ad-ink);
+  transition: transform 0.16s var(--ad-spring), background 0.16s ease, border-color 0.16s ease;
+}
+
+.admin-app .ai-lead-row:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.88);
+  border-color: var(--ad-accent-line);
+}
+
+.admin-app .ai-tier-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.admin-app .ai-tier-tag.is-hot {
+  background: rgba(239, 68, 68, 0.14);
+  color: #B42318;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+.admin-app .ai-tier-tag.is-warm {
+  background: rgba(245, 158, 11, 0.16);
+  color: #92400E;
+  border: 1px solid rgba(245, 158, 11, 0.32);
+}
+
+.admin-app .ai-tier-tag.is-cold {
+  background: rgba(100, 116, 139, 0.14);
+  color: #334155;
+  border: 1px solid rgba(100, 116, 139, 0.28);
+}
+
+/* Guardrails & Token Bridge */
+.admin-app .ai-toggles-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid var(--ad-border-inner);
+}
+
+.admin-app .ai-token-box {
+  padding: 14px;
+  border-radius: 15px;
+  background: rgba(11, 18, 15, 0.055);
+  border: 1px solid var(--ad-border-inner);
+  margin-bottom: 14px;
+}
+
+.admin-app .ai-token-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-app .ai-token-row .form-control {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+}
+
+.admin-app .ai-token-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+  font-size: 12px;
+  color: var(--ad-muted);
+}
+
+.admin-app .ai-token-meta code {
+  word-break: break-all;
+}
+
+.admin-app .btn-link-subtle {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--ad-danger);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.admin-app .ai-endpoint-list {
+  font-size: 12.5px;
+  color: var(--ad-ink-soft);
+}
+
+.admin-app .ai-endpoint-list ul {
+  margin: 8px 0 0 18px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-app .ai-endpoint-list code {
+  font-size: 11.5px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(14, 30, 22, 0.07);
+  color: var(--ad-ink);
+}
+
+/* ==========================================================================
    12. RESPONSIVE BREAKPOINTS
    ========================================================================== */
 @media (min-width: 1680px) {
@@ -4649,6 +5294,8 @@ body.admin-auth :focus-visible {
   .admin-app .exec-detail-row { grid-template-columns: minmax(0, 1fr); }
   .admin-app .batch-control-deck { grid-template-columns: 1fr; }
   .admin-app .order-composer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-app .ai-org-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-app .ai-quote-spec-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 1150px) {
@@ -4659,6 +5306,11 @@ body.admin-auth :focus-visible {
   .admin-app .customer-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .admin-app .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
   .admin-app .tier-config-grid { grid-template-columns: 1fr; }
+  .admin-app .ai-two-col { grid-template-columns: minmax(0, 1fr); }
+  .admin-app .ai-hq-hero { flex-direction: column; }
+  .admin-app .ai-hq-hero-actions { width: 100%; flex: none; flex-direction: row; flex-wrap: wrap; }
+  .admin-app .ai-hq-hero-actions > form,
+  .admin-app .ai-hq-hero-actions > a { flex: 1 1 180px; }
   .crm-quote-preview { grid-template-columns: 1fr 1fr; }
   .crm-quote-actions { grid-column: 1 / -1; }
   .crm-quote-actions form { max-width: 420px; }
@@ -4722,6 +5374,14 @@ body.admin-auth :focus-visible {
   .admin-app .bulk-toolbar select { font-size: 16px; min-height: 44px; }
 
   .admin-app .admin-card { padding: 18px 15px; border-radius: 18px; }
+  .admin-app .ai-hq-hero { padding: 18px 16px; border-radius: 20px; }
+  .admin-app .ai-org-grid,
+  .admin-app .ai-preview-summary,
+  .admin-app .ai-preview-upsells,
+  .admin-app .ai-script-grid,
+  .admin-app .ai-toggles-grid { grid-template-columns: 1fr; }
+  .admin-app .ai-token-row { flex-wrap: wrap; }
+  .admin-app .ai-token-row .form-control { flex: 1 1 100%; }
   .admin-app .sales-shortcuts { padding: 16px; gap: 14px; flex-wrap: wrap; border-radius: 18px; }
   .admin-app .sales-shortcuts > div { flex-basis: 100%; }
   .admin-app .sales-shortcuts > .btn { width: 100%; }
@@ -4809,6 +5469,9 @@ body.admin-auth :focus-visible {
     grid-template-columns: 1fr;
   }
   .admin-app .cluster-cards-grid {
+    grid-template-columns: 1fr;
+  }
+  .admin-app .ai-quote-spec-grid {
     grid-template-columns: 1fr;
   }
 }
