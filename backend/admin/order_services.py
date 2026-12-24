@@ -330,3 +330,34 @@ def get_grouped_supplier_tiers():
         if t.category in grouped:
             grouped[t.category].append(t)
     return grouped
+
+
+def available_order_months(selected_ym: str):
+    """Returns sorted list of monthly archive pages containing orders, always including current & selected month."""
+    today = local_today()
+    current_ym = f'{today.year:04d}-{today.month:02d}'
+
+    rows = db.session.query(
+        func.substr(CustomerOrder.batch_key, 1, 7).label('ym'),
+        func.coalesce(func.sum(case((CustomerOrder.order_status != 'Đã hủy', 1), else_=0)), 0).label('cnt'),
+        func.coalesce(func.sum(case((CustomerOrder.order_status != 'Đã hủy', CustomerOrder.quantity), else_=0)), 0).label('qty'),
+        func.coalesce(func.sum(case((CustomerOrder.order_status != 'Đã hủy', CustomerOrder.cost_total), else_=0)), 0).label('cost'),
+    ).group_by(func.substr(CustomerOrder.batch_key, 1, 7)).all()
+
+    by_ym = {}
+    for ym, cnt, qty, cost in rows:
+        if ym and re.match(r'^\d{4}-\d{2}$', ym):
+            by_ym[ym] = {'ym': ym, 'count': int(cnt or 0), 'qty': int(qty or 0), 'cost': int(cost or 0)}
+
+    for must_have in (current_ym, selected_ym):
+        if must_have and re.match(r'^\d{4}-\d{2}$', must_have) and must_have not in by_ym:
+            by_ym[must_have] = {'ym': must_have, 'count': 0, 'qty': 0, 'cost': 0}
+
+    result = []
+    for ym in sorted(by_ym.keys(), reverse=True):
+        y, mo = ym.split('-')
+        item = by_ym[ym]
+        item['label'] = f'Tháng {int(mo):02d}/{y}'
+        item['is_current'] = (ym == current_ym)
+        result.append(item)
+    return result

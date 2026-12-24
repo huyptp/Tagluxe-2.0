@@ -32,9 +32,9 @@
     <p>Tiền nhập NCC kỳ này: <strong style="color:#5EEAD4">{{ '{:,.0f}'.format(b.cost_total) }} đ</strong> (chưa TT: {{ '{:,.0f}'.format(b.cost_unpaid) }} đ) · Lãi gộp ước tính: <strong style="color:#FFFFFF">{{ '{:,.0f}'.format(b.profit_total) }} đ</strong></p>
   </div>
   {% if admin_can('admin.admin_supplier_batches') %}
-  <a class="btn btn-primary" href="{{ url_for('admin.admin_supplier_batches', month=b.year_month, batch=b.batch_key) }}">
+  <a class="btn btn-primary" href="{{ url_for('admin.admin_supplier_batches', month=b.year_month) }}#cluster-{{ b.batch_key }}">
     <i data-lucide="calculator" aria-hidden="true"></i>
-    <span>Mở cụm &amp; xuất Excel</span>
+    <span>Mở trang tháng &amp; xuất Excel</span>
   </a>
   {% endif %}
   <a class="shortcut-link" href="{{ url_for('admin.admin_customers', view='due') }}">

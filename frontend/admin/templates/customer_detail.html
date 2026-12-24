@@ -209,12 +209,13 @@
           </td>
           <td>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              {% set c_slot = o.batch_key[-1] if o.batch_key and o.batch_key.endswith(('C1','C2','C3','C4')) else '1' %}
               {% if admin_can('admin.admin_supplier_batches') %}
-              <a class="badge badge-neutral" href="{{ url_for('admin.admin_supplier_batches', month=o.batch_key[:7], batch=o.batch_key) }}" title="Mở đối soát cụm này">
+              <a class="badge cluster-badge cluster-c{{ c_slot }}" href="{{ url_for('admin.admin_supplier_batches', month=o.batch_key[:7]) }}#cluster-{{ o.batch_key }}" title="Mở trang đối soát tháng này">
                 {{ batch_label(o.batch_key, short=True) }}
               </a>
               {% else %}
-              <span class="badge badge-neutral">{{ batch_label(o.batch_key, short=True) }}</span>
+              <span class="badge cluster-badge cluster-c{{ c_slot }}">{{ batch_label(o.batch_key, short=True) }}</span>
               {% endif %}
               {% if o.manual_batch_override %}<span class="badge badge-neutral">Đổi cụm tay</span>{% endif %}
             </div>

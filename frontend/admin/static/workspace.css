@@ -2431,7 +2431,61 @@ body.admin-auth :focus-visible {
 .admin-app .order-profit-neg { color: var(--ad-danger); }
 .admin-app .is-cancelled-row { opacity: 0.56; }
 
-/* Weekly supplier batch switcher & control deck */
+/* Monthly archive bar & 4 color-coded cluster tokens */
+.admin-app .cluster-c1 {
+  --cl-accent: #10B981;
+  --cl-deep: #047857;
+  --cl-bg: rgba(16, 185, 129, 0.10);
+  --cl-bg-hover: rgba(16, 185, 129, 0.17);
+  --cl-band: rgba(16, 185, 129, 0.18);
+  --cl-sub: rgba(16, 185, 129, 0.15);
+  --cl-border: rgba(16, 185, 129, 0.34);
+}
+.admin-app .cluster-c2 {
+  --cl-accent: #0EA5E9;
+  --cl-deep: #0369A1;
+  --cl-bg: rgba(14, 165, 233, 0.10);
+  --cl-bg-hover: rgba(14, 165, 233, 0.17);
+  --cl-band: rgba(14, 165, 233, 0.18);
+  --cl-sub: rgba(14, 165, 233, 0.15);
+  --cl-border: rgba(14, 165, 233, 0.34);
+}
+.admin-app .cluster-c3 {
+  --cl-accent: #F59E0B;
+  --cl-deep: #B45309;
+  --cl-bg: rgba(245, 158, 11, 0.11);
+  --cl-bg-hover: rgba(245, 158, 11, 0.18);
+  --cl-band: rgba(245, 158, 11, 0.21);
+  --cl-sub: rgba(245, 158, 11, 0.16);
+  --cl-border: rgba(245, 158, 11, 0.38);
+}
+.admin-app .cluster-c4 {
+  --cl-accent: #F43F5E;
+  --cl-deep: #BE123C;
+  --cl-bg: rgba(244, 63, 94, 0.10);
+  --cl-bg-hover: rgba(244, 63, 94, 0.17);
+  --cl-band: rgba(244, 63, 94, 0.18);
+  --cl-sub: rgba(244, 63, 94, 0.14);
+  --cl-border: rgba(244, 63, 94, 0.34);
+}
+
+.admin-app .cluster-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--cl-accent, var(--ad-accent));
+  box-shadow: 0 0 0 3px var(--cl-bg, rgba(20, 83, 60, 0.14));
+  flex-shrink: 0;
+}
+
+.admin-app .cluster-badge {
+  background: var(--cl-band) !important;
+  color: var(--cl-deep) !important;
+  border: 1px solid var(--cl-border) !important;
+  font-weight: 800;
+}
+
 .admin-app .batch-period-bar {
   display: flex;
   align-items: center;
@@ -2439,6 +2493,13 @@ body.admin-auth :focus-visible {
   gap: 14px;
   flex-wrap: wrap;
   margin-bottom: 14px;
+}
+
+.admin-app .batch-view-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .admin-app .batch-month-nav {
@@ -2456,79 +2517,434 @@ body.admin-auth :focus-visible {
   border-radius: 999px;
 }
 
-.admin-app .batch-tabs-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
+/* Monthly archive pages strip */
+.admin-app .month-archive-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.76);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
-.admin-app .batch-tab-card {
+.admin-app .month-archive-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ad-ink-soft);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.admin-app .month-archive-label svg {
+  width: 15px;
+  height: 15px;
+  color: var(--ad-accent);
+}
+
+.admin-app .month-archive-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  min-width: 0;
+  flex: 1;
+  scrollbar-width: thin;
+}
+
+.admin-app .month-archive-pill {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 13px 15px;
-  border-radius: 16px;
+  gap: 2px;
+  padding: 8px 13px;
+  border-radius: 12px;
   text-decoration: none;
-  background: rgba(255, 255, 255, 0.56);
-  border: 1px solid rgba(255, 255, 255, 0.84);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.90), 0 4px 12px rgba(10, 24, 18, 0.05);
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.90);
   color: var(--ad-ink);
-  transition: background 0.2s, border-color 0.2s, transform 0.25s var(--ad-spring), box-shadow 0.25s ease;
+  box-shadow: inset 0 1px 0 #FFFFFF, 0 3px 10px rgba(10, 24, 18, 0.04);
+  transition: background 0.18s, transform 0.22s var(--ad-spring), box-shadow 0.22s ease;
 }
 
-.admin-app .batch-tab-card:hover {
-  background: rgba(255, 255, 255, 0.86);
-  transform: translateY(-2px);
+.admin-app .month-archive-pill:hover {
+  background: rgba(255, 255, 255, 0.95);
+  transform: translateY(-1px);
 }
 
-.admin-app .batch-tab-card.is-active {
+.admin-app .month-archive-pill.is-active {
   background: var(--ad-glass-dark);
   border-color: rgba(255, 255, 255, 0.22);
   color: #FFFFFF;
-  box-shadow: var(--ad-spec-dark), 0 14px 30px rgba(6, 16, 12, 0.24);
+  box-shadow: var(--ad-spec-dark), 0 10px 24px rgba(6, 16, 12, 0.22);
 }
 
-.admin-app .batch-tab-top {
+.admin-app .month-archive-pill-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.admin-app .month-archive-pill-top strong {
+  font-weight: 800;
+}
+
+.admin-app .month-now-tag {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.18);
+  color: #047857;
+}
+
+.admin-app .month-archive-pill.is-active .month-now-tag {
+  background: rgba(52, 211, 153, 0.24);
+  color: #A7F3D0;
+}
+
+.admin-app .month-archive-pill-meta {
+  font-size: 11px;
+  color: var(--ad-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-app .month-archive-pill.is-active .month-archive-pill-meta {
+  color: #B4C7BE;
+}
+
+/* 4 Colored Cluster Summary Cards */
+.admin-app .cluster-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.admin-app .cluster-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 13px 15px 13px 17px;
+  border-radius: 16px;
+  text-decoration: none;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.78) 0%, var(--cl-bg) 100%);
+  border: 1px solid var(--cl-border);
+  box-shadow: inset 4px 0 0 var(--cl-accent), inset 0 1px 0 rgba(255, 255, 255, 0.90), 0 4px 12px rgba(10, 24, 18, 0.05);
+  color: var(--ad-ink);
+  transition: background 0.2s, border-color 0.2s, opacity 0.2s, transform 0.25s var(--ad-spring), box-shadow 0.25s ease;
+}
+
+.admin-app .cluster-card:hover {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.90) 0%, var(--cl-bg-hover) 100%);
+  transform: translateY(-2px);
+  box-shadow: inset 4px 0 0 var(--cl-accent), inset 0 1px 0 #FFFFFF, 0 10px 22px rgba(10, 24, 18, 0.09);
+}
+
+.admin-app .cluster-card.is-dimmed {
+  opacity: 0.62;
+}
+
+.admin-app .cluster-card.is-dimmed:hover {
+  opacity: 0.96;
+}
+
+.admin-app .cluster-card.is-active {
+  background: var(--ad-glass-dark);
+  border-color: var(--cl-accent);
+  color: #FFFFFF;
+  box-shadow: inset 5px 0 0 var(--cl-accent), var(--ad-spec-dark), 0 14px 30px rgba(6, 16, 12, 0.24);
+}
+
+.admin-app .cluster-card-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
 }
 
-.admin-app .batch-tab-top strong {
+.admin-app .cluster-card-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   font-size: 13.5px;
   font-weight: 800;
 }
 
-.admin-app .batch-tab-range {
+.admin-app .cluster-range-pill {
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 800;
   padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(14, 30, 22, 0.08);
-  color: var(--ad-ink-soft);
+  background: var(--cl-band);
+  color: var(--cl-deep);
+  border: 1px solid var(--cl-border);
 }
 
-.admin-app .batch-tab-card.is-active .batch-tab-range {
-  background: rgba(52, 211, 153, 0.24);
-  color: #A7F3D0;
-  border: 1px solid rgba(110, 231, 183, 0.35);
+.admin-app .cluster-card.is-active .cluster-range-pill {
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.24);
 }
 
-.admin-app .batch-tab-meta {
+.admin-app .cluster-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
   font-size: 11.5px;
   color: var(--ad-muted);
 }
 
-.admin-app .batch-tab-card.is-active .batch-tab-meta {
+.admin-app .cluster-card.is-active .cluster-card-meta {
   color: #B4C7BE;
 }
 
-.admin-app .batch-tab-cost {
-  font-size: 14px;
+.admin-app .cluster-pay-warn {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #B45309;
+}
+
+.admin-app .cluster-card.is-active .cluster-pay-warn {
+  color: #FCD34D;
+}
+
+.admin-app .cluster-pay-done {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #047857;
+}
+
+.admin-app .cluster-card.is-active .cluster-pay-done {
+  color: #6EE7B7;
+}
+
+.admin-app .cluster-card-cost {
+  font-size: 14.5px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   margin-top: 2px;
+}
+
+/* Inline legend in ledger card header */
+.admin-app .cluster-legend-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.admin-app .cluster-legend-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: var(--cl-bg);
+  color: var(--cl-deep);
+  border: 1px solid var(--cl-border);
+}
+
+/* Continuous Color-Coded Ledger Table */
+.admin-app .continuous-ledger-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+}
+
+.admin-app .continuous-ledger-table th,
+.admin-app .continuous-ledger-table td {
+  padding: 9px 7px !important;
+}
+
+.admin-app .continuous-ledger-table .mockup-thumb-btn,
+.admin-app .continuous-ledger-table .admin-studio-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+
+.admin-app .continuous-ledger-table .inline-cost-inputs {
+  gap: 4px;
+}
+
+.admin-app .continuous-ledger-table .inline-cost-inputs input {
+  width: 72px;
+  min-height: 30px !important;
+  padding: 4px 6px !important;
+  font-size: 12px !important;
+}
+
+.admin-app .continuous-ledger-table .inline-batch-select {
+  min-height: 30px !important;
+  padding: 4px 7px !important;
+  font-size: 12px !important;
+  max-width: 210px;
+}
+
+.admin-app .continuous-ledger-table .btn-sm {
+  padding: 4px 9px;
+  min-height: 30px;
+  font-size: 11.5px;
+}
+
+.admin-app .continuous-ledger-table tbody tr.cluster-band-head td {
+  background: linear-gradient(90deg, var(--cl-band) 0%, var(--cl-bg) 100%) !important;
+  border-top: 2px solid var(--cl-accent);
+  border-bottom: 1px solid var(--cl-border);
+  padding: 9px 14px !important;
+  box-shadow: inset 5px 0 0 var(--cl-accent);
+}
+
+.admin-app .cluster-band-head-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.admin-app .cluster-band-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  color: var(--ad-ink);
+  font-size: 13px;
+}
+
+.admin-app .cluster-pill-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: var(--cl-accent);
+  color: #FFFFFF;
+}
+
+.admin-app .cluster-band-stats {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--cl-deep);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-app .cluster-band-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.admin-app .cluster-band-link {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--cl-deep);
+  text-decoration: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--cl-border);
+  transition: background 0.16s ease, transform 0.18s ease;
+}
+
+.admin-app .cluster-band-link:hover {
+  background: #FFFFFF;
+  transform: translateY(-1px);
+}
+
+.admin-app .continuous-ledger-table tbody tr.cluster-row td {
+  background: var(--cl-bg);
+  border-bottom: 1px solid rgba(15, 32, 24, 0.08);
+  transition: background 0.16s ease;
+}
+
+.admin-app .continuous-ledger-table tbody tr.cluster-row:hover td {
+  background: var(--cl-bg-hover) !important;
+}
+
+.admin-app .continuous-ledger-table tbody tr.cluster-row td:first-child {
+  box-shadow: inset 4px 0 0 var(--cl-accent);
+}
+
+.admin-app .cluster-stt-cell {
+  text-align: center;
+  vertical-align: middle;
+}
+
+.admin-app .cluster-stt-num {
+  display: block;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ad-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-app .cluster-stt-tag {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  background: var(--cl-band);
+  color: var(--cl-deep);
+  border: 1px solid var(--cl-border);
+}
+
+.admin-app .continuous-ledger-table tbody tr.cluster-subtotal-row td {
+  background: var(--cl-sub) !important;
+  border-top: 1px solid var(--cl-border);
+  border-bottom: 2px solid var(--cl-border);
+  padding: 10px 12px !important;
+  font-size: 12.5px;
+}
+
+.admin-app .continuous-ledger-table tbody tr.cluster-subtotal-row td:first-child {
+  box-shadow: inset 4px 0 0 var(--cl-accent);
+}
+
+.admin-app .cluster-sub-meta {
+  font-size: 11.5px;
+  color: var(--cl-deep);
+  font-weight: 600;
+  margin-left: 4px;
+}
+
+.admin-app .continuous-ledger-table tfoot tr.ledger-grand-total td {
+  background: var(--ad-glass-dark) !important;
+  color: #FFFFFF !important;
+  padding: 14px 12px !important;
+  border-top: 2px solid rgba(255, 255, 255, 0.22);
+  font-size: 13px;
+}
+
+.admin-app .continuous-ledger-table tfoot tr.ledger-grand-total td:first-child {
+  border-bottom-left-radius: 12px;
+}
+
+.admin-app .continuous-ledger-table tfoot tr.ledger-grand-total td:last-child {
+  border-bottom-right-radius: 12px;
+}
+
+.admin-app .ledger-grand-meta {
+  font-size: 12px;
+  color: #B4C7BE;
 }
 
 .admin-app .batch-type-chips {
@@ -2812,7 +3228,7 @@ body.admin-auth :focus-visible {
   .admin-app .customer-filters { grid-template-columns: 1fr 1fr 1fr; }
   .admin-app .customer-filters .customer-search { grid-column: 1 / -1; }
   .admin-app .website-link { display: none; }
-  .admin-app .batch-tabs-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .admin-app .cluster-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .admin-app .batch-control-deck { grid-template-columns: 1fr; }
   .admin-app .order-composer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -2901,7 +3317,12 @@ body.admin-auth :focus-visible {
   .admin-app .kpi-value,
   .admin-app .customer-metrics strong { font-size: clamp(18px, 5vw, 24px); }
 
-  .admin-app .batch-tabs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-app .month-archive-bar { flex-direction: column; align-items: stretch; gap: 8px; }
+  .admin-app .batch-month-nav { width: 100%; }
+  .admin-app .batch-month-nav .btn { flex: 1 1 auto; }
+  .admin-app .batch-month-form { flex: 1 1 100%; }
+  .admin-app .batch-month-form input[type="month"] { width: 100%; }
+  .admin-app .cluster-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .admin-app .order-composer-grid { grid-template-columns: 1fr !important; }
   .admin-app .order-composer-grid .form-group[style*="span 2"] { grid-column: auto !important; }
 
@@ -2955,7 +3376,7 @@ body.admin-auth :focus-visible {
   .admin-app .customer-filters {
     grid-template-columns: 1fr;
   }
-  .admin-app .batch-tabs-grid {
+  .admin-app .cluster-cards-grid {
     grid-template-columns: 1fr;
   }
 }

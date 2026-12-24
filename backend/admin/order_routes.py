@@ -19,6 +19,7 @@ from backend.admin.order_services import (
     TIER_CATEGORIES,
     adjacent_batch_options,
     apply_manual_batch_rate,
+    available_order_months,
     batch_label,
     batch_summary_metrics,
     default_batch_key,
@@ -76,15 +77,13 @@ def admin_supplier_batches():
     batches = month_batches(year, month)
     valid_keys = {b['key'] for b in batches}
 
+    # Default each monthly page to ONE continuous color-coded ledger of all 4 batches in that month;
+    # optional `?batch=YYYY-MM-C1..C4` focuses on a single cluster if desired.
     raw_batch = (request.args.get('batch') or '').strip()
-    if raw_batch == 'all':
-        selected_batch = 'all'
-    elif raw_batch in valid_keys:
+    if raw_batch in valid_keys:
         selected_batch = raw_batch
-    elif year == today.year and month == today.month:
-        selected_batch = default_batch_key(today)
     else:
-        selected_batch = batches[0]['key']
+        selected_batch = 'all'
 
     product_filter = (request.args.get('product_type') or '').strip()
     if product_filter not in PRODUCT_TYPES:
@@ -94,24 +93,29 @@ def admin_supplier_batches():
         paid_filter = ''
     search_q = (request.args.get('q') or '').strip()[:120]
 
-    # Count & totals for each of the 4 batch pills in this month
+    # Full month summary for each of the 4 colored cluster cards
     month_orders = CustomerOrder.query.filter(
         CustomerOrder.batch_key.like(f'{ym_str}-C%')
-    ).order_by(CustomerOrder.order_date.desc(), CustomerOrder.created_at.desc()).all()
+    ).order_by(CustomerOrder.batch_key.asc(), CustomerOrder.order_date.asc(), CustomerOrder.id.asc()).all()
 
     batch_tabs = []
+    batch_stats_map = {}
     for b in batches:
         b_orders = [o for o in month_orders if o.batch_key == b['key'] and o.order_status != 'Đã hủy']
-        batch_tabs.append({
+        b_info = {
             **b,
             'count': len(b_orders),
             'qty': sum(int(o.quantity or 0) for o in b_orders),
             'cost_total': sum(int(o.cost_total or 0) for o in b_orders),
-        })
+            'sell_total': sum(int(o.sell_total or 0) for o in b_orders),
+            'unpaid_count': sum(1 for o in b_orders if not o.supplier_paid),
+        }
+        batch_tabs.append(b_info)
+        batch_stats_map[b['key']] = b_info
 
     if selected_batch == 'all':
         query = CustomerOrder.query.filter(CustomerOrder.batch_key.like(f'{ym_str}-C%'))
-        period_title = f'Tháng {month:02d}/{year}'
+        period_title = f'Tháng {month:02d}/{year} (4 cụm liên tục)'
     else:
         query = CustomerOrder.query.filter(CustomerOrder.batch_key == selected_batch)
         period_title = batch_label(selected_batch)
@@ -131,23 +135,32 @@ def admin_supplier_batches():
             CustomerOrder.product_spec.icontains(search_q, autoescape=True),
         ))
 
-    orders = query.order_by(CustomerOrder.order_date.desc(), CustomerOrder.created_at.desc()).all()
+    # Order continuously by Cluster (C1 -> C2 -> C3 -> C4) then date so same-cluster rows form clean colored bands
+    orders = query.order_by(
+        CustomerOrder.batch_key.asc(),
+        CustomerOrder.order_date.asc(),
+        CustomerOrder.created_at.asc(),
+    ).all()
     metrics = batch_summary_metrics(orders)
 
     prev_y, prev_m = (year - 1, 12) if month == 1 else (year, month - 1)
     next_y, next_m = (year + 1, 1) if month == 12 else (year, month + 1)
 
     customers_quick = CustomerProfile.query.order_by(CustomerProfile.updated_at.desc()).limit(60).all()
+    archive_months = available_order_months(ym_str)
 
     return render_template(
         'admin/supplier_batches.html',
-        page_title='Đơn hàng & đối soát NCC',
+        page_title=f'Đối soát tháng {month:02d}/{year}',
         year_month=ym_str,
+        month_label=f'Tháng {month:02d}/{year}',
         prev_month=f'{prev_y:04d}-{prev_m:02d}',
         next_month=f'{next_y:04d}-{next_m:02d}',
+        archive_months=archive_months,
         selected_batch=selected_batch,
         period_title=period_title,
         batch_tabs=batch_tabs,
+        batch_stats_map=batch_stats_map,
         batch_options=adjacent_batch_options(year, month),
         orders=orders,
         metrics=metrics,

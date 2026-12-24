@@ -36,9 +36,18 @@ STYLE_TOTAL_NUM = 7
 STYLE_TOTAL_CURRENCY = 8
 STYLE_PCT = 9
 STYLE_LINK = 10
-STYLE_ZEBRA = 11
-STYLE_ZEBRA_NUM = 12
-STYLE_ZEBRA_CURRENCY = 13
+# Per-cluster subtle color fills (C1 Mint, C2 Sky, C3 Amber, C4 Rose) -> (text, num, currency)
+CLUSTER_STYLES = {
+    '1': (11, 12, 13),
+    '2': (14, 15, 16),
+    '3': (17, 18, 19),
+    '4': (20, 21, 22),
+}
+
+
+def _cluster_styles_for(batch_key: str):
+    slot = (batch_key or '')[-1:] if (batch_key or '').endswith(('C1', 'C2', 'C3', 'C4')) else ''
+    return CLUSTER_STYLES.get(slot, (STYLE_NORMAL, STYLE_NUM, STYLE_CURRENCY))
 
 
 def _cell_xml(col_idx: int, row_idx: int, value, style: int = 0, formula: str = None):
@@ -114,13 +123,16 @@ def _styles_xml():
     <font><b/><sz val="11"/><name val="Calibri"/><color rgb="FF0E1412"/></font>
     <font><u/><sz val="10"/><name val="Calibri"/><color rgb="FF14533C"/></font>
   </fonts>
-  <fills count="6">
+  <fills count="9">
     <fill><patternFill patternType="none"/></fill>
     <fill><patternFill patternType="gray125"/></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FF111B17"/></patternFill></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FFE6F3EC"/></patternFill></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FFF4F8F6"/></patternFill></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FFECF5F0"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFEBFBF3"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFEDF6FE"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFFF8E6"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFFF0F2"/></patternFill></fill>
   </fills>
   <borders count="3">
     <border><left/><right/><top/><bottom/><diagonal/></border>
@@ -138,9 +150,9 @@ def _styles_xml():
     </border>
   </borders>
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-  <cellXfs count="14">
+  <cellXfs count="23">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
-    <xf numFmtId="0" fontId="1" fillId="5" borderId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="4" borderId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf>
     <xf numFmtId="0" fontId="2" fillId="0" borderId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>
     <xf numFmtId="0" fontId="3" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
     <xf numFmtId="3" fontId="0" fillId="0" borderId="1" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
@@ -150,9 +162,18 @@ def _styles_xml():
     <xf numFmtId="164" fontId="4" fillId="3" borderId="2" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
     <xf numFmtId="165" fontId="0" fillId="0" borderId="1" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
     <xf numFmtId="0" fontId="5" fillId="0" borderId="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
-    <xf numFmtId="0" fontId="0" fillId="4" borderId="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
-    <xf numFmtId="3" fontId="0" fillId="4" borderId="1" applyNumberFormat="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
-    <xf numFmtId="164" fontId="0" fillId="4" borderId="1" applyNumberFormat="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="5" borderId="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="3" fontId="0" fillId="5" borderId="1" applyNumberFormat="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="0" fillId="5" borderId="1" applyNumberFormat="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="6" borderId="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="3" fontId="0" fillId="6" borderId="1" applyNumberFormat="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="0" fillId="6" borderId="1" applyNumberFormat="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="7" borderId="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="3" fontId="0" fillId="7" borderId="1" applyNumberFormat="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="0" fillId="7" borderId="1" applyNumberFormat="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="8" borderId="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="3" fontId="0" fillId="8" borderId="1" applyNumberFormat="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="0" fillId="8" borderId="1" applyNumberFormat="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
   </cellXfs>
 </styleSheet>"""
 
@@ -229,7 +250,7 @@ def build_xlsx_bytes(sheets):
 def generate_supplier_settlement_xlsx(orders, period_title: str, site_origin: str, mode: str = 'supplier'):
     """
     Generates an .xlsx workbook for supplier settlement:
-      - mode='supplier': Sheet 1 (Doi_soat_NCC — hides selling prices & margins) + Sheet 2 (Tong_hop_loai)
+      - mode='supplier': Sheet 1 (Doi_soat_NCC — hides selling prices & margins, color-coded by cluster) + Sheet 2 (Tong_hop_cum)
       - mode='full': Sheet 1 (Doi_soat_NCC) + Sheet 2 (Doanh_thu_Loi_nhuan) + Sheet 3 (Tong_hop_cum)
     """
     active_orders = [o for o in orders if o.order_status != 'Đã hủy']
@@ -245,7 +266,7 @@ def generate_supplier_settlement_xlsx(orders, period_title: str, site_origin: st
     # --- Sheet 1: Đối soát nhà cung cấp (safe to send directly to supplier) ---
     s1_rows = [
         {'height': 30, 'cells': [{'v': f'TAGLUXE · BẢNG ĐỐI SOÁT TIỀN NHẬP NHÀ CUNG CẤP ({period_title})', 's': STYLE_TITLE}]},
-        {'height': 20, 'cells': [{'v': f'Ngày xuất: {exported_at} · Tổng số đơn tính tiền: {len(active_orders)} (đã loại đơn hủy)', 's': STYLE_SUBTITLE}]},
+        {'height': 20, 'cells': [{'v': f'Ngày xuất: {exported_at} · Tổng số đơn tính tiền: {len(active_orders)} · Mỗi cụm tuần được tô màu riêng biệt', 's': STYLE_SUBTITLE}]},
         {'height': 10, 'cells': []},
         {
             'height': 28,
@@ -261,10 +282,7 @@ def generate_supplier_settlement_xlsx(orders, period_title: str, site_origin: st
     start_row = 5
     for idx, o in enumerate(active_orders, start=1):
         r = start_row + idx - 1
-        z = (idx % 2 == 0)
-        st_txt = STYLE_ZEBRA if z else STYLE_NORMAL
-        st_num = STYLE_ZEBRA_NUM if z else STYLE_NUM
-        st_cur = STYLE_ZEBRA_CURRENCY if z else STYLE_CURRENCY
+        st_txt, st_num, st_cur = _cluster_styles_for(o.batch_key)
         s1_rows.append({
             'height': 24,
             'cells': [
@@ -334,10 +352,7 @@ def generate_supplier_settlement_xlsx(orders, period_title: str, site_origin: st
         ]
         for idx, o in enumerate(active_orders, start=1):
             r = start_row + idx - 1
-            z = (idx % 2 == 0)
-            st_txt = STYLE_ZEBRA if z else STYLE_NORMAL
-            st_num = STYLE_ZEBRA_NUM if z else STYLE_NUM
-            st_cur = STYLE_ZEBRA_CURRENCY if z else STYLE_CURRENCY
+            st_txt, st_num, st_cur = _cluster_styles_for(o.batch_key)
             desc = PRODUCT_TYPES.get(o.product_type, o.product_type)
             if o.product_spec:
                 desc = f'{desc} · {o.product_spec}'
@@ -419,17 +434,18 @@ def generate_supplier_settlement_xlsx(orders, period_title: str, site_origin: st
     for idx, (bkey, ptype) in enumerate(sorted_keys, start=1):
         g = grouped[(bkey, ptype)]
         r = start_row + idx - 1
+        st_txt, st_num, st_cur = _cluster_styles_for(bkey)
         row_cells = [
-            {'v': batch_label(bkey), 's': STYLE_NORMAL},
-            {'v': PRODUCT_TYPES.get(ptype, ptype), 's': STYLE_NORMAL},
-            {'v': g['count'], 's': STYLE_NUM},
-            {'v': g['qty'], 's': STYLE_NUM},
-            {'v': g['cost'], 's': STYLE_CURRENCY},
+            {'v': batch_label(bkey), 's': st_txt},
+            {'v': PRODUCT_TYPES.get(ptype, ptype), 's': st_txt},
+            {'v': g['count'], 's': st_num},
+            {'v': g['qty'], 's': st_num},
+            {'v': g['cost'], 's': st_cur},
         ]
         if mode != 'supplier':
             row_cells.extend([
-                {'v': g['sell'], 's': STYLE_CURRENCY},
-                {'f': f'F{r}-E{r}', 's': STYLE_CURRENCY},
+                {'v': g['sell'], 's': st_cur},
+                {'f': f'F{r}-E{r}', 's': st_cur},
             ])
         sum_rows.append({'height': 24, 'cells': row_cells})
 
