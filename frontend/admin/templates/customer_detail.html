@@ -1,25 +1,372 @@
 {% extends 'admin/base.html' %}
 {% block content %}
 {% include 'admin/reminder_status.html' %}
-<div class="page-heading"><div><div class="eyebrow">HỒ SƠ KHÁCH HÀNG</div><h1>{{ customer.customer_name }}</h1><p>{{ customer.phone }} · {{ sources[profile.source] if profile else 'Website · Tên theo báo giá gần nhất' }} <button class="copy-button" type="button" data-copy-text="{{ customer.phone }}">Sao chép SĐT</button></p></div><div class="heading-actions"><a class="btn btn-primary" href="{{ url_for('admin.admin_customer_edit',phone=customer.phone) }}">Chỉnh hồ sơ</a><a class="btn btn-secondary" href="{{ crm_url('customers') }}">← Khách hàng</a><a class="btn btn-secondary" href="tel:{{ customer.phone }}">Gọi khách hàng</a></div></div>
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">KHÁCH HÀNG &amp; ĐƠN HÀNG</div>
+    <h1>{{ customer.customer_name }}</h1>
+    <p>
+      <strong>{{ customer.phone }}</strong> · {{ sources[profile.source] if profile else 'Website' }}
+      <button class="copy-button" type="button" data-copy-text="{{ customer.phone }}">Sao chép SĐT</button>
+    </p>
+  </div>
+  <div class="heading-actions">
+    <a class="btn btn-primary" href="#addOrderSection" onclick="document.getElementById('addOrderDetails').open = true;">
+      <i data-lucide="plus-circle" aria-hidden="true"></i>
+      <span>Ghi đơn hàng &amp; mockup</span>
+    </a>
+    <a class="btn btn-secondary" href="{{ url_for('admin.admin_customer_edit', phone=customer.phone) }}">Chỉnh hồ sơ</a>
+    <a class="btn btn-secondary" href="tel:{{ customer.phone }}">Gọi khách</a>
+    <a class="btn btn-secondary" href="{{ url_for('admin.admin_customers') }}">← Khách hàng</a>
+  </div>
+</div>
+
+{% if profile and profile.follow_up_on and profile.follow_up_on <= today and profile.status not in inactive_statuses %}
+<div class="followup-alert customer-due-alert">
+  <strong>Đến hẹn liên hệ {{ profile.follow_up_on.strftime('%d/%m/%Y') }}</strong>
+  <span>{{ profile.owner or 'Chưa phân công người phụ trách' }}</span>
+  <a href="{{ url_for('admin.admin_customer_edit', phone=customer.phone) }}">Cập nhật lịch hẹn →</a>
+</div>
+{% endif %}
+
+<div class="kpi-grid">
+  <article class="kpi-card">
+    <div class="kpi-top"><span>Đơn hàng đã ghi</span><i data-lucide="shopping-bag" aria-hidden="true"></i></div>
+    <div class="kpi-value">{{ order_metrics.total_orders }}</div>
+    <div class="kpi-note">Tổng SL in: {{ '{:,.0f}'.format(order_metrics.total_qty) }} sản phẩm</div>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span>Tổng doanh thu bán</span><i data-lucide="wallet" aria-hidden="true"></i></div>
+    <div class="kpi-value">{{ '{:,.0f}'.format(order_metrics.sell_total) }} đ</div>
+    <div class="kpi-note">Không tính đơn đã hủy</div>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span>Tổng tiền nhập NCC</span><i data-lucide="factory" aria-hidden="true"></i></div>
+    <div class="kpi-value">{{ '{:,.0f}'.format(order_metrics.cost_total) }} đ</div>
+    <div class="kpi-note">Chưa thanh toán NCC: {{ '{:,.0f}'.format(order_metrics.cost_unpaid) }} đ</div>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span>Lãi gộp ước tính</span><i data-lucide="trending-up" aria-hidden="true"></i></div>
+    <div class="kpi-value">{{ '{:,.0f}'.format(order_metrics.profit_total) }} đ</div>
+    <div class="kpi-note">Tỷ suất: {{ order_metrics.margin_pct }}% · {{ summary.count }} báo giá web</div>
+  </article>
+</div>
+
+<!-- PRIMARY WORKSPACE: ĐƠN HÀNG & ẢNH MOCKUP CỦA KHÁCH -->
+<section class="admin-card" id="addOrderSection" style="margin-bottom:22px">
+  <div class="panel-title">
+    <div>
+      <h2>Đơn hàng &amp; ảnh mockup thiết kế</h2>
+      <p class="muted">Lưu ảnh mockup để dò lại, số lượng in, giá bán và tự động gom cụm tuần (01–08 · 09–16 · 17–24 · 25–cuối tháng) để tính giá nhập NCC.</p>
+    </div>
+    {% if admin_can('admin.admin_supplier_batches') %}
+    <a href="{{ url_for('admin.admin_supplier_batches') }}">Mở bảng đối soát NCC &amp; xuất Excel →</a>
+    {% endif %}
+  </div>
+
+  <details id="addOrderDetails" class="order-composer-box" {% if open_new_order %}open{% endif %}>
+    <summary class="order-composer-summary">
+      <span>
+        <i data-lucide="plus-circle" style="width:16px;height:16px;vertical-align:-3px;margin-right:6px" aria-hidden="true"></i>
+        <strong>{% if prefill_order %}Tạo đơn hàng từ báo giá #{{ prefill_order.quote_id }}{% else %}Ghi đơn hàng mới cho {{ customer.customer_name }}{% endif %}</strong>
+      </span>
+      <span class="badge">{{ 'Đang mở form' if open_new_order else 'Bấm để thêm đơn + mockup' }}</span>
+    </summary>
+
+    <form method="POST" action="{{ url_for('admin.admin_order_create') }}" enctype="multipart/form-data" class="order-composer-form" data-order-calc-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="customer_phone" value="{{ customer.phone }}">
+      <input type="hidden" name="customer_name" value="{{ customer.customer_name }}">
+      <input type="hidden" name="return_to" value="{{ url_for('admin.admin_customer_detail', phone=customer.phone) }}">
+      {% if prefill_order %}<input type="hidden" name="quote_id" value="{{ prefill_order.quote_id }}">{% endif %}
+
+      <div class="order-composer-grid">
+        <div class="form-group">
+          <label for="orderProductType">Loại sản phẩm</label>
+          <select id="orderProductType" name="product_type" class="form-control">
+            {% set sel_pt = prefill_order.product_type if prefill_order else 'lanyard' %}
+            {% for key, label in product_types.items() %}
+            <option value="{{ key }}" {% if key == sel_pt %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="orderSpec">Quy cách in / ghi chú mẫu</label>
+          <input id="orderSpec" name="product_spec" class="form-control" maxlength="255" value="{{ prefill_order.product_spec if prefill_order else '' }}" placeholder="VD: Dây Satin 20mm in 2 mặt + móc đen mờ">
+        </div>
+        <div class="form-group">
+          <label for="orderDate">Ngày đơn hàng</label>
+          <input id="orderDate" name="order_date" type="date" class="form-control" value="{{ today_iso }}" required data-order-date-input>
+        </div>
+        <div class="form-group">
+          <label for="orderBatchKey">Cụm tính giá nhập (mặc định theo ngày)</label>
+          <select id="orderBatchKey" name="batch_key" class="form-control" data-order-batch-select>
+            <option value="">Tự động theo ngày (01–08 / 09–16 / 17–24 / 25–cuối tháng)</option>
+            {% for opt in batch_options %}
+            <option value="{{ opt.key }}" {% if opt.key == default_batch %}data-current-batch="1"{% endif %}>{{ opt.full_label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="order-composer-grid">
+        <div class="form-group">
+          <label for="orderQty">Số lượng in <span class="required-mark">*</span></label>
+          <input id="orderQty" name="quantity" type="number" min="1" step="1" required class="form-control" value="{{ prefill_order.quantity if prefill_order else 50 }}" data-calc-qty>
+        </div>
+        <div class="form-group">
+          <label for="orderSellUnit">Đơn giá bán (đ / cái)</label>
+          <input id="orderSellUnit" name="sell_unit_price" type="number" min="0" step="100" class="form-control" value="{{ prefill_order.sell_unit_price if prefill_order else '' }}" placeholder="VD: 20000" data-calc-sell-unit>
+        </div>
+        <div class="form-group">
+          <label for="orderSellTotal">Tổng giá bán (đ)</label>
+          <input id="orderSellTotal" name="sell_total" type="number" min="0" step="500" class="form-control" value="{{ prefill_order.sell_total if prefill_order else '' }}" placeholder="Tự nhân SL × Đơn giá" data-calc-sell-total>
+        </div>
+        <div class="form-group">
+          <label for="orderStatus">Trạng thái sản xuất</label>
+          <select id="orderStatus" name="order_status" class="form-control">
+            {% for st in order_statuses %}
+            <option value="{{ st }}" {% if st == 'Đang sản xuất' %}selected{% endif %}>{{ st }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="order-composer-grid">
+        <div class="form-group">
+          <label for="orderCostUnit">Đơn giá nhập tay (tùy chọn)</label>
+          <input id="orderCostUnit" name="cost_unit_price" type="number" min="0" step="100" class="form-control" placeholder="Để trống = tự tính theo tổng SL cụm">
+          <small class="muted">Để trống để hệ thống tự áp bảng giá nhập theo tổng SL trong cụm tuần.</small>
+        </div>
+        <div class="form-group">
+          <label for="orderCostExtra">Phụ phí xưởng (đ)</label>
+          <input id="orderCostExtra" name="cost_extra" type="number" min="0" step="500" class="form-control" value="0" placeholder="Phí khuôn / phụ kiện / ship xưởng">
+        </div>
+        <div class="form-group" style="grid-column: span 2">
+          <label for="orderMockupFile">Ảnh mockup để dò lại (JPG, PNG, WEBP)</label>
+          <div class="mockup-upload-row">
+            <input id="orderMockupFile" name="mockup_file" type="file" accept="image/*" class="form-control" data-mockup-file-input>
+            <img class="mockup-upload-preview" data-mockup-file-preview src="" alt="Preview mockup" hidden>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-bottom:14px">
+        <label for="orderNotes">Ghi chú gửi xưởng / lưu ý đơn hàng</label>
+        <input id="orderNotes" name="notes" class="form-control" maxlength="1000" value="{{ prefill_order.notes if prefill_order else '' }}" placeholder="VD: In màu xanh đậm theo logo gửi Zalo, giao trước thứ 6…">
+      </div>
+
+      <div class="heading-actions" style="justify-content:flex-end">
+        <button type="submit" class="btn btn-primary">
+          <i data-lucide="save" aria-hidden="true"></i>
+          <span>Lưu đơn hàng &amp; tính giá cụm</span>
+        </button>
+      </div>
+    </form>
+  </details>
+
+  {% if orders %}
+  <div class="table-scroll" style="margin-top:16px">
+    <table class="crm-table order-list-table">
+      <thead>
+        <tr>
+          <th style="width:76px;text-align:center">Mockup</th>
+          <th>Đơn hàng &amp; Quy cách</th>
+          <th style="text-align:right">SL in</th>
+          <th style="text-align:right">Giá bán</th>
+          <th>Cụm tuần &amp; Giá nhập NCC</th>
+          <th style="text-align:right">Lãi gộp</th>
+          <th>Trạng thái</th>
+          <th style="width:170px">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for o in orders %}
+        <tr>
+          <td style="text-align:center">
+            {% if o.mockup_url %}
+            <button type="button" class="mockup-thumb-btn" data-mockup-preview="{{ o.mockup_url }}" data-mockup-title="Mockup #{{ o.id }} · {{ o.customer_name }} ({{ o.quantity }} cái)" title="Bấm để phóng to dò ảnh mockup">
+              <img src="{{ o.mockup_url }}" alt="Mockup {{ o.id }}">
+            </button>
+            {% else %}
+            <div class="admin-studio-thumb is-empty" title="Chưa tải ảnh mockup">
+              <i data-lucide="image-off" style="width:18px;height:18px" aria-hidden="true"></i>
+            </div>
+            {% endif %}
+          </td>
+          <td>
+            <strong>#{{ o.id }}</strong>
+            <span class="muted"> · {{ o.order_date.strftime('%d/%m/%Y') if o.order_date else '—' }}</span>
+            <div><strong>{{ product_types.get(o.product_type, o.product_type) }}</strong>{% if o.product_spec %} · {{ o.product_spec }}{% endif %}</div>
+            {% if o.notes %}<div class="muted">{{ o.notes }}</div>{% endif %}
+          </td>
+          <td style="text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums">
+            <strong>{{ '{:,.0f}'.format(o.quantity) }}</strong>
+          </td>
+          <td style="text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums">
+            <strong>{{ '{:,.0f}'.format(o.sell_total) }} đ</strong>
+            <div class="muted">{{ '{:,.0f}'.format(o.sell_unit_price) }} đ/cái</div>
+          </td>
+          <td>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              {% if admin_can('admin.admin_supplier_batches') %}
+              <a class="badge badge-neutral" href="{{ url_for('admin.admin_supplier_batches', month=o.batch_key[:7], batch=o.batch_key) }}" title="Mở đối soát cụm này">
+                {{ batch_label(o.batch_key, short=True) }}
+              </a>
+              {% else %}
+              <span class="badge badge-neutral">{{ batch_label(o.batch_key, short=True) }}</span>
+              {% endif %}
+              {% if o.manual_batch_override %}<span class="badge badge-neutral">Đổi cụm tay</span>{% endif %}
+            </div>
+            <div style="margin-top:4px;font-variant-numeric:tabular-nums">
+              <strong>{{ '{:,.0f}'.format(o.cost_total) }} đ</strong>
+              <span class="muted">({{ '{:,.0f}'.format(o.cost_unit_price) }} đ/cái{% if o.cost_extra %} + {{ '{:,.0f}'.format(o.cost_extra) }} đ phụ phí{% endif %})</span>
+              {% if o.manual_cost_override %}<span class="badge badge-neutral" style="margin-left:4px">Giá tay</span>{% endif %}
+            </div>
+          </td>
+          <td style="text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums">
+            <strong class="{{ 'order-profit-pos' if o.profit >= 0 else 'order-profit-neg' }}">{{ '{:,.0f}'.format(o.profit) }} đ</strong>
+          </td>
+          <td>
+            <span class="badge">{{ o.order_status }}</span>
+            <div class="muted" style="margin-top:4px">{{ '✓ Đã TT NCC' if o.supplier_paid else '○ Chưa TT NCC' }}</div>
+          </td>
+          <td>
+            <div class="admin-actions" style="flex-wrap:nowrap">
+              <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin_order_edit', order_id=o.id, return_to=url_for('admin.admin_customer_detail', phone=customer.phone)) }}">Sửa</a>
+              {% if admin_can('admin.admin_order_delete') %}
+              <form method="POST" action="{{ url_for('admin.admin_order_delete', order_id=o.id) }}" style="margin:0" onsubmit="return confirm('Xóa đơn hàng #{{ o.id }}? Cụm tính giá sẽ tự tính lại.');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="return_to" value="{{ url_for('admin.admin_customer_detail', phone=customer.phone) }}">
+                <button type="submit" class="btn btn-danger btn-sm">Xóa</button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <h3>Khách chưa có đơn hàng nào</h3>
+    <p>Bấm <strong>Ghi đơn hàng mới</strong> ở trên để tải ảnh mockup, nhập số lượng in và giá bán. Đơn sẽ tự động gom vào cụm tuần để tính giá nhập NCC.</p>
+  </div>
+  {% endif %}
+</section>
+
+<!-- SECONDARY: HỒ SƠ LIÊN HỆ & GHI CHÚ -->
 {% if profile %}
-{% if profile.follow_up_on and profile.follow_up_on<=today and profile.status not in inactive_statuses %}<div class="followup-alert customer-due-alert"><strong>Đến hẹn liên hệ {{ profile.follow_up_on.strftime('%d/%m/%Y') }}</strong><span>{{ profile.owner or 'Chưa phân công người phụ trách' }}</span><a href="{{ url_for('admin.admin_customer_edit',phone=customer.phone) }}">Cập nhật lịch hẹn →</a></div>{% endif %}
-<div class="customer-profile-grid"><section class="admin-card"><div class="panel-title"><h2>Thông tin liên hệ</h2><span class="source-chip source-{{ profile.source }}">{{ sources[profile.source] }}</span></div><dl class="detail-list"><dt>Tình trạng chăm sóc</dt><dd><strong>{{ profile.status }}</strong></dd><dt>Công ty / Đơn vị</dt><dd>{{ profile.company or 'Chưa bổ sung' }}</dd><dt>Email</dt><dd>{{ profile.email or 'Chưa bổ sung' }}</dd><dt>Địa chỉ nhận hàng</dt><dd class="customer-multiline">{{ profile.address or 'Chưa bổ sung' }}</dd><dt>Người phụ trách</dt><dd>{{ profile.owner or 'Chưa phân công' }}</dd><dt>Khách cần hàng</dt><dd>{{ profile.needed_on.strftime('%d/%m/%Y') if profile.needed_on else 'Chưa xác định' }}</dd><dt>Hẹn liên hệ lại</dt><dd>{{ profile.follow_up_on.strftime('%d/%m/%Y') if profile.follow_up_on else 'Chưa đặt lịch' }}</dd></dl><p class="muted">Cập nhật {{ profile.updated_at.strftime('%d/%m/%Y %H:%M') }} · {{ profile.updated_by }}</p></section><section class="admin-card"><div class="panel-title"><h2>Nhu cầu & ghi chú</h2><span class="badge">Nội bộ</span></div><h3 class="section-label">Yêu cầu của khách</h3><p class="preserve-text">{{ profile.needs or 'Chưa ghi nhận nhu cầu.' }}</p><h3 class="section-label">Ghi chú tư vấn</h3><p class="preserve-text">{{ profile.notes or 'Chưa có ghi chú.' }}</p></section></div>
-{% else %}<div class="customer-tip profile-completion"><i data-lucide="contact-round"></i><p>Khách đã gửi báo giá trên web. Bổ sung địa chỉ, nhu cầu và lịch hẹn để chăm sóc thuận tiện hơn.</p><a class="btn btn-secondary" href="{{ url_for('admin.admin_customer_edit',phone=customer.phone) }}">Bổ sung hồ sơ</a></div>{% endif %}
-<div class="kpi-grid">{% for label,value in [('Tổng báo giá',summary.count),('Giá trị chưa hủy','{:,.0f} đ'.format(summary.value)),('Đã chốt / đã xong','{:,.0f} đ'.format(summary.closed_value)),('Đồng bộ thất bại',summary.failed_sync)] %}<article class="kpi-card"><div class="kpi-top">{{ label }}</div><div class="kpi-value">{{ value }}</div></article>{% endfor %}</div>
-<section class="admin-card"><div class="panel-title"><h2>Lịch sử báo giá</h2>{% if summary.count %}<a href="{{ crm_url('quotes',phone=customer.phone) }}">Xem danh sách báo giá →</a>{% else %}<span class="muted">Cùng số điện thoại {{ customer.phone }}</span>{% endif %}</div><div class="table-scroll"><table class="crm-table"><thead><tr><th>Mã / thời gian</th><th>Tên đã cung cấp</th><th>Sản phẩm</th><th>Giá trị</th><th>Trạng thái</th><th></th></tr></thead><tbody>{% for q in quotes %}<tr><td>#{{ q.id }}<div class="muted">{{ q.created_at.strftime('%d/%m/%Y %H:%M') if q.created_at else '—' }}</div></td><td>{{ q.customer_name }}</td><td>{{ q.category }}<div class="muted">{{ q.quantity }} cái</div></td><td>{{ '{:,.0f}'.format(q.total_price) }} đ</td><td><span class="badge">{{ q.status }}</span></td><td><a class="btn btn-secondary" href="{{ url_for('admin.admin_quote_detail',id=q.id) }}">Mở hồ sơ →</a></td></tr>{% else %}<tr><td colspan="6" class="empty-state"><h3>Khách chưa có báo giá trên web</h3><p>Nhu cầu từ Zalo đã được lưu trong hồ sơ. Khi khách gửi báo giá cùng số điện thoại, lịch sử sẽ xuất hiện tại đây.</p></td></tr>{% endfor %}</tbody></table></div><div class="pagination"><span>Trang {{ page }} / {{ pages }}</span><div>{% if page>1 %}<a class="btn btn-secondary" href="{{ url_for('admin.admin_customer_detail',phone=customer.phone,page=page-1) }}">← Trước</a>{% endif %}{% if page<pages %}<a class="btn btn-secondary" href="{{ url_for('admin.admin_customer_detail',phone=customer.phone,page=page+1) }}">Sau →</a>{% endif %}</div></div></section>
+<div class="customer-profile-grid">
+  <section class="admin-card">
+    <div class="panel-title">
+      <h2>Thông tin liên hệ</h2>
+      <span class="source-chip source-{{ profile.source }}">{{ sources[profile.source] }}</span>
+    </div>
+    <dl class="detail-list">
+      <dt>Tình trạng chăm sóc</dt><dd><strong>{{ profile.status }}</strong></dd>
+      <dt>Công ty / Đơn vị</dt><dd>{{ profile.company or 'Chưa bổ sung' }}</dd>
+      <dt>Email</dt><dd>{{ profile.email or 'Chưa bổ sung' }}</dd>
+      <dt>Địa chỉ nhận hàng</dt><dd class="customer-multiline">{{ profile.address or 'Chưa bổ sung' }}</dd>
+      <dt>Người phụ trách</dt><dd>{{ profile.owner or 'Chưa phân công' }}</dd>
+      <dt>Khách cần hàng</dt><dd>{{ profile.needed_on.strftime('%d/%m/%Y') if profile.needed_on else 'Chưa xác định' }}</dd>
+      <dt>Hẹn liên hệ lại</dt><dd>{{ profile.follow_up_on.strftime('%d/%m/%Y') if profile.follow_up_on else 'Chưa đặt lịch' }}</dd>
+    </dl>
+    <p class="muted">Cập nhật {{ profile.updated_at.strftime('%d/%m/%Y %H:%M') }} · {{ profile.updated_by }}</p>
+  </section>
+
+  <section class="admin-card">
+    <div class="panel-title">
+      <h2>Nhu cầu &amp; ghi chú chăm sóc</h2>
+      <span class="badge">Nội bộ</span>
+    </div>
+    <h3 class="section-label">Yêu cầu của khách</h3>
+    <p class="preserve-text">{{ profile.needs or 'Chưa ghi nhận nhu cầu.' }}</p>
+    <h3 class="section-label">Ghi chú tư vấn</h3>
+    <p class="preserve-text">{{ profile.notes or 'Chưa có ghi chú.' }}</p>
+  </section>
+</div>
+{% else %}
+<div class="customer-tip profile-completion">
+  <i data-lucide="contact-round" aria-hidden="true"></i>
+  <p>Khách chưa có hồ sơ liên hệ chi tiết. Bổ sung địa chỉ giao hàng, công ty và lịch hẹn chăm sóc nếu cần.</p>
+  <a class="btn btn-secondary" href="{{ url_for('admin.admin_customer_edit', phone=customer.phone) }}">Bổ sung hồ sơ</a>
+</div>
+{% endif %}
+
+<!-- TERTIARY: LỊCH SỬ BÁO GIÁ TỪ WEB -->
+<section class="admin-card">
+  <div class="panel-title">
+    <h2>Lịch sử báo giá từ web ({{ summary.count }})</h2>
+    {% if summary.count %}
+    <a href="{{ url_for('admin.admin_quotes', phone=customer.phone) }}">Mở trong mục Báo giá từ web →</a>
+    {% else %}
+    <span class="muted">Ghép theo SĐT {{ customer.phone }}</span>
+    {% endif %}
+  </div>
+  <div class="table-scroll">
+    <table class="crm-table">
+      <thead>
+        <tr>
+          <th>Mã / thời gian</th>
+          <th>Sản phẩm</th>
+          <th>Giá trị web</th>
+          <th>Trạng thái</th>
+          <th style="width:200px">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for q in quotes %}
+        <tr>
+          <td>#{{ q.id }}<div class="muted">{{ q.created_at.strftime('%d/%m/%Y %H:%M') if q.created_at else '—' }}</div></td>
+          <td>{{ q.category }}<div class="muted">{{ q.quantity }} cái · {{ q.specs or '—' }}</div></td>
+          <td style="font-variant-numeric:tabular-nums"><strong>{{ '{:,.0f}'.format(q.total_price) }} đ</strong></td>
+          <td><span class="badge">{{ q.status }}</span></td>
+          <td>
+            <div class="admin-actions" style="flex-wrap:nowrap">
+              <a class="btn btn-primary btn-sm" href="{{ url_for('admin.admin_customer_detail', phone=customer.phone, from_quote=q.id) }}#addOrderSection">Tạo đơn</a>
+              <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin_quote_detail', id=q.id) }}">Chi tiết</a>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5" class="empty-state">
+            <h3>Khách chưa gửi báo giá trên web</h3>
+            <p>Khách đặt qua Zalo / gọi trực tiếp có thể ghi đơn hàng ngay ở phần trên.</p>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pages > 1 %}
+  <div class="pagination">
+    <span>Trang {{ page }} / {{ pages }}</span>
+    <div>
+      {% if page > 1 %}<a class="btn btn-secondary" href="{{ url_for('admin.admin_customer_detail', phone=customer.phone, page=page-1) }}">← Trước</a>{% endif %}
+      {% if page < pages %}<a class="btn btn-secondary" href="{{ url_for('admin.admin_customer_detail', phone=customer.phone, page=page+1) }}">Sau →</a>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+</section>
 
 {% if admin_can('admin.admin_delete_customer') %}
 <details id="deleteCustomer" class="admin-card workflow-card">
-<summary class="text-danger"><strong>Xóa hồ sơ khách hàng</strong></summary>
-<p style="margin-top:16px">Khách không chốt có thể chuyển báo giá sang <strong>Đã hủy</strong> để giữ lịch sử. Nếu muốn dọn hẳn khỏi admin, bạn có thể xóa tại đây.</p>
-<div class="followup-alert" style="margin:16px 0">Sẽ xóa <strong>{{ summary.count }} báo giá</strong> của số <strong>{{ customer.phone }}</strong>, cùng hồ sơ liên hệ, ghi chú nội bộ, người phụ trách và lịch chăm sóc liên quan trên web. Không thể hoàn tác bằng nút trong admin.</div>
-<p class="muted">Bản lưu trong Google Sheets được giữ riêng. Những báo giá đã xóa sẽ không tự xuất hiện lại khi lấy lại dữ liệu từ bảng tính. Nếu khách gửi yêu cầu mới sau này, web vẫn nhận bình thường.</p>
-<form method="POST" action="{{ url_for('admin.admin_delete_customer',phone=customer.phone) }}" class="team-form" style="margin-top:20px;max-width:620px">
-<input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="deletion_snapshot" value="{{ deletion_snapshot }}">
-<div class="form-group"><label for="confirmCustomerPhone">Nhập lại số điện thoại {{ customer.phone }} để xác nhận</label><input class="form-control" id="confirmCustomerPhone" name="confirm_phone" type="tel" maxlength="20" required autocomplete="off" placeholder="Số điện thoại khách cần xóa"></div>
-<label class="team-checkbox"><input type="checkbox" name="confirm_delete" value="1" required> Tôi muốn xóa khách này và toàn bộ {{ summary.count }} báo giá liên quan trên web.</label>
-{% if closed_count %}<label class="team-checkbox text-danger"><input type="checkbox" name="confirm_closed" value="1" required> Tôi hiểu khách này có {{ closed_count }} báo giá đã chốt / đã xong và vẫn xác nhận xóa.</label>{% endif %}
-<button class="btn btn-secondary text-danger" type="submit">Xóa khách hàng và {{ summary.count }} báo giá</button>
-</form></details>{% endif %}
+  <summary class="text-danger" style="cursor:pointer"><strong>Xóa hồ sơ khách hàng</strong></summary>
+  <p style="margin-top:16px">Thao tác này sẽ xóa hồ sơ liên hệ, <strong>{{ orders|length }} đơn hàng</strong> và <strong>{{ summary.count }} báo giá</strong> gắn với số <strong>{{ customer.phone }}</strong>.</p>
+  <form method="POST" action="{{ url_for('admin.admin_delete_customer', phone=customer.phone) }}" class="team-form" style="margin-top:16px;max-width:620px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="deletion_snapshot" value="{{ deletion_snapshot }}">
+    <div class="form-group">
+      <label for="confirmCustomerPhone">Nhập lại số điện thoại {{ customer.phone }} để xác nhận</label>
+      <input class="form-control" id="confirmCustomerPhone" name="confirm_phone" type="tel" maxlength="20" required autocomplete="off" placeholder="Số điện thoại khách cần xóa">
+    </div>
+    <label class="team-checkbox"><input type="checkbox" name="confirm_delete" value="1" required> Tôi xác nhận xóa toàn bộ dữ liệu khách hàng này trên web.</label>
+    {% if closed_count %}<label class="team-checkbox text-danger"><input type="checkbox" name="confirm_closed" value="1" required> Tôi hiểu khách này có {{ closed_count }} báo giá đã chốt / đã xong.</label>{% endif %}
+    <button class="btn btn-danger" type="submit">Xóa khách hàng vĩnh viễn</button>
+  </form>
+</details>
+{% endif %}
 {% endblock %}

@@ -1,0 +1,704 @@
+"""Customer Orders, Mockup Uploads, Weekly Supplier Cost Batches (1-8, 9-16, 17-24, 25-end) & Excel Export."""
+import os
+import uuid
+from datetime import date
+from flask import Response, abort, flash, redirect, render_template, request, session, url_for
+from sqlalchemy import or_
+from sqlalchemy.exc import SQLAlchemyError
+from backend.config import UPLOAD_FOLDER
+from backend.database import db
+from backend.models import AuditLog, CustomerOrder, CustomerProfile, SupplierCostTier
+from backend.services.media_storage import save_public_image
+from backend.time_utils import vietnam_now
+from backend.validators import normalize_phone
+from backend.admin.routes import admin_bp, is_valid_image_file, login_required, validate_csrf, record_audit
+from backend.admin.workspace_services import local_today
+from backend.admin.order_services import (
+    ORDER_STATUSES,
+    PRODUCT_TYPES,
+    TIER_CATEGORIES,
+    adjacent_batch_options,
+    apply_manual_batch_rate,
+    batch_label,
+    batch_summary_metrics,
+    default_batch_key,
+    ensure_default_supplier_tiers,
+    generate_order_id,
+    get_grouped_supplier_tiers,
+    month_batches,
+    parse_batch_key,
+    parse_year_month,
+    recalculate_batch_costs,
+)
+from backend.admin.excel_export import generate_supplier_settlement_xlsx
+
+
+def _safe_admin_return(fallback_url: str) -> str:
+    target = (request.form.get('return_to') or '').strip()
+    if target.startswith('/admin/') and not target.startswith('//') and '\r' not in target and '\n' not in target:
+        return target
+    return fallback_url
+
+
+def _parse_int(raw, default=0, min_val=0, max_val=2_000_000_000):
+    text = str(raw or '').strip().replace('.', '').replace(',', '').replace(' ', '')
+    if not text:
+        return default
+    try:
+        val = int(text)
+    except ValueError:
+        return default
+    return max(min_val, min(max_val, val))
+
+
+def _save_mockup_upload(file_obj):
+    if not file_obj or not file_obj.filename:
+        return None
+    if not is_valid_image_file(file_obj):
+        raise ValueError('Ảnh mockup không hợp lệ. Vui lòng chọn tệp JPG, PNG hoặc WEBP.')
+    ext = file_obj.filename.rsplit('.', 1)[-1].lower()
+    if ext not in ('jpg', 'jpeg', 'png', 'webp', 'gif'):
+        ext = 'jpg'
+    safe_name = f'mockup_{vietnam_now().strftime("%y%m%d")}_{uuid.uuid4().hex[:8]}.{ext}'
+    os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+    save_path = os.path.join(UPLOAD_FOLDER, safe_name)
+    save_public_image(file_obj, save_path)
+    return f'/static/uploads/{safe_name}'
+
+
+@admin_bp.route('/supplier-batches')
+@login_required
+def admin_supplier_batches():
+    ensure_default_supplier_tiers()
+    today = local_today()
+    year, month = parse_year_month(request.args.get('month'))
+    ym_str = f'{year:04d}-{month:02d}'
+    batches = month_batches(year, month)
+    valid_keys = {b['key'] for b in batches}
+
+    raw_batch = (request.args.get('batch') or '').strip()
+    if raw_batch == 'all':
+        selected_batch = 'all'
+    elif raw_batch in valid_keys:
+        selected_batch = raw_batch
+    elif year == today.year and month == today.month:
+        selected_batch = default_batch_key(today)
+    else:
+        selected_batch = batches[0]['key']
+
+    product_filter = (request.args.get('product_type') or '').strip()
+    if product_filter not in PRODUCT_TYPES:
+        product_filter = ''
+    paid_filter = (request.args.get('paid') or '').strip()
+    if paid_filter not in ('paid', 'unpaid'):
+        paid_filter = ''
+    search_q = (request.args.get('q') or '').strip()[:120]
+
+    # Count & totals for each of the 4 batch pills in this month
+    month_orders = CustomerOrder.query.filter(
+        CustomerOrder.batch_key.like(f'{ym_str}-C%')
+    ).order_by(CustomerOrder.order_date.desc(), CustomerOrder.created_at.desc()).all()
+
+    batch_tabs = []
+    for b in batches:
+        b_orders = [o for o in month_orders if o.batch_key == b['key'] and o.order_status != 'Đã hủy']
+        batch_tabs.append({
+            **b,
+            'count': len(b_orders),
+            'qty': sum(int(o.quantity or 0) for o in b_orders),
+            'cost_total': sum(int(o.cost_total or 0) for o in b_orders),
+        })
+
+    if selected_batch == 'all':
+        query = CustomerOrder.query.filter(CustomerOrder.batch_key.like(f'{ym_str}-C%'))
+        period_title = f'Tháng {month:02d}/{year}'
+    else:
+        query = CustomerOrder.query.filter(CustomerOrder.batch_key == selected_batch)
+        period_title = batch_label(selected_batch)
+
+    if product_filter:
+        query = query.filter(CustomerOrder.product_type == product_filter)
+    if paid_filter == 'paid':
+        query = query.filter(CustomerOrder.supplier_paid.is_(True))
+    elif paid_filter == 'unpaid':
+        query = query.filter(CustomerOrder.supplier_paid.is_(False))
+    if search_q:
+        norm_phone = normalize_phone(search_q)
+        query = query.filter(or_(
+            CustomerOrder.customer_name.icontains(search_q, autoescape=True),
+            CustomerOrder.customer_phone.contains(norm_phone or search_q, autoescape=True),
+            CustomerOrder.id.icontains(search_q, autoescape=True),
+            CustomerOrder.product_spec.icontains(search_q, autoescape=True),
+        ))
+
+    orders = query.order_by(CustomerOrder.order_date.desc(), CustomerOrder.created_at.desc()).all()
+    metrics = batch_summary_metrics(orders)
+
+    prev_y, prev_m = (year - 1, 12) if month == 1 else (year, month - 1)
+    next_y, next_m = (year + 1, 1) if month == 12 else (year, month + 1)
+
+    customers_quick = CustomerProfile.query.order_by(CustomerProfile.updated_at.desc()).limit(60).all()
+
+    return render_template(
+        'admin/supplier_batches.html',
+        page_title='Đơn hàng & đối soát NCC',
+        year_month=ym_str,
+        prev_month=f'{prev_y:04d}-{prev_m:02d}',
+        next_month=f'{next_y:04d}-{next_m:02d}',
+        selected_batch=selected_batch,
+        period_title=period_title,
+        batch_tabs=batch_tabs,
+        batch_options=adjacent_batch_options(year, month),
+        orders=orders,
+        metrics=metrics,
+        product_types=PRODUCT_TYPES,
+        tier_categories=TIER_CATEGORIES,
+        order_statuses=ORDER_STATUSES,
+        supplier_tiers=get_grouped_supplier_tiers(),
+        filters={'product_type': product_filter, 'paid': paid_filter, 'q': search_q},
+        today_iso=today.isoformat(),
+        default_batch=default_batch_key(today),
+        customers_quick=customers_quick,
+        batch_label=batch_label,
+    )
+
+
+@admin_bp.route('/orders/create', methods=['POST'])
+@login_required
+def admin_order_create():
+    if not validate_csrf():
+        abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
+
+    fallback = url_for('admin.admin_supplier_batches')
+    return_to = _safe_admin_return(fallback)
+
+    raw_phone = request.form.get('customer_phone', '').strip()
+    phone = normalize_phone(raw_phone)
+    name = request.form.get('customer_name', '').strip()[:120]
+
+    if not phone:
+        flash('Vui lòng nhập số điện thoại Việt Nam hợp lệ cho đơn hàng.', 'error')
+        return redirect(return_to)
+
+    profile = db.session.get(CustomerProfile, phone)
+    if not name and profile:
+        name = profile.customer_name
+    if len(name) < 2:
+        flash('Vui lòng nhập tên khách hàng từ 2 ký tự trở lên.', 'error')
+        return redirect(return_to)
+
+    raw_date = (request.form.get('order_date') or '').strip()
+    try:
+        order_dt = date.fromisoformat(raw_date) if raw_date else local_today()
+        if not (2000 <= order_dt.year <= 2100):
+            raise ValueError()
+    except ValueError:
+        flash('Ngày đơn hàng không hợp lệ.', 'error')
+        return redirect(return_to)
+
+    auto_batch = default_batch_key(order_dt)
+    chosen_batch = (request.form.get('batch_key') or '').strip()
+    if chosen_batch and parse_batch_key(chosen_batch):
+        batch_key = chosen_batch
+        manual_batch = (chosen_batch != auto_batch)
+    else:
+        batch_key = auto_batch
+        manual_batch = False
+
+    product_type = (request.form.get('product_type') or 'lanyard').strip()
+    if product_type not in PRODUCT_TYPES:
+        product_type = 'lanyard'
+
+    product_spec = (request.form.get('product_spec') or '').strip()[:255]
+    quantity = _parse_int(request.form.get('quantity'), default=10, min_val=1, max_val=10_000_000)
+    sell_unit_price = _parse_int(request.form.get('sell_unit_price'), default=0, min_val=0)
+    raw_sell_total = (request.form.get('sell_total') or '').strip()
+    if raw_sell_total:
+        sell_total = _parse_int(raw_sell_total, default=quantity * sell_unit_price, min_val=0)
+        if sell_unit_price == 0 and quantity > 0 and sell_total > 0:
+            sell_unit_price = round(sell_total / quantity)
+    else:
+        sell_total = quantity * sell_unit_price
+
+    raw_cost_unit = (request.form.get('cost_unit_price') or '').strip()
+    cost_extra = _parse_int(request.form.get('cost_extra'), default=0, min_val=0)
+    if raw_cost_unit:
+        cost_unit_price = _parse_int(raw_cost_unit, default=0, min_val=0)
+        manual_cost = True
+    else:
+        cost_unit_price = 0
+        manual_cost = False
+    cost_total = quantity * cost_unit_price + cost_extra
+
+    order_status = (request.form.get('order_status') or 'Đang sản xuất').strip()
+    if order_status not in ORDER_STATUSES:
+        order_status = 'Đang sản xuất'
+    supplier_paid = request.form.get('supplier_paid') == '1'
+    notes = (request.form.get('notes') or '').strip()[:3000]
+    quote_id = (request.form.get('quote_id') or '').strip()[:32] or None
+
+    try:
+        mockup_path = _save_mockup_upload(request.files.get('mockup_file'))
+    except (ValueError, RuntimeError) as exc:
+        flash(str(exc), 'error')
+        return redirect(return_to)
+
+    try:
+        now = vietnam_now()
+        if not profile:
+            db.session.add(CustomerProfile(
+                phone=phone,
+                customer_name=name,
+                source='website' if quote_id else 'zalo',
+                status='Đã chốt',
+                version=1,
+                created_at=now,
+                updated_at=now,
+                updated_by=session['admin_username'],
+            ))
+
+        order = CustomerOrder(
+            id=generate_order_id(),
+            customer_phone=phone,
+            customer_name=name,
+            quote_id=quote_id,
+            order_date=order_dt,
+            batch_key=batch_key,
+            manual_batch_override=manual_batch,
+            product_type=product_type,
+            product_spec=product_spec,
+            mockup_image=mockup_path,
+            quantity=quantity,
+            sell_unit_price=sell_unit_price,
+            sell_total=sell_total,
+            cost_unit_price=cost_unit_price,
+            cost_extra=cost_extra,
+            cost_total=cost_total,
+            manual_cost_override=manual_cost,
+            order_status=order_status,
+            supplier_paid=supplier_paid,
+            notes=notes,
+            created_at=now,
+            updated_at=now,
+            updated_by=session['admin_username'],
+        )
+        db.session.add(order)
+        db.session.flush()
+        recalculate_batch_costs(batch_key, include_manual=False)
+        db.session.add(AuditLog(
+            admin_user=session['admin_username'],
+            action='create_order',
+            target_type='order',
+            target_id=order.id,
+            details=f'Tạo đơn {order.id} ({quantity} {PRODUCT_TYPES[product_type]}) · {batch_label(batch_key, short=True)}',
+            ip_address=request.remote_addr,
+        ))
+        db.session.commit()
+        flash(f'Đã ghi đơn hàng #{order.id} vào {batch_label(batch_key, short=True)} và cập nhật giá nhập cụm.', 'success')
+    except SQLAlchemyError:
+        db.session.rollback()
+        flash('Chưa lưu được đơn hàng. Vui lòng thử lại.', 'error')
+
+    return redirect(return_to)
+
+
+@admin_bp.route('/orders/<order_id>/edit', methods=['GET', 'POST'])
+@login_required
+def admin_order_edit(order_id):
+    order = db.get_or_404(CustomerOrder, order_id)
+    parsed = parse_batch_key(order.batch_key)
+    if parsed:
+        y, m, _ = parsed
+    else:
+        y, m = order.order_date.year, order.order_date.month
+    batch_options = adjacent_batch_options(y, m)
+    if not any(b['key'] == order.batch_key for b in batch_options):
+        batch_options.insert(0, {'key': order.batch_key, 'label': batch_label(order.batch_key)})
+
+    if request.method == 'POST':
+        if not validate_csrf():
+            abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
+
+        old_batch = order.batch_key
+        raw_date = (request.form.get('order_date') or '').strip()
+        try:
+            order_dt = date.fromisoformat(raw_date) if raw_date else order.order_date
+            if not (2000 <= order_dt.year <= 2100):
+                raise ValueError()
+        except ValueError:
+            flash('Ngày đơn hàng không hợp lệ.', 'error')
+            return redirect(url_for('admin.admin_order_edit', order_id=order.id))
+
+        auto_batch = default_batch_key(order_dt)
+        chosen_batch = (request.form.get('batch_key') or '').strip()
+        if chosen_batch == 'auto':
+            new_batch = auto_batch
+            manual_batch = False
+        elif chosen_batch and parse_batch_key(chosen_batch):
+            new_batch = chosen_batch
+            manual_batch = (chosen_batch != auto_batch)
+        else:
+            new_batch = auto_batch
+            manual_batch = False
+
+        product_type = (request.form.get('product_type') or order.product_type).strip()
+        if product_type not in PRODUCT_TYPES:
+            product_type = order.product_type
+
+        quantity = _parse_int(request.form.get('quantity'), default=order.quantity, min_val=1, max_val=10_000_000)
+        sell_unit_price = _parse_int(request.form.get('sell_unit_price'), default=0, min_val=0)
+        raw_sell_total = (request.form.get('sell_total') or '').strip()
+        if raw_sell_total:
+            sell_total = _parse_int(raw_sell_total, default=quantity * sell_unit_price, min_val=0)
+            if sell_unit_price == 0 and quantity > 0 and sell_total > 0:
+                sell_unit_price = round(sell_total / quantity)
+        else:
+            sell_total = quantity * sell_unit_price
+
+        cost_mode = request.form.get('cost_mode', 'manual')
+        cost_extra = _parse_int(request.form.get('cost_extra'), default=0, min_val=0)
+        if cost_mode == 'auto':
+            order.manual_cost_override = False
+        else:
+            raw_cost = (request.form.get('cost_unit_price') or '').strip()
+            if raw_cost:
+                order.cost_unit_price = _parse_int(raw_cost, default=order.cost_unit_price, min_val=0)
+                order.manual_cost_override = True
+            else:
+                order.manual_cost_override = False
+
+        order_status = (request.form.get('order_status') or order.order_status).strip()
+        if order_status not in ORDER_STATUSES:
+            order_status = order.order_status
+
+        try:
+            new_mockup = _save_mockup_upload(request.files.get('mockup_file'))
+        except (ValueError, RuntimeError) as exc:
+            flash(str(exc), 'error')
+            return redirect(url_for('admin.admin_order_edit', order_id=order.id))
+
+        try:
+            order.order_date = order_dt
+            order.batch_key = new_batch
+            order.manual_batch_override = manual_batch
+            order.product_type = product_type
+            order.product_spec = (request.form.get('product_spec') or '').strip()[:255]
+            order.quantity = quantity
+            order.sell_unit_price = sell_unit_price
+            order.sell_total = sell_total
+            order.cost_extra = cost_extra
+            order.cost_total = quantity * int(order.cost_unit_price or 0) + cost_extra
+            order.order_status = order_status
+            order.supplier_paid = request.form.get('supplier_paid') == '1'
+            order.notes = (request.form.get('notes') or '').strip()[:3000]
+            if request.form.get('remove_mockup') == '1' and not new_mockup:
+                order.mockup_image = None
+            elif new_mockup:
+                order.mockup_image = new_mockup
+            order.updated_at = vietnam_now()
+            order.updated_by = session['admin_username']
+
+            db.session.flush()
+            recalculate_batch_costs(new_batch, include_manual=False)
+            if old_batch != new_batch:
+                recalculate_batch_costs(old_batch, include_manual=False)
+
+            db.session.add(AuditLog(
+                admin_user=session['admin_username'],
+                action='update_order',
+                target_type='order',
+                target_id=order.id,
+                details=f'Cập nhật đơn #{order.id} · SL {quantity} · {batch_label(new_batch, short=True)}',
+                ip_address=request.remote_addr,
+            ))
+            db.session.commit()
+            flash(f'Đã cập nhật đơn hàng #{order.id}.', 'success')
+            return redirect(_safe_admin_return(url_for('admin.admin_customer_detail', phone=order.customer_phone)))
+        except SQLAlchemyError:
+            db.session.rollback()
+            flash('Chưa cập nhật được đơn hàng. Vui lòng thử lại.', 'error')
+
+    return render_template(
+        'admin/order_edit.html',
+        page_title=f'Sửa đơn #{order.id}',
+        order=order,
+        product_types=PRODUCT_TYPES,
+        order_statuses=ORDER_STATUSES,
+        batch_options=batch_options,
+        batch_label=batch_label,
+        return_to=request.args.get('return_to') or url_for('admin.admin_customer_detail', phone=order.customer_phone),
+    )
+
+
+@admin_bp.route('/orders/<order_id>/quick-update', methods=['POST'])
+@login_required
+def admin_order_quick_update(order_id):
+    if not validate_csrf():
+        abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
+
+    order = db.get_or_404(CustomerOrder, order_id)
+    return_to = _safe_admin_return(url_for('admin.admin_supplier_batches'))
+    old_batch = order.batch_key
+
+    try:
+        if 'batch_key' in request.form:
+            bk = request.form.get('batch_key', '').strip()
+            if parse_batch_key(bk):
+                order.batch_key = bk
+                order.manual_batch_override = (bk != default_batch_key(order.order_date))
+
+        if 'cost_unit_price' in request.form:
+            raw_cu = request.form.get('cost_unit_price', '').strip()
+            if raw_cu == '':
+                order.manual_cost_override = False
+            else:
+                new_cu = _parse_int(raw_cu, default=order.cost_unit_price, min_val=0)
+                if new_cu != order.cost_unit_price or request.form.get('force_manual_cost') == '1':
+                    order.cost_unit_price = new_cu
+                    order.manual_cost_override = True
+
+        if 'cost_extra' in request.form:
+            order.cost_extra = _parse_int(request.form.get('cost_extra'), default=0, min_val=0)
+
+        if 'order_status' in request.form:
+            st = request.form.get('order_status', '').strip()
+            if st in ORDER_STATUSES:
+                order.order_status = st
+
+        if 'toggle_supplier_paid' in request.form:
+            order.supplier_paid = not bool(order.supplier_paid)
+        elif 'supplier_paid' in request.form:
+            order.supplier_paid = request.form.get('supplier_paid') == '1'
+
+        if request.form.get('unlock_auto_cost') == '1':
+            order.manual_cost_override = False
+
+        order.cost_total = int(order.quantity or 0) * int(order.cost_unit_price or 0) + int(order.cost_extra or 0)
+        order.updated_at = vietnam_now()
+        order.updated_by = session['admin_username']
+
+        db.session.flush()
+        recalculate_batch_costs(order.batch_key, include_manual=False)
+        if old_batch != order.batch_key:
+            recalculate_batch_costs(old_batch, include_manual=False)
+
+        record_audit('quick_update_order', 'order', order.id, f'Chỉnh nhanh đơn #{order.id} ({batch_label(order.batch_key, short=True)})')
+        db.session.commit()
+        flash(f'Đã cập nhật đơn #{order.id}.', 'success')
+    except SQLAlchemyError:
+        db.session.rollback()
+        flash('Không thể cập nhật nhanh đơn hàng.', 'error')
+
+    return redirect(return_to)
+
+
+@admin_bp.route('/orders/<order_id>/delete', methods=['POST'])
+@login_required
+def admin_order_delete(order_id):
+    if not validate_csrf():
+        abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
+
+    order = db.get_or_404(CustomerOrder, order_id)
+    fallback = url_for('admin.admin_customer_detail', phone=order.customer_phone)
+    return_to = _safe_admin_return(fallback)
+    bkey = order.batch_key
+    try:
+        db.session.delete(order)
+        db.session.flush()
+        recalculate_batch_costs(bkey, include_manual=False)
+        record_audit('delete_order', 'order', order_id, f'Xóa đơn #{order_id}')
+        db.session.commit()
+        flash(f'Đã xóa đơn hàng #{order_id} và tính lại cụm {batch_label(bkey, short=True)}.', 'success')
+    except SQLAlchemyError:
+        db.session.rollback()
+        flash('Không thể xóa đơn hàng.', 'error')
+    return redirect(return_to)
+
+
+@admin_bp.route('/supplier-batches/recalculate', methods=['POST'])
+@login_required
+def admin_batch_recalculate():
+    if not validate_csrf():
+        abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
+
+    return_to = _safe_admin_return(url_for('admin.admin_supplier_batches'))
+    batch_key = (request.form.get('batch_key') or '').strip()
+    include_manual = request.form.get('include_manual') == '1'
+    ym = (request.form.get('month') or '').strip()
+
+    try:
+        if batch_key == 'all':
+            y, m = parse_year_month(ym)
+            for b in month_batches(y, m):
+                recalculate_batch_costs(b['key'], include_manual=include_manual)
+            label = f'cả tháng {m:02d}/{y}'
+        elif parse_batch_key(batch_key):
+            recalculate_batch_costs(batch_key, include_manual=include_manual)
+            label = batch_label(batch_key, short=True)
+        else:
+            flash('Cụm tính giá không hợp lệ.', 'error')
+            return redirect(return_to)
+
+        record_audit('recalculate_batch_costs', 'supplier_batch', batch_key, f'Tính lại giá nhập cho {label}')
+        db.session.commit()
+        flash(f'Đã tính lại đơn giá nhập theo tổng số lượng in của {label}.', 'success')
+    except SQLAlchemyError:
+        db.session.rollback()
+        flash('Chưa tính lại được giá nhập. Vui lòng thử lại.', 'error')
+    return redirect(return_to)
+
+
+@admin_bp.route('/supplier-batches/apply-rate', methods=['POST'])
+@login_required
+def admin_batch_apply_rate():
+    if not validate_csrf():
+        abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
+
+    return_to = _safe_admin_return(url_for('admin.admin_supplier_batches'))
+    batch_key = (request.form.get('batch_key') or '').strip()
+    product_type = (request.form.get('product_type') or 'lanyard').strip()
+    unit_price = _parse_int(request.form.get('unit_price'), default=-1, min_val=-1)
+
+    if not parse_batch_key(batch_key):
+        flash('Hãy chọn 1 cụm tuần cụ thể để áp đồng giá nhập.', 'error')
+        return redirect(return_to)
+    if unit_price < 0:
+        flash('Vui lòng nhập đơn giá nhập hợp lệ (VNĐ).', 'error')
+        return redirect(return_to)
+    if product_type != 'all' and product_type not in PRODUCT_TYPES:
+        flash('Loại sản phẩm không hợp lệ.', 'error')
+        return redirect(return_to)
+
+    try:
+        count = apply_manual_batch_rate(batch_key, product_type, unit_price, include_manual=True)
+        record_audit(
+            'apply_batch_rate',
+            'supplier_batch',
+            batch_key,
+            f'Áp đồng giá nhập {unit_price:,} đ cho {count} đơn ({product_type}) trong {batch_key}',
+        )
+        db.session.commit()
+        flash(f'Đã áp đơn giá nhập {unit_price:,.0f} đ cho {count} đơn trong {batch_label(batch_key, short=True)}.', 'success')
+    except SQLAlchemyError:
+        db.session.rollback()
+        flash('Chưa áp dụng được đơn giá nhập.', 'error')
+    return redirect(return_to)
+
+
+@admin_bp.route('/supplier-batches/mark-paid', methods=['POST'])
+@login_required
+def admin_batch_mark_paid():
+    if not validate_csrf():
+        abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
+
+    return_to = _safe_admin_return(url_for('admin.admin_supplier_batches'))
+    batch_key = (request.form.get('batch_key') or '').strip()
+    paid_val = request.form.get('paid_state', '1') == '1'
+    ym = (request.form.get('month') or '').strip()
+
+    try:
+        if batch_key == 'all':
+            y, m = parse_year_month(ym)
+            q = CustomerOrder.query.filter(
+                CustomerOrder.batch_key.like(f'{y:04d}-{m:02d}-C%'),
+                CustomerOrder.order_status != 'Đã hủy',
+            )
+            label = f'tháng {m:02d}/{y}'
+        elif parse_batch_key(batch_key):
+            q = CustomerOrder.query.filter(
+                CustomerOrder.batch_key == batch_key,
+                CustomerOrder.order_status != 'Đã hủy',
+            )
+            label = batch_label(batch_key, short=True)
+        else:
+            flash('Cụm kỳ không hợp lệ.', 'error')
+            return redirect(return_to)
+
+        updated = q.update({CustomerOrder.supplier_paid: paid_val, CustomerOrder.updated_at: vietnam_now()}, synchronize_session=False)
+        record_audit('batch_mark_paid', 'supplier_batch', batch_key, f'Đánh dấu {"đã TT" if paid_val else "chưa TT"} NCC cho {updated} đơn')
+        db.session.commit()
+        flash(f'Đã cập nhật trạng thái {"Đã thanh toán NCC" if paid_val else "Chưa thanh toán NCC"} cho {updated} đơn ({label}).', 'success')
+    except SQLAlchemyError:
+        db.session.rollback()
+        flash('Không thể cập nhật trạng thái thanh toán NCC.', 'error')
+    return redirect(return_to)
+
+
+@admin_bp.route('/supplier-tiers/update', methods=['POST'])
+@login_required
+def admin_supplier_tiers_update():
+    if not validate_csrf():
+        abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
+
+    return_to = _safe_admin_return(url_for('admin.admin_supplier_batches'))
+    category = (request.form.get('category') or '').strip()
+    if category not in TIER_CATEGORIES:
+        flash('Nhóm sản phẩm bảng giá nhập không hợp lệ.', 'error')
+        return redirect(return_to)
+
+    mins = request.form.getlist('min_qty[]')
+    maxs = request.form.getlist('max_qty[]')
+    prices = request.form.getlist('unit_price[]')
+    rows = []
+    for mn, mx, pr in zip(mins, maxs, prices):
+        qmin = _parse_int(mn, default=0, min_val=1)
+        qmax = _parse_int(mx, default=9999999, min_val=qmin)
+        uprice = _parse_int(pr, default=0, min_val=0)
+        if qmin >= 1 and uprice >= 0:
+            rows.append((qmin, max(qmin, qmax), uprice))
+
+    if not rows:
+        flash('Cần ít nhất 1 bậc số lượng hợp lệ.', 'error')
+        return redirect(return_to)
+
+    rows.sort(key=lambda r: r[0])
+    try:
+        SupplierCostTier.query.filter_by(category=category).delete(synchronize_session=False)
+        for qmin, qmax, uprice in rows:
+            db.session.add(SupplierCostTier(category=category, min_qty=qmin, max_qty=qmax, unit_price=uprice))
+        record_audit('update_supplier_tiers', 'setting', f'supplier_tiers:{category}', f'Cập nhật {len(rows)} bậc giá nhập cho {PRODUCT_TYPES[category]}')
+        db.session.commit()
+        flash(f'Đã lưu bảng giá nhập cho {PRODUCT_TYPES[category]} ({len(rows)} bậc). Bấm "Tính lại giá nhập" để áp lên các đơn chưa khóa tay.', 'success')
+    except SQLAlchemyError:
+        db.session.rollback()
+        flash('Không thể lưu bảng giá nhập.', 'error')
+    return redirect(return_to)
+
+
+@admin_bp.route('/supplier-batches/export-excel')
+@login_required
+def admin_supplier_export_excel():
+    year, month = parse_year_month(request.args.get('month'))
+    ym_str = f'{year:04d}-{month:02d}'
+    raw_batch = (request.args.get('batch') or 'all').strip()
+    mode = (request.args.get('mode') or 'supplier').strip()
+    if mode not in ('supplier', 'full'):
+        mode = 'supplier'
+
+    if raw_batch != 'all' and parse_batch_key(raw_batch):
+        orders = CustomerOrder.query.filter_by(batch_key=raw_batch).order_by(
+            CustomerOrder.order_date.asc(), CustomerOrder.id.asc()
+        ).all()
+        period_title = batch_label(raw_batch)
+        fname_slug = raw_batch
+    else:
+        orders = CustomerOrder.query.filter(
+            CustomerOrder.batch_key.like(f'{ym_str}-C%')
+        ).order_by(CustomerOrder.batch_key.asc(), CustomerOrder.order_date.asc(), CustomerOrder.id.asc()).all()
+        period_title = f'Tháng {month:02d}/{year}'
+        fname_slug = ym_str
+
+    origin = request.url_root.rstrip('/')
+    xlsx_bytes = generate_supplier_settlement_xlsx(orders, period_title, origin, mode=mode)
+    prefix = 'TagLuxe_DoiSoatNCC' if mode == 'supplier' else 'TagLuxe_BaoCaoNoiBo'
+    filename = f'{prefix}_{fname_slug}.xlsx'
+    record_audit('export_supplier_excel', 'supplier_batch', fname_slug, f'Xuất Excel ({mode}) {period_title}')
+
+    resp = Response(
+        xlsx_bytes,
+        mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+    resp.headers['Content-Disposition'] = f'attachment; filename="{filename}"'
+    resp.headers['X-Content-Type-Options'] = 'nosniff'
+    resp.headers['Cache-Control'] = 'private, no-cache, no-store, must-revalidate'
+    return resp

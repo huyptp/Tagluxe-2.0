@@ -225,6 +225,55 @@ def run_migrations(app, db):
                     ("quotes", None, "ALTER TABLE quotes ALTER COLUMN idempotency_key TYPE VARCHAR(128)"),
                     ("demo_requests", None, "ALTER TABLE demo_requests ALTER COLUMN idempotency_key TYPE VARCHAR(128)")
                 ] if engine.dialect.name == 'postgresql' else []
+            ),
+            (
+                "v012_customer_orders_and_supplier_tiers",
+                [
+                    (
+                        "customer_orders",
+                        None,
+                        f"""
+                        CREATE TABLE IF NOT EXISTS customer_orders (
+                            id VARCHAR(32) PRIMARY KEY,
+                            customer_phone VARCHAR(20) NOT NULL,
+                            customer_name VARCHAR(120) NOT NULL,
+                            quote_id VARCHAR(32),
+                            order_date DATE NOT NULL,
+                            batch_key VARCHAR(16) NOT NULL,
+                            manual_batch_override BOOLEAN DEFAULT {bool_default} NOT NULL,
+                            product_type VARCHAR(40) DEFAULT 'lanyard' NOT NULL,
+                            product_spec VARCHAR(255) DEFAULT '' NOT NULL,
+                            mockup_image VARCHAR(300),
+                            quantity INTEGER DEFAULT 10 NOT NULL,
+                            sell_unit_price INTEGER DEFAULT 0 NOT NULL,
+                            sell_total INTEGER DEFAULT 0 NOT NULL,
+                            cost_unit_price INTEGER DEFAULT 0 NOT NULL,
+                            cost_extra INTEGER DEFAULT 0 NOT NULL,
+                            cost_total INTEGER DEFAULT 0 NOT NULL,
+                            manual_cost_override BOOLEAN DEFAULT {bool_default} NOT NULL,
+                            order_status VARCHAR(30) DEFAULT 'Đang sản xuất' NOT NULL,
+                            supplier_paid BOOLEAN DEFAULT {bool_default} NOT NULL,
+                            notes TEXT DEFAULT '' NOT NULL,
+                            created_at {dt_type} DEFAULT CURRENT_TIMESTAMP NOT NULL,
+                            updated_at {dt_type} DEFAULT CURRENT_TIMESTAMP NOT NULL,
+                            updated_by VARCHAR(80) DEFAULT 'admin' NOT NULL
+                        )
+                        """
+                    ),
+                    (
+                        "supplier_cost_tiers",
+                        None,
+                        f"""
+                        CREATE TABLE IF NOT EXISTS supplier_cost_tiers (
+                            id {sync_task_pk},
+                            category VARCHAR(40) NOT NULL,
+                            min_qty INTEGER NOT NULL,
+                            max_qty INTEGER NOT NULL,
+                            unit_price INTEGER NOT NULL
+                        )
+                        """
+                    ),
+                ]
             )
         ]
 

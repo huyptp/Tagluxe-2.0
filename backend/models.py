@@ -442,3 +442,65 @@ class Accessory(db.Model):
             'visible': self.visible,
             'min_quantity': self.min_quantity or 0
         }
+
+
+class CustomerOrder(db.Model):
+    """Production & sales order attached to a customer with mockup image and weekly supplier cost batching."""
+    __tablename__ = 'customer_orders'
+
+    id = db.Column(db.String(32), primary_key=True)
+    customer_phone = db.Column(db.String(20), nullable=False, index=True)
+    customer_name = db.Column(db.String(120), nullable=False)
+    quote_id = db.Column(db.String(32), nullable=True, index=True)
+    order_date = db.Column(db.Date, nullable=False, index=True)
+    batch_key = db.Column(db.String(16), nullable=False, index=True)  # YYYY-MM-C1..C4
+    manual_batch_override = db.Column(db.Boolean, nullable=False, default=False)
+    product_type = db.Column(db.String(40), nullable=False, default='lanyard', index=True)
+    product_spec = db.Column(db.String(255), nullable=False, default='')
+    mockup_image = db.Column(db.String(300), nullable=True)
+    quantity = db.Column(db.Integer, nullable=False, default=10)
+    sell_unit_price = db.Column(db.Integer, nullable=False, default=0)
+    sell_total = db.Column(db.Integer, nullable=False, default=0)
+    cost_unit_price = db.Column(db.Integer, nullable=False, default=0)
+    cost_extra = db.Column(db.Integer, nullable=False, default=0)
+    cost_total = db.Column(db.Integer, nullable=False, default=0)
+    manual_cost_override = db.Column(db.Boolean, nullable=False, default=False)
+    order_status = db.Column(db.String(30), nullable=False, default='Đang sản xuất', index=True)
+    supplier_paid = db.Column(db.Boolean, nullable=False, default=False, index=True)
+    notes = db.Column(db.Text, nullable=False, default='')
+    created_at = db.Column(db.DateTime, nullable=False, default=vietnam_now)
+    updated_at = db.Column(db.DateTime, nullable=False, default=vietnam_now)
+    updated_by = db.Column(db.String(80), nullable=False, default='admin')
+
+    @property
+    def profit(self):
+        return (self.sell_total or 0) - (self.cost_total or 0)
+
+    @property
+    def mockup_url(self):
+        if not self.mockup_image:
+            return ''
+        if self.mockup_image.startswith('/') or self.mockup_image.startswith('http'):
+            return self.mockup_image
+        return f'/static/uploads/{self.mockup_image}'
+
+
+class SupplierCostTier(db.Model):
+    """Configurable wholesale supplier cost tiers applied by combined weekly batch volume."""
+    __tablename__ = 'supplier_cost_tiers'
+
+    id = db.Column(db.Integer, primary_key=True)
+    category = db.Column(db.String(40), nullable=False, index=True)  # lanyard, pvc, holder, combo
+    min_qty = db.Column(db.Integer, nullable=False)
+    max_qty = db.Column(db.Integer, nullable=False)
+    unit_price = db.Column(db.Integer, nullable=False)
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'category': self.category,
+            'min_qty': self.min_qty,
+            'max_qty': self.max_qty,
+            'unit_price': self.unit_price,
+        }
+

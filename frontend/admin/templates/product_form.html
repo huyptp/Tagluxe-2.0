@@ -1,250 +1,249 @@
 {% extends 'admin/base.html' %}
 
 {% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">SẢN PHẨM & HIỂN THỊ</div>
+    <h1>{% if product %}Chỉnh sửa sản phẩm{% else %}Thêm sản phẩm mới{% endif %}</h1>
+    <p>Cập nhật tên, mô tả, thư viện ảnh và trạng thái hiển thị trên cửa hàng.</p>
+  </div>
+  <div class="heading-actions">
+    <a href="/admin/products" class="btn btn-secondary">
+      <i data-lucide="arrow-left" aria-hidden="true"></i>
+      <span>Quay lại danh sách</span>
+    </a>
+  </div>
+</div>
+
 <div class="admin-card">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-        <h2>{% if product %}Chỉnh sửa sản phẩm{% else %}Thêm sản phẩm mới{% endif %}</h2>
-        <a href="/admin/products" class="btn btn-outline"><i data-lucide="arrow-left"></i> Quay lại</a>
-    </div>
-
-    <form method="POST" enctype="multipart/form-data">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="product-form-grid" style="display: grid; grid-template-columns: minmax(0,2fr) minmax(0,1fr); gap: 30px;">
-            <div>
-                <div class="form-group">
-                    <label>Tên sản phẩm *</label>
-                    <input type="text" name="name" class="form-control" value="{{ product.name if product else '' }}" required>
-                </div>
-                
-                <div class="form-group">
-                    <label>Danh mục</label>
-                    <select name="category" class="form-control">
-                        <option value="lanyard" {% if product and product.category == 'lanyard' %}selected{% endif %}>Dây đeo thẻ</option>
-                        <option value="accessory" {% if product and product.category == 'accessory' %}selected{% endif %}>Sản phẩm đặt kèm</option>
-                    </select>
-                </div>
-
-                <div class="form-group">
-                    <label>Mô tả chi tiết</label>
-                    <textarea name="description" class="form-control" rows="5">{{ product.description if product else '' }}</textarea>
-                </div>
-
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
-                    <div class="form-group">
-                        <label>Bản rộng (VD: 2.0 cm)</label>
-                        <input type="text" name="width" class="form-control" value="{{ product.width if product else '' }}">
-                    </div>
-                    <div class="form-group">
-                        <label>Nhận in từ (Số lượng)</label>
-                        <input type="number" name="min_order" class="form-control" value="{{ product.min_order if product else '10' }}">
-                    </div>
-                </div>
-
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
-                    <div class="form-group">
-                        <label>Loại báo giá</label>
-                        <select name="price_type" class="form-control" id="priceTypeSelect" onchange="togglePriceInput()">
-                            <option value="contact" {% if product and product.price_type == 'contact' %}selected{% endif %}>Liên hệ để báo giá</option>
-                            <option value="fixed" {% if product and product.price_type == 'fixed' %}selected{% endif %}>Giá cố định</option>
-                        </select>
-                    </div>
-                    <div class="form-group" id="priceInputGroup" style="display: {% if product and product.price_type == 'fixed' %}block{% else %}none{% endif %};">
-                        <label>Giá tiền (VNĐ)</label>
-                        <input type="number" name="price" class="form-control" value="{{ product.price if product else '0' }}">
-                    </div>
-                </div>
-            </div>
-
-            <div>
-                <div class="form-group">
-                    <label>Ảnh sản phẩm (tối đa 5 ảnh)</label>
-                    {% if product %}
-                    <input type="hidden" name="kept_images_present" value="1">
-                    {% endif %}
-                    <div id="existingImagesGrid" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
-                        {% for img in (product.images if product else []) %}
-                        <div class="existing-img-item" data-img="{{ img }}" style="border:1px solid #cbd5e1; border-radius:6px; padding:6px; background:#f8fafc; width:96px; text-align:center;">
-                            <input type="hidden" name="kept_images[]" value="{{ img }}">
-                            <img src="{{ url_for('static', filename='uploads/' + img) }}"
-                                 style="width:82px; height:68px; object-fit:cover; border-radius:4px; border:1px solid #e2e8f0; display:block; margin:0 auto 6px auto;"
-                                 alt="Ảnh {{ loop.index }}">
-                            <button type="button"
-                                    onclick="removeExistingProductImage(this, '{{ product.id }}', '{{ img }}')"
-                                    style="width:100%; background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; border-radius:4px; padding:3px 0; font-size:0.74rem; font-weight:700; cursor:pointer;"
-                                    title="Xóa ảnh này khỏi sản phẩm">
-                                ✕ Xóa ảnh
-                            </button>
-                        </div>
-                        {% endfor %}
-                    </div>
-                    {% if product and product.images %}
-                    <div style="margin-bottom: 10px;">
-                        <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.88rem; cursor: pointer; color: #374151;">
-                            <input type="checkbox" name="keep_existing_images" value="1" checked>
-                            <strong>Giữ lại các ảnh hiện tại còn trên khung</strong> (ảnh tải lên mới sẽ được bổ sung vào danh sách)
-                        </label>
-                    </div>
-                    {% endif %}
-
-                    <input type="file" id="productImagesInput" name="images" class="form-control" accept="image/*" multiple onchange="previewSelectedProductFiles(this)">
-                    <small style="color:#666; display:block; margin-top:5px;">Chọn 1-5 file JPG/PNG. Giữ Ctrl/Cmd để chọn nhiều ảnh.</small>
-
-                    <!-- Khung xem trước và bỏ chọn tệp mới lỡ chọn nhầm -->
-                    <div id="newProductImagesPreviewWrap" style="display:none; margin-top:12px; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:6px; padding:10px;">
-                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                            <span id="newFilesCountLabel" style="font-size:0.82rem; font-weight:700; color:#1e293b;">Ảnh mới vừa chọn:</span>
-                            <button type="button" onclick="clearAllSelectedProductFiles()"
-                                    style="background:#fff1f2; color:#dc2626; border:1px solid #fecdd3; border-radius:4px; padding:4px 8px; font-size:0.76rem; font-weight:700; cursor:pointer;">
-                                ✕ Bỏ chọn tất cả tệp mới
-                            </button>
-                        </div>
-                        <div id="newProductImagesGrid" style="display:flex; gap:10px; flex-wrap:wrap;"></div>
-                    </div>
-                </div>
-
-                <div class="form-group" style="background: #f9f9f9; padding: 15px; border-radius: 8px;">
-                    <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-                        <input type="checkbox" name="visible" {% if not product or product.visible %}checked{% endif %}>
-                        <strong>Hiển thị trên website</strong>
-                    </label>
-                </div>
-                
-                <div class="form-group" style="background: #f9f9f9; padding: 15px; border-radius: 8px;">
-                    <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-                        <input type="checkbox" name="featured" {% if product and product.featured %}checked{% endif %}>
-                        <strong>Sản phẩm nổi bật</strong>
-                    </label>
-                </div>
-
-                <button type="submit" class="btn btn-primary btn-block btn-lg" style="margin-top: 20px;">
-                    <i data-lucide="save"></i> Lưu thông tin
-                </button>
-            </div>
+  <form method="POST" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="product-form-grid" style="display:grid;grid-template-columns:minmax(0,1.75fr) minmax(280px,1fr);gap:28px;align-items:start;">
+      <div>
+        <div class="form-group">
+          <label for="prodName">Tên sản phẩm <span class="required-mark">*</span></label>
+          <input id="prodName" type="text" name="name" class="form-control" value="{{ product.name if product else '' }}" required>
         </div>
-    </form>
+
+        <div class="form-group">
+          <label for="prodCategory">Danh mục</label>
+          <select id="prodCategory" name="category" class="form-control">
+            <option value="lanyard" {% if product and product.category == 'lanyard' %}selected{% endif %}>Dây đeo thẻ</option>
+            <option value="accessory" {% if product and product.category == 'accessory' %}selected{% endif %}>Sản phẩm đặt kèm</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="prodDescription">Mô tả chi tiết</label>
+          <textarea id="prodDescription" name="description" class="form-control" rows="5">{{ product.description if product else '' }}</textarea>
+        </div>
+
+        <div class="form-two-columns">
+          <div class="form-group">
+            <label for="prodWidth">Bản rộng (VD: 2.0 cm)</label>
+            <input id="prodWidth" type="text" name="width" class="form-control" value="{{ product.width if product else '' }}">
+          </div>
+          <div class="form-group">
+            <label for="prodMinOrder">Nhận in từ (Số lượng)</label>
+            <input id="prodMinOrder" type="number" name="min_order" class="form-control" value="{{ product.min_order if product else '10' }}">
+          </div>
+        </div>
+
+        <div class="form-two-columns">
+          <div class="form-group">
+            <label for="priceTypeSelect">Loại báo giá</label>
+            <select name="price_type" class="form-control" id="priceTypeSelect" onchange="togglePriceInput()">
+              <option value="contact" {% if product and product.price_type == 'contact' %}selected{% endif %}>Liên hệ để báo giá</option>
+              <option value="fixed" {% if product and product.price_type == 'fixed' %}selected{% endif %}>Giá cố định</option>
+            </select>
+          </div>
+          <div class="form-group" id="priceInputGroup" style="display: {% if product and product.price_type == 'fixed' %}block{% else %}none{% endif %};">
+            <label for="prodPrice">Giá tiền (VNĐ)</label>
+            <input id="prodPrice" type="number" name="price" class="form-control" value="{{ product.price if product else '0' }}">
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="form-group">
+          <label>Ảnh sản phẩm (tối đa 5 ảnh)</label>
+          {% if product %}
+          <input type="hidden" name="kept_images_present" value="1">
+          {% endif %}
+          <div id="existingImagesGrid" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+            {% for img in (product.images if product else []) %}
+            <div class="existing-img-item" data-img="{{ img }}">
+              <input type="hidden" name="kept_images[]" value="{{ img }}">
+              <img src="{{ url_for('static', filename='uploads/' + img) }}" alt="Ảnh {{ loop.index }}">
+              <button type="button"
+                      onclick="removeExistingProductImage(this, '{{ product.id }}', '{{ img }}')"
+                      title="Xóa ảnh này khỏi sản phẩm">
+                ✕ Xóa ảnh
+              </button>
+            </div>
+            {% endfor %}
+          </div>
+          {% if product and product.images %}
+          <div style="margin-bottom:12px;">
+            <label class="team-checkbox" style="cursor:pointer;">
+              <input type="checkbox" name="keep_existing_images" value="1" checked>
+              <span><strong>Giữ các ảnh đang có</strong> (ảnh tải mới sẽ được bổ sung thêm)</span>
+            </label>
+          </div>
+          {% endif %}
+
+          <input type="file" id="productImagesInput" name="images" class="form-control" accept="image/*" multiple onchange="previewSelectedProductFiles(this)">
+          <small class="muted" style="display:block;margin-top:6px;">Chọn 1–5 tệp JPG, PNG hoặc WEBP. Giữ Ctrl/Cmd để chọn nhiều ảnh.</small>
+
+          <div id="newProductImagesPreviewWrap" style="display:none;margin-top:12px;background:var(--ad-subtle);border:1px dashed var(--ad-border-strong);border-radius:10px;padding:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+              <span id="newFilesCountLabel" style="font-size:12.5px;font-weight:700;color:var(--ad-ink);">Ảnh mới vừa chọn:</span>
+              <button type="button" class="btn btn-sm admin-btn-danger" onclick="clearAllSelectedProductFiles()">
+                Bỏ chọn tất cả
+              </button>
+            </div>
+            <div id="newProductImagesGrid" style="display:flex;gap:10px;flex-wrap:wrap;"></div>
+          </div>
+        </div>
+
+        <div class="form-group" style="background:var(--ad-subtle);border:1px solid var(--ad-border);padding:14px;border-radius:12px;margin-bottom:12px;">
+          <label class="team-checkbox" style="margin:0;cursor:pointer;">
+            <input type="checkbox" name="visible" {% if not product or product.visible %}checked{% endif %}>
+            <strong>Hiển thị trên website</strong>
+          </label>
+        </div>
+
+        <div class="form-group" style="background:var(--ad-subtle);border:1px solid var(--ad-border);padding:14px;border-radius:12px;">
+          <label class="team-checkbox" style="margin:0;cursor:pointer;">
+            <input type="checkbox" name="featured" {% if product and product.featured %}checked{% endif %}>
+            <strong>Sản phẩm nổi bật</strong>
+          </label>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block" style="margin-top:18px;min-height:44px;">
+          <i data-lucide="save" aria-hidden="true"></i>
+          <span>Lưu thông tin</span>
+        </button>
+      </div>
+    </div>
+  </form>
 </div>
 
 <script>
 function togglePriceInput() {
-    const select = document.getElementById('priceTypeSelect');
-    const priceGroup = document.getElementById('priceInputGroup');
-    if (select.value === 'fixed') {
-        priceGroup.style.display = 'block';
-    } else {
-        priceGroup.style.display = 'none';
-    }
+  const select = document.getElementById('priceTypeSelect');
+  const priceGroup = document.getElementById('priceInputGroup');
+  if (select && priceGroup) {
+    priceGroup.style.display = select.value === 'fixed' ? 'block' : 'none';
+  }
 }
 
 let stagedProductFiles = [];
 
 function previewSelectedProductFiles(input) {
-    stagedProductFiles = input.files ? Array.from(input.files) : [];
-    renderStagedProductFiles();
+  stagedProductFiles = input.files ? Array.from(input.files) : [];
+  renderStagedProductFiles();
 }
 
 function renderStagedProductFiles() {
-    const wrap = document.getElementById('newProductImagesPreviewWrap');
-    const grid = document.getElementById('newProductImagesGrid');
-    const label = document.getElementById('newFilesCountLabel');
-    if (!wrap || !grid) return;
+  const wrap = document.getElementById('newProductImagesPreviewWrap');
+  const grid = document.getElementById('newProductImagesGrid');
+  const label = document.getElementById('newFilesCountLabel');
+  if (!wrap || !grid) return;
 
-    grid.innerHTML = '';
-    if (!stagedProductFiles.length) {
-        wrap.style.display = 'none';
-        return;
-    }
+  grid.replaceChildren();
+  if (!stagedProductFiles.length) {
+    wrap.style.display = 'none';
+    return;
+  }
 
-    wrap.style.display = 'block';
-    if (label) {
-        label.textContent = 'Ảnh mới vừa chọn (' + stagedProductFiles.length + ' tệp):';
-    }
+  wrap.style.display = 'block';
+  if (label) {
+    label.textContent = 'Ảnh mới vừa chọn (' + stagedProductFiles.length + ' tệp):';
+  }
 
-    stagedProductFiles.forEach((file, idx) => {
-        const card = document.createElement('div');
-        card.style.cssText = 'border:1px solid #cbd5e1; border-radius:6px; padding:6px; background:#ffffff; width:96px; text-align:center;';
+  stagedProductFiles.forEach((file, idx) => {
+    const card = document.createElement('div');
+    card.className = 'existing-img-item';
+    card.style.background = '#FFFFFF';
 
-        const img = document.createElement('img');
-        img.style.cssText = 'width:82px; height:64px; object-fit:cover; border-radius:4px; border:1px solid #e2e8f0; display:block; margin:0 auto 4px auto;';
-        img.alt = file.name;
-        img.src = URL.createObjectURL(file);
+    const img = document.createElement('img');
+    img.alt = file.name;
+    img.src = URL.createObjectURL(file);
 
-        const nameEl = document.createElement('div');
-        nameEl.style.cssText = 'font-size:0.7rem; color:#475569; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-bottom:4px;';
-        nameEl.title = file.name;
-        nameEl.textContent = file.name;
+    const nameEl = document.createElement('div');
+    nameEl.style.cssText = 'font-size:11px;color:#4B5C54;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:5px;';
+    nameEl.title = file.name;
+    nameEl.textContent = file.name;
 
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.style.cssText = 'width:100%; background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; border-radius:4px; padding:3px 0; font-size:0.73rem; font-weight:700; cursor:pointer;';
-        btn.textContent = '✕ Bỏ chọn';
-        btn.onclick = function() {
-            removeStagedProductFileAt(idx);
-        };
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = '✕ Bỏ chọn';
+    btn.onclick = function() {
+      removeStagedProductFileAt(idx);
+    };
 
-        card.appendChild(img);
-        card.appendChild(nameEl);
-        card.appendChild(btn);
-        grid.appendChild(card);
-    });
+    card.append(img, nameEl, btn);
+    grid.appendChild(card);
+  });
 }
 
 function syncInputFilesFromStaged() {
-    const input = document.getElementById('productImagesInput');
-    if (!input) return;
-    if (typeof DataTransfer !== 'undefined') {
-        const dt = new DataTransfer();
-        stagedProductFiles.forEach(f => dt.items.add(f));
-        input.files = dt.files;
-    } else if (stagedProductFiles.length === 0) {
-        input.value = '';
-    }
+  const input = document.getElementById('productImagesInput');
+  if (!input) return;
+  if (typeof DataTransfer !== 'undefined') {
+    const dt = new DataTransfer();
+    stagedProductFiles.forEach(f => dt.items.add(f));
+    input.files = dt.files;
+  } else if (stagedProductFiles.length === 0) {
+    input.value = '';
+  }
 }
 
 function removeStagedProductFileAt(index) {
-    stagedProductFiles.splice(index, 1);
-    syncInputFilesFromStaged();
-    renderStagedProductFiles();
+  stagedProductFiles.splice(index, 1);
+  syncInputFilesFromStaged();
+  renderStagedProductFiles();
 }
 
 function clearAllSelectedProductFiles() {
-    stagedProductFiles = [];
-    const input = document.getElementById('productImagesInput');
-    if (input) input.value = '';
-    renderStagedProductFiles();
+  stagedProductFiles = [];
+  const input = document.getElementById('productImagesInput');
+  if (input) input.value = '';
+  renderStagedProductFiles();
 }
 
 function removeExistingProductImage(btn, productId, imageName) {
-    if (!confirm('Bạn có chắc muốn xóa tấm ảnh này khỏi sản phẩm không?')) {
-        return;
-    }
-    const item = btn.closest('.existing-img-item');
-    const formData = new FormData();
-    formData.append('csrf_token', '{{ csrf_token }}');
-    formData.append('image', imageName);
-    btn.disabled = true;
+  if (!confirm('Bạn có chắc muốn xóa tấm ảnh này khỏi sản phẩm không?')) {
+    return;
+  }
+  const item = btn.closest('.existing-img-item');
+  const formData = new FormData();
+  formData.append('csrf_token', '{{ csrf_token }}');
+  formData.append('image', imageName);
+  btn.disabled = true;
 
-    fetch('/admin/products/' + encodeURIComponent(productId) + '/delete-image', {
-        method: 'POST',
-        headers: { 'Accept': 'application/json' },
-        body: formData
-    })
-    .then(async res => {
-        const data = await res.json();
-        if (!res.ok || !data || !data.success) {
-            throw new Error((data && data.message) || 'Máy chủ chưa xóa được ảnh.');
-        }
-        return data;
-    })
-    .then(data => {
-        if (item) item.remove();
-    })
-    .catch(() => {
-        alert('Chưa xóa được ảnh. Ảnh vẫn được giữ nguyên; vui lòng tải lại trang và thử lại.');
-    })
-    .finally(() => {
-        btn.disabled = false;
-    });
+  fetch('/admin/products/' + encodeURIComponent(productId) + '/delete-image', {
+    method: 'POST',
+    headers: { 'Accept': 'application/json' },
+    body: formData
+  })
+  .then(async res => {
+    const data = await res.json();
+    if (!res.ok || !data || !data.success) {
+      throw new Error((data && data.message) || 'Máy chủ chưa xóa được ảnh.');
+    }
+    return data;
+  })
+  .then(() => {
+    if (item) item.remove();
+  })
+  .catch(() => {
+    alert('Chưa xóa được ảnh. Ảnh vẫn được giữ nguyên; vui lòng tải lại trang và thử lại.');
+  })
+  .finally(() => {
+    btn.disabled = false;
+  });
 }
 </script>
 {% endblock %}
-

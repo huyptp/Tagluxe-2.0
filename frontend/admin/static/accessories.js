@@ -160,11 +160,11 @@ const pricingCSRF=document.querySelector('.pricing-admin-page').dataset.csrf;
                 btn.closest('.acc-row').dataset.visible = data.visible ? '1' : '0';
                 applyAccessoryFilters();
                 if (data.visible) {
-                    btn.innerHTML = '<span style="background: #f0fdf4; border: 1px solid #bbf7d0; padding: 4px 9px; border-radius: 6px; white-space: nowrap;">● Đang bật</span>';
-                    btn.style.color = '#16a34a';
+                    btn.innerHTML = '<span style="background:#E8F6EE;border:1px solid #BDE5CE;padding:4px 10px;border-radius:999px;white-space:nowrap;">● Đang bật</span>';
+                    btn.style.color = '#166534';
                 } else {
-                    btn.innerHTML = '<span style="background: #f1f5f9; border: 1px solid #cbd5e1; padding: 4px 9px; border-radius: 6px; white-space: nowrap;">○ Đang ẩn</span>';
-                    btn.style.color = '#94a3b8';
+                    btn.innerHTML = '<span style="background:#F1F4F2;border:1px solid #DCE4DF;padding:4px 10px;border-radius:999px;white-space:nowrap;">○ Đang ẩn</span>';
+                    btn.style.color = '#66776F';
                 }
             } else {
                 alert('Lỗi: ' + (data.message || 'Không thể đổi trạng thái'));

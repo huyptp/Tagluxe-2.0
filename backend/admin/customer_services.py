@@ -3,7 +3,7 @@ import re
 from datetime import date
 from sqlalchemy import select, func, case, or_
 from backend.database import db
-from backend.models import Quote, CustomerProfile
+from backend.models import Quote, CustomerProfile, CustomerOrder
 from backend.validators import normalize_phone
 from backend.admin.workspace_services import local_today
 
@@ -51,31 +51,57 @@ def directory_query():
              (func.max(case((Quote.status.in_(('Đang tư vấn','Đã tư vấn','Đang chốt')),1),else_=0))==1,'Đang tư vấn'),
              else_='Mới').label('inferred_status')
     ).filter(Quote.phone!='').group_by(Quote.phone).subquery()
-    phones = select(Quote.phone).where(Quote.phone!='').union(select(CustomerProfile.phone)).subquery()
+    order_agg = db.session.query(
+        CustomerOrder.customer_phone.label('phone'),
+        func.count(CustomerOrder.id).label('order_count'),
+        func.max(CustomerOrder.updated_at).label('order_at'),
+        func.sum(case((CustomerOrder.order_status!='Đã hủy', CustomerOrder.sell_total), else_=0)).label('order_value'),
+    ).filter(CustomerOrder.customer_phone!='').group_by(CustomerOrder.customer_phone).subquery()
+    phones = select(Quote.phone).where(Quote.phone!='').union(
+        select(CustomerProfile.phone),
+        select(CustomerOrder.customer_phone).where(CustomerOrder.customer_phone!=''),
+    ).subquery()
     latest_name = select(Quote.customer_name).where(Quote.phone==phones.c.phone).order_by(
         Quote.created_at.desc(),Quote.id.desc()).limit(1).correlate(phones).scalar_subquery()
-    recent = case((aggregate.c.quote_at.is_(None),CustomerProfile.updated_at),
-        (CustomerProfile.updated_at.is_(None),aggregate.c.quote_at),
-        (CustomerProfile.updated_at>aggregate.c.quote_at,CustomerProfile.updated_at),else_=aggregate.c.quote_at)
-    return db.session.query(phones.c.phone,func.coalesce(CustomerProfile.customer_name,latest_name).label('name'),
-        func.coalesce(aggregate.c.quote_count,0).label('quote_count'),
-        func.coalesce(aggregate.c.value,0).label('value'),func.coalesce(aggregate.c.closed_value,0).label('closed_value'),
-        recent.label('last_contact'),func.coalesce(CustomerProfile.source,'website').label('source'),
-        func.coalesce(CustomerProfile.status,aggregate.c.inferred_status,'Mới').label('status'),CustomerProfile.owner,
-        CustomerProfile.company,CustomerProfile.follow_up_on,CustomerProfile.needed_on
-    ).select_from(phones).outerjoin(aggregate,aggregate.c.phone==phones.c.phone).outerjoin(
-        CustomerProfile,CustomerProfile.phone==phones.c.phone)
+    latest_order_name = select(CustomerOrder.customer_name).where(CustomerOrder.customer_phone==phones.c.phone).order_by(
+        CustomerOrder.created_at.desc(),CustomerOrder.id.desc()).limit(1).correlate(phones).scalar_subquery()
+    recent = case(
+        (CustomerProfile.updated_at.isnot(None), CustomerProfile.updated_at),
+        (order_agg.c.order_at.isnot(None), order_agg.c.order_at),
+        else_=aggregate.c.quote_at,
+    )
+    return db.session.query(
+        phones.c.phone,
+        func.coalesce(CustomerProfile.customer_name, latest_order_name, latest_name, phones.c.phone).label('name'),
+        func.coalesce(aggregate.c.quote_count, 0).label('quote_count'),
+        func.coalesce(order_agg.c.order_count, 0).label('order_count'),
+        func.coalesce(aggregate.c.value, 0).label('value'),
+        func.coalesce(order_agg.c.order_value, 0).label('order_value'),
+        func.coalesce(aggregate.c.closed_value, 0).label('closed_value'),
+        recent.label('last_contact'),
+        func.coalesce(CustomerProfile.source, 'website').label('source'),
+        func.coalesce(CustomerProfile.status, aggregate.c.inferred_status, 'Đã chốt').label('status'),
+        CustomerProfile.owner,
+        CustomerProfile.company,
+        CustomerProfile.follow_up_on,
+        CustomerProfile.needed_on,
+    ).select_from(phones).outerjoin(aggregate, aggregate.c.phone==phones.c.phone).outerjoin(
+        order_agg, order_agg.c.phone==phones.c.phone
+    ).outerjoin(CustomerProfile, CustomerProfile.phone==phones.c.phone)
 
 
 def customer_list(args):
     rows = directory_query().subquery()
     base = db.session.query(rows)
     due = (rows.c.follow_up_on<=local_today()) & rows.c.status.notin_(INACTIVE_STATUSES)
-    counts = db.session.query(func.count(rows.c.phone),
-        func.coalesce(func.sum(case((rows.c.source!='website',1),else_=0)),0),
-        func.coalesce(func.sum(case((rows.c.quote_count==0,1),else_=0)),0),
-        func.coalesce(func.sum(case((due,1),else_=0)),0)).one()
-    metrics = dict(zip(('total','manual','unquoted','due'),counts))
+    counts = db.session.query(
+        func.count(rows.c.phone),
+        func.coalesce(func.sum(case((rows.c.order_count>0, 1), else_=0)), 0),
+        func.coalesce(func.sum(case((rows.c.quote_count==0, 1), else_=0)), 0),
+        func.coalesce(func.sum(case((due, 1), else_=0)), 0),
+    ).one()
+    metrics = dict(zip(('total', 'with_orders', 'unquoted', 'due'), counts))
+    metrics['manual'] = metrics['with_orders']  # backward-compat alias
     search = args.get('q','').strip()[:200]
     source = args.get('source','')
     status = args.get('status','')
@@ -83,18 +109,33 @@ def customer_list(args):
     sort = args.get('sort','recent')
     if source not in SOURCES: source=''
     if status not in CUSTOMER_STATUSES: status=''
-    if view not in ('all','due','unquoted'):view='all'
-    if sort not in ('recent','value','count'):sort='recent'
+    if view not in ('all','due','unquoted','ordered'): view='all'
+    if sort not in ('recent','value','count','orders'): sort='recent'
     if search:
         normalized = normalize_phone(search)
-        matching = select(Quote.phone).where(or_(Quote.customer_name.icontains(search,autoescape=True),
-            Quote.id.icontains(search,autoescape=True)))
-        base = base.filter(or_(rows.c.name.icontains(search,autoescape=True),
-            rows.c.phone.contains(normalized or search,autoescape=True),rows.c.phone.in_(matching),
-            rows.c.company.icontains(search,autoescape=True)))
-    if source:base=base.filter(rows.c.source==source)
-    if status:base=base.filter(rows.c.status==status)
-    if view=='due':base=base.filter(due)
-    if view=='unquoted':base=base.filter(rows.c.quote_count==0)
-    order={'value':rows.c.value.desc(),'count':rows.c.quote_count.desc()}.get(sort,rows.c.last_contact.desc())
-    return base.order_by(order,rows.c.phone),metrics,dict(q=search,source=source,status=status,view=view,sort=sort)
+        matching_q = select(Quote.phone).where(or_(
+            Quote.customer_name.icontains(search, autoescape=True),
+            Quote.id.icontains(search, autoescape=True),
+        ))
+        matching_o = select(CustomerOrder.customer_phone).where(or_(
+            CustomerOrder.id.icontains(search, autoescape=True),
+            CustomerOrder.product_spec.icontains(search, autoescape=True),
+        ))
+        base = base.filter(or_(
+            rows.c.name.icontains(search, autoescape=True),
+            rows.c.phone.contains(normalized or search, autoescape=True),
+            rows.c.phone.in_(matching_q),
+            rows.c.phone.in_(matching_o),
+            rows.c.company.icontains(search, autoescape=True),
+        ))
+    if source: base = base.filter(rows.c.source==source)
+    if status: base = base.filter(rows.c.status==status)
+    if view == 'due': base = base.filter(due)
+    if view == 'unquoted': base = base.filter(rows.c.quote_count==0)
+    if view == 'ordered': base = base.filter(rows.c.order_count>0)
+    order = {
+        'value': rows.c.order_value.desc(),
+        'orders': rows.c.order_count.desc(),
+        'count': rows.c.quote_count.desc(),
+    }.get(sort, rows.c.last_contact.desc())
+    return base.order_by(order, rows.c.phone), metrics, dict(q=search, source=source, status=status, view=view, sort=sort)

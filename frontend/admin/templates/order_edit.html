@@ -1,0 +1,128 @@
+{% extends 'admin/base.html' %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">ĐƠN HÀNG &amp; ĐỐI SOÁT NCC</div>
+    <h1>Chỉnh sửa đơn #{{ order.id }}</h1>
+    <p>Khách hàng: <strong>{{ order.customer_name }}</strong> ({{ order.customer_phone }}) · Cụm hiện tại: <strong>{{ batch_label(order.batch_key) }}</strong></p>
+  </div>
+  <div class="heading-actions">
+    <a class="btn btn-secondary" href="{{ return_to }}">← Quay lại</a>
+    <a class="btn btn-secondary" href="{{ url_for('admin.admin_customer_detail', phone=order.customer_phone) }}">Hồ sơ khách hàng</a>
+  </div>
+</div>
+
+<section class="admin-card" style="max-width:920px">
+  <form method="POST" enctype="multipart/form-data" data-order-calc-form>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="return_to" value="{{ return_to }}">
+
+    <div class="order-composer-grid">
+      <div class="form-group">
+        <label for="editType">Loại sản phẩm</label>
+        <select id="editType" name="product_type" class="form-control">
+          {% for key, label in product_types.items() %}
+          <option value="{{ key }}" {% if key == order.product_type %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="editSpec">Quy cách in</label>
+        <input id="editSpec" name="product_spec" class="form-control" maxlength="255" value="{{ order.product_spec }}">
+      </div>
+      <div class="form-group">
+        <label for="editDate">Ngày đơn hàng</label>
+        <input id="editDate" name="order_date" type="date" class="form-control" value="{{ order.order_date.isoformat() if order.order_date else '' }}" required>
+      </div>
+      <div class="form-group">
+        <label for="editBatch">Cụm tính giá nhập</label>
+        <select id="editBatch" name="batch_key" class="form-control">
+          <option value="auto">Tự động theo ngày đơn (01–08 / 09–16 / 17–24 / 25–cuối tháng)</option>
+          {% for opt in batch_options %}
+          <option value="{{ opt.key }}" {% if opt.key == order.batch_key %}selected{% endif %}>{{ opt.full_label or opt.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="order-composer-grid">
+      <div class="form-group">
+        <label for="editQty">Số lượng in <span class="required-mark">*</span></label>
+        <input id="editQty" name="quantity" type="number" min="1" value="{{ order.quantity }}" required class="form-control" data-calc-qty>
+      </div>
+      <div class="form-group">
+        <label for="editSellUnit">Đơn giá bán (đ/cái)</label>
+        <input id="editSellUnit" name="sell_unit_price" type="number" min="0" step="100" value="{{ order.sell_unit_price }}" class="form-control" data-calc-sell-unit>
+      </div>
+      <div class="form-group">
+        <label for="editSellTotal">Tổng giá bán (đ)</label>
+        <input id="editSellTotal" name="sell_total" type="number" min="0" step="500" value="{{ order.sell_total }}" class="form-control" data-calc-sell-total>
+      </div>
+      <div class="form-group">
+        <label for="editStatus">Trạng thái sản xuất</label>
+        <select id="editStatus" name="order_status" class="form-control">
+          {% for st in order_statuses %}
+          <option value="{{ st }}" {% if st == order.order_status %}selected{% endif %}>{{ st }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="order-composer-grid">
+      <div class="form-group">
+        <label for="editCostMode">Cơ chế tính giá nhập</label>
+        <select id="editCostMode" name="cost_mode" class="form-control">
+          <option value="auto" {% if not order.manual_cost_override %}selected{% endif %}>Tự động theo tổng SL cụm tuần</option>
+          <option value="manual" {% if order.manual_cost_override %}selected{% endif %}>Khóa đơn giá nhập sửa tay</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="editCostUnit">Đơn giá nhập NCC (đ/cái)</label>
+        <input id="editCostUnit" name="cost_unit_price" type="number" min="0" step="100" value="{{ order.cost_unit_price }}" class="form-control">
+      </div>
+      <div class="form-group">
+        <label for="editCostExtra">Phụ phí xưởng (đ)</label>
+        <input id="editCostExtra" name="cost_extra" type="number" min="0" step="500" value="{{ order.cost_extra }}" class="form-control">
+      </div>
+      <div class="form-group" style="display:flex;align-items:flex-end;padding-bottom:8px">
+        <label class="team-checkbox">
+          <input type="checkbox" name="supplier_paid" value="1" {% if order.supplier_paid %}checked{% endif %}>
+          Đã thanh toán tiền nhập cho NCC
+        </label>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label for="editMockup">Ảnh mockup để dò lại</label>
+      {% if order.mockup_url %}
+      <div class="mockup-current-bar">
+        <button type="button" class="mockup-thumb-btn" data-mockup-preview="{{ order.mockup_url }}" data-mockup-title="Mockup #{{ order.id }} · {{ order.customer_name }}">
+          <img src="{{ order.mockup_url }}" alt="Mockup hiện tại">
+        </button>
+        <div>
+          <strong>Ảnh mockup hiện tại</strong>
+          <div class="muted">Bấm vào ảnh để phóng to dò thiết kế, hoặc chọn tệp mới bên dưới để thay thế.</div>
+          <label class="team-checkbox" style="margin-top:6px;font-size:12.5px">
+            <input type="checkbox" name="remove_mockup" value="1"> Xóa ảnh mockup hiện tại
+          </label>
+        </div>
+      </div>
+      {% endif %}
+      <div class="mockup-upload-row" style="margin-top:10px">
+        <input id="editMockup" name="mockup_file" type="file" accept="image/*" class="form-control" data-mockup-file-input>
+        <img class="mockup-upload-preview" data-mockup-file-preview src="" alt="Preview mockup mới" hidden>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label for="editNotes">Ghi chú đơn hàng / gửi xưởng</label>
+      <textarea id="editNotes" name="notes" rows="3" class="form-control" maxlength="3000">{{ order.notes }}</textarea>
+    </div>
+
+    <div class="heading-actions" style="justify-content:flex-end">
+      <a class="btn btn-secondary" href="{{ return_to }}">Hủy</a>
+      <button type="submit" class="btn btn-primary">Lưu thay đổi đơn hàng</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

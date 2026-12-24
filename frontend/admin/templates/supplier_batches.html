@@ -1,0 +1,508 @@
+{% extends 'admin/base.html' %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">BÁN HÀNG &amp; XƯỞNG IN</div>
+    <h1>Đơn hàng &amp; đối soát NCC</h1>
+    <p>Gom đơn theo 4 cụm cố định mỗi tháng (<strong>01–08 · 09–16 · 17–24 · 25–cuối tháng</strong>) để tính giá nhập xưởng, cho phép chỉnh tay từng đơn và xuất file Excel (.xlsx) tính tiền với nhà cung cấp.</p>
+  </div>
+  <div class="heading-actions">
+    <button type="button" class="btn btn-secondary" onclick="openQuickOrderModal()">
+      <i data-lucide="plus-circle" aria-hidden="true"></i>
+      <span>Ghi đơn hàng mới</span>
+    </button>
+    <a class="btn btn-secondary" href="{{ url_for('admin.admin_supplier_export_excel', month=year_month, batch=selected_batch, mode='full') }}">
+      <i data-lucide="bar-chart-3" aria-hidden="true"></i>
+      <span>Excel nội bộ (Lãi/Lỗ)</span>
+    </a>
+    <a class="btn btn-primary" href="{{ url_for('admin.admin_supplier_export_excel', month=year_month, batch=selected_batch, mode='supplier') }}">
+      <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
+      <span>Xuất Excel gửi NCC (.xlsx)</span>
+    </a>
+  </div>
+</div>
+
+<!-- MONTH & 4 WEEKLY BATCH SELECTOR -->
+<section class="admin-card" style="margin-bottom:18px;padding:18px 20px">
+  <div class="batch-period-bar">
+    <div class="batch-month-nav">
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin_supplier_batches', month=prev_month) }}">← Tháng trước</a>
+      <form method="GET" action="{{ url_for('admin.admin_supplier_batches') }}" class="batch-month-form">
+        <label class="sr-only" for="batchMonthInput">Chọn tháng đối soát</label>
+        <input id="batchMonthInput" type="month" name="month" value="{{ year_month }}" class="form-control" onchange="this.form.submit()">
+      </form>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin_supplier_batches', month=next_month) }}">Tháng sau →</a>
+    </div>
+    <div class="muted" style="font-weight:600">
+      Đang xem: <strong style="color:var(--ad-ink)">{{ period_title }}</strong>
+    </div>
+  </div>
+
+  <div class="batch-tabs-grid" role="navigation" aria-label="Chọn cụm tuần trong tháng">
+    {% for b in batch_tabs %}
+    <a href="{{ url_for('admin.admin_supplier_batches', month=year_month, batch=b.key) }}"
+       class="batch-tab-card {% if selected_batch == b.key %}is-active{% endif %}">
+      <div class="batch-tab-top">
+        <strong>Cụm {{ b.slot }}</strong>
+        <span class="batch-tab-range">{{ b.range_text }}</span>
+      </div>
+      <div class="batch-tab-meta">{{ b.count }} đơn · {{ '{:,.0f}'.format(b.qty) }} SL in</div>
+      <div class="batch-tab-cost">{{ '{:,.0f}'.format(b.cost_total) }} đ</div>
+    </a>
+    {% endfor %}
+    <a href="{{ url_for('admin.admin_supplier_batches', month=year_month, batch='all') }}"
+       class="batch-tab-card {% if selected_batch == 'all' %}is-active{% endif %}">
+      <div class="batch-tab-top">
+        <strong>Cả tháng</strong>
+        <span class="batch-tab-range">{{ year_month }}</span>
+      </div>
+      <div class="batch-tab-meta">Xem gộp 4 cụm</div>
+      <div class="batch-tab-cost">Tổng hợp tháng</div>
+    </a>
+  </div>
+</section>
+
+<!-- BATCH KPI STRIP -->
+<div class="kpi-grid">
+  <article class="kpi-card">
+    <div class="kpi-top"><span>Đơn hàng tính tiền</span><i data-lucide="package-check" aria-hidden="true"></i></div>
+    <div class="kpi-value">{{ metrics.total_orders }}</div>
+    <div class="kpi-note">Tổng SL in: <strong>{{ '{:,.0f}'.format(metrics.total_qty) }}</strong>{% if metrics.cancelled_orders %} · {{ metrics.cancelled_orders }} đơn hủy{% endif %}</div>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span>Tiền nhập phải trả NCC</span><i data-lucide="factory" aria-hidden="true"></i></div>
+    <div class="kpi-value">{{ '{:,.0f}'.format(metrics.cost_total) }} đ</div>
+    <div class="kpi-note">Chưa TT: <strong>{{ '{:,.0f}'.format(metrics.cost_unpaid) }} đ</strong> · Đã TT: {{ '{:,.0f}'.format(metrics.cost_paid) }} đ</div>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span>Tổng doanh thu bán</span><i data-lucide="wallet" aria-hidden="true"></i></div>
+    <div class="kpi-value">{{ '{:,.0f}'.format(metrics.sell_total) }} đ</div>
+    <div class="kpi-note">Tính trên {{ period_title }}</div>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span>Lãi gộp ước tính</span><i data-lucide="trending-up" aria-hidden="true"></i></div>
+    <div class="kpi-value">{{ '{:,.0f}'.format(metrics.profit_total) }} đ</div>
+    <div class="kpi-note">Biên lợi nhuận gộp: <strong>{{ metrics.margin_pct }}%</strong></div>
+  </article>
+</div>
+
+<!-- WEEKLY VOLUME SUMMARY + QUICK COSTING TOOLS -->
+<section class="admin-card" style="margin-bottom:20px">
+  <div class="panel-title">
+    <div>
+      <h2>Cơ chế tính giá nhập cho {{ period_title }}</h2>
+      <p class="muted">Hệ thống cộng dồn số lượng in của tất cả đơn trong cụm theo từng loại sản phẩm để áp bậc giá nhập xưởng, hoặc bạn có thể nhập nhanh đơn giá thương lượng cho cả cụm / sửa từng đơn bên dưới.</p>
+    </div>
+    <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('supplierTiersDrawer').open = !document.getElementById('supplierTiersDrawer').open; document.getElementById('supplierTiersDrawer').scrollIntoView({behavior:'smooth'});">
+      <i data-lucide="sliders-horizontal" aria-hidden="true"></i>
+      <span>Cài đặt bảng giá nhập</span>
+    </button>
+  </div>
+
+  {% if metrics.by_type %}
+  <div class="batch-type-chips">
+    {% for item in metrics.by_type %}
+    <div class="batch-type-chip">
+      <strong>{{ item.label }}</strong>
+      <span>{{ item.count }} đơn · <strong>{{ '{:,.0f}'.format(item.qty) }} SL</strong></span>
+      <small>
+        {% if item.tier_price %}Bậc giá gợi ý: <strong>{{ '{:,.0f}'.format(item.tier_price) }} đ/cái</strong>{% else %}Nhập tay đơn giá{% endif %}
+        · Tiền nhập: {{ '{:,.0f}'.format(item.cost_total) }} đ
+      </small>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="batch-control-deck">
+    <!-- Tool 1: Auto recalc from weekly volume tiers -->
+    <form method="POST" action="{{ url_for('admin.admin_batch_recalculate') }}" class="batch-control-card">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="batch_key" value="{{ selected_batch }}">
+      <input type="hidden" name="month" value="{{ year_month }}">
+      <input type="hidden" name="return_to" value="{{ request.full_path }}">
+      <div class="batch-control-title">1. Tự động áp bậc giá nhập theo tổng SL cụm</div>
+      <div class="batch-control-row">
+        <label class="team-checkbox" style="font-size:12.5px">
+          <input type="checkbox" name="include_manual" value="1"> Tính lại cả đơn đã chỉnh tay
+        </label>
+        <button type="submit" class="btn btn-secondary btn-sm">
+          <i data-lucide="refresh-cw" aria-hidden="true"></i>
+          <span>Tính lại giá nhập</span>
+        </button>
+      </div>
+    </form>
+
+    <!-- Tool 2: Manual flat rate for selected batch -->
+    {% if selected_batch != 'all' %}
+    <form method="POST" action="{{ url_for('admin.admin_batch_apply_rate') }}" class="batch-control-card">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="batch_key" value="{{ selected_batch }}">
+      <input type="hidden" name="return_to" value="{{ request.full_path }}">
+      <div class="batch-control-title">2. Nhập tay đồng giá nhập cho cụm này</div>
+      <div class="batch-control-row">
+        <select name="product_type" class="form-control" aria-label="Loại sản phẩm áp giá">
+          {% for key, label in product_types.items() %}
+          <option value="{{ key }}">{{ label }}</option>
+          {% endfor %}
+          <option value="all">Tất cả loại SP</option>
+        </select>
+        <input name="unit_price" type="number" min="0" step="100" required class="form-control" placeholder="Đơn giá (đ/cái)" style="max-width:150px">
+        <button type="submit" class="btn btn-primary btn-sm">Áp cho cụm</button>
+      </div>
+    </form>
+    {% endif %}
+
+    <!-- Tool 3: Mark batch settled with supplier -->
+    <form method="POST" action="{{ url_for('admin.admin_batch_mark_paid') }}" class="batch-control-card">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="batch_key" value="{{ selected_batch }}">
+      <input type="hidden" name="month" value="{{ year_month }}">
+      <input type="hidden" name="return_to" value="{{ request.full_path }}">
+      <div class="batch-control-title">3. Chốt thanh toán với nhà cung cấp</div>
+      <div class="batch-control-row">
+        <button type="submit" name="paid_state" value="1" class="btn btn-secondary btn-sm">✓ Đánh dấu đã TT cả kỳ</button>
+        <button type="submit" name="paid_state" value="0" class="btn btn-secondary btn-sm">○ Đặt lại chưa TT</button>
+      </div>
+    </form>
+  </div>
+</section>
+
+<!-- ORDERS IN SELECTED BATCH (INLINE MANUAL OVERRIDE TABLE) -->
+<section class="admin-card" style="margin-bottom:22px">
+  <form method="GET" action="{{ url_for('admin.admin_supplier_batches') }}" class="admin-toolbar-inline" style="margin-bottom:16px">
+    <input type="hidden" name="month" value="{{ year_month }}">
+    <input type="hidden" name="batch" value="{{ selected_batch }}">
+    <div class="admin-search-wrap">
+      <i data-lucide="search" aria-hidden="true"></i>
+      <input name="q" value="{{ filters.q }}" placeholder="Tìm khách, SĐT, mã đơn hoặc quy cách…">
+    </div>
+    <div class="heading-actions">
+      <select name="product_type" class="form-control" aria-label="Lọc loại sản phẩm" style="min-height:38px;padding:6px 10px">
+        <option value="">Tất cả loại SP</option>
+        {% for key, label in product_types.items() %}
+        <option value="{{ key }}" {% if filters.product_type == key %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <select name="paid" class="form-control" aria-label="Lọc trạng thái thanh toán NCC" style="min-height:38px;padding:6px 10px">
+        <option value="">Tất cả TT NCC</option>
+        <option value="unpaid" {% if filters.paid == 'unpaid' %}selected{% endif %}>Chưa thanh toán NCC</option>
+        <option value="paid" {% if filters.paid == 'paid' %}selected{% endif %}>Đã thanh toán NCC</option>
+      </select>
+      <button type="submit" class="btn btn-primary btn-sm">Lọc</button>
+      {% if filters.q or filters.product_type or filters.paid %}
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin_supplier_batches', month=year_month, batch=selected_batch) }}">Đặt lại</a>
+      {% endif %}
+    </div>
+  </form>
+
+  {% if orders %}
+  <div class="table-scroll">
+    <table class="crm-table batch-orders-table">
+      <thead>
+        <tr>
+          <th style="width:72px;text-align:center">Mockup</th>
+          <th style="min-width:190px">Đơn hàng &amp; Khách</th>
+          <th style="text-align:right;width:72px">SL in</th>
+          <th style="text-align:right;width:118px">Giá bán</th>
+          <th style="min-width:340px">Chỉnh cụm &amp; Giá nhập NCC (chỉnh tay)</th>
+          <th style="text-align:right;width:128px">Tiền nhập / Lãi</th>
+          <th style="width:124px;text-align:center">TT NCC</th>
+          <th style="width:128px">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for o in orders %}
+        <tr class="{% if o.order_status == 'Đã hủy' %}is-cancelled-row{% endif %}">
+          <td style="text-align:center">
+            {% if o.mockup_url %}
+            <button type="button" class="mockup-thumb-btn" data-mockup-preview="{{ o.mockup_url }}" data-mockup-title="Mockup #{{ o.id }} · {{ o.customer_name }} ({{ o.quantity }} cái)" title="Phóng to ảnh mockup">
+              <img src="{{ o.mockup_url }}" alt="Mockup {{ o.id }}">
+            </button>
+            {% else %}
+            <div class="admin-studio-thumb is-empty" title="Chưa có ảnh mockup">
+              <i data-lucide="image" style="width:16px;height:16px" aria-hidden="true"></i>
+            </div>
+            {% endif %}
+          </td>
+          <td>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <strong>#{{ o.id }}</strong>
+              <span class="badge">{{ o.order_status }}</span>
+            </div>
+            <a class="record-link" href="{{ url_for('admin.admin_customer_detail', phone=o.customer_phone) }}">{{ o.customer_name }}</a>
+            <div class="muted">{{ o.order_date.strftime('%d/%m/%Y') if o.order_date else '—' }} · {{ product_types.get(o.product_type, o.product_type) }}</div>
+            {% if o.product_spec %}<div class="muted">{{ o.product_spec }}</div>{% endif %}
+          </td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums">
+            <strong>{{ '{:,.0f}'.format(o.quantity) }}</strong>
+          </td>
+          <td style="text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums">
+            <strong>{{ '{:,.0f}'.format(o.sell_total) }} đ</strong>
+            <div class="muted">{{ '{:,.0f}'.format(o.sell_unit_price) }} đ/c</div>
+          </td>
+          <td>
+            <form method="POST" action="{{ url_for('admin.admin_order_quick_update', order_id=o.id) }}" class="inline-batch-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="return_to" value="{{ request.full_path }}">
+              <select name="batch_key" class="form-control inline-batch-select" title="Đổi cụm tính giá nhập bằng tay">
+                {% set found = namespace(val=false) %}
+                {% for opt in batch_options %}
+                  {% if opt.key == o.batch_key %}{% set found.val = true %}{% endif %}
+                  <option value="{{ opt.key }}" {% if opt.key == o.batch_key %}selected{% endif %}>{{ opt.label }}</option>
+                {% endfor %}
+                {% if not found.val %}
+                  <option value="{{ o.batch_key }}" selected>{{ batch_label(o.batch_key, short=True) }}</option>
+                {% endif %}
+              </select>
+              <div class="inline-cost-inputs">
+                <input name="cost_unit_price" type="number" min="0" step="100" value="{{ o.cost_unit_price }}" class="form-control" title="Đơn giá nhập (đ/cái)" placeholder="Giá nhập">
+                <input name="cost_extra" type="number" min="0" step="500" value="{{ o.cost_extra }}" class="form-control" title="Phụ phí xưởng (đ)" placeholder="Phụ phí">
+                <button type="submit" class="btn btn-primary btn-sm">Lưu</button>
+              </div>
+              <div class="inline-batch-flags">
+                {% if o.manual_batch_override %}<span class="badge badge-neutral">Cụm chỉnh tay</span>{% endif %}
+                {% if o.manual_cost_override %}
+                  <span class="badge badge-neutral">Giá nhập tay</span>
+                  <button type="submit" name="unlock_auto_cost" value="1" class="btn-link-subtle">Về tự động</button>
+                {% else %}
+                  <span class="muted">Tự động theo SL cụm</span>
+                {% endif %}
+              </div>
+            </form>
+          </td>
+          <td style="text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums">
+            <div><strong>{{ '{:,.0f}'.format(o.cost_total) }} đ</strong></div>
+            <div class="{{ 'order-profit-pos' if o.profit >= 0 else 'order-profit-neg' }}" style="font-size:12px;font-weight:700">
+              Lãi {{ '{:,.0f}'.format(o.profit) }} đ
+            </div>
+          </td>
+          <td style="text-align:center">
+            <form method="POST" action="{{ url_for('admin.admin_order_quick_update', order_id=o.id) }}" style="margin:0">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="return_to" value="{{ request.full_path }}">
+              <input type="hidden" name="toggle_supplier_paid" value="1">
+              <button type="submit" class="btn btn-sm {{ 'btn-secondary badge-live' if o.supplier_paid else 'btn-secondary' }}" style="white-space:nowrap">
+                {{ '✓ Đã TT NCC' if o.supplier_paid else '○ Chưa TT' }}
+              </button>
+            </form>
+          </td>
+          <td>
+            <div class="admin-actions" style="flex-wrap:nowrap">
+              <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin_order_edit', order_id=o.id, return_to=request.full_path) }}">Sửa</a>
+              {% if admin_can('admin.admin_order_delete') %}
+              <form method="POST" action="{{ url_for('admin.admin_order_delete', order_id=o.id) }}" style="margin:0" onsubmit="return confirm('Xóa đơn hàng #{{ o.id }}?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="return_to" value="{{ request.full_path }}">
+                <button type="submit" class="btn btn-danger btn-sm">Xóa</button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <h3>Chưa có đơn hàng nào trong {{ period_title }}</h3>
+    <p>Bấm <strong>Ghi đơn hàng mới</strong> ở góc trên hoặc vào từng khách hàng để thêm đơn kèm ảnh mockup.</p>
+    <button type="button" class="btn btn-primary" onclick="openQuickOrderModal()">+ Ghi đơn hàng đầu tiên</button>
+  </div>
+  {% endif %}
+</section>
+
+<!-- COLLAPSIBLE SUPPLIER COST TIERS CONFIGURATOR -->
+<details id="supplierTiersDrawer" class="admin-card">
+  <summary class="order-composer-summary" style="padding:2px 0">
+    <span>
+      <i data-lucide="sliders-horizontal" style="width:16px;height:16px;vertical-align:-3px;margin-right:6px" aria-hidden="true"></i>
+      <strong>Cấu hình bảng giá nhập mặc định từ xưởng (theo tổng số lượng gom trong cụm tuần)</strong>
+    </span>
+    <span class="badge badge-neutral">Bấm mở / thu gọn</span>
+  </summary>
+  <p class="muted" style="margin:12px 0 18px">Khi có đơn mới trong cụm tuần, hệ thống tự cộng tổng số lượng cùng loại sản phẩm của cả cụm và tra đơn giá nhập bên dưới. Bạn luôn có thể sửa tay giá nhập của từng đơn hoặc áp đồng giá cho cả cụm.</p>
+
+  <div class="tier-config-grid">
+    {% for cat in tier_categories %}
+    <form method="POST" action="{{ url_for('admin.admin_supplier_tiers_update') }}" class="tier-config-card">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="category" value="{{ cat }}">
+      <input type="hidden" name="return_to" value="{{ request.full_path }}">
+      <div class="panel-title" style="margin-bottom:12px">
+        <h3 style="margin:0;font-size:14.5px;font-weight:800">{{ product_types[cat] }}</h3>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="addSupplierTierRow(this)">+ Thêm bậc</button>
+      </div>
+      <div class="table-scroll">
+        <table class="tier-mini-table">
+          <thead>
+            <tr><th>SL từ</th><th>SL đến</th><th>Đơn giá nhập (đ)</th><th style="width:40px"></th></tr>
+          </thead>
+          <tbody>
+            {% for t in supplier_tiers[cat] %}
+            <tr>
+              <td><input name="min_qty[]" type="number" min="1" value="{{ t.min_qty }}" class="form-control" required></td>
+              <td><input name="max_qty[]" type="number" min="1" value="{{ t.max_qty }}" class="form-control" required></td>
+              <td><input name="unit_price[]" type="number" min="0" step="100" value="{{ t.unit_price }}" class="form-control" required></td>
+              <td><button type="button" class="btn btn-danger btn-sm" onclick="this.closest('tr').remove()" aria-label="Xóa bậc">×</button></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div style="margin-top:12px;text-align:right">
+        <button type="submit" class="btn btn-primary btn-sm">Lưu bảng giá {{ product_types[cat] }}</button>
+      </div>
+    </form>
+    {% endfor %}
+  </div>
+</details>
+
+<!-- QUICK ADD ORDER MODAL (LIQUID GLASS) -->
+<div class="modal-overlay" id="quickOrderModal" role="dialog" aria-modal="true" aria-labelledby="quickOrderTitle">
+  <div class="modal-card" style="max-width:680px">
+    <div class="modal-header">
+      <h3 id="quickOrderTitle"><i data-lucide="plus-circle" style="width:18px;height:18px" aria-hidden="true"></i> Ghi đơn hàng mới &amp; tải mockup</h3>
+      <button type="button" class="modal-close-btn" onclick="closeQuickOrderModal()" aria-label="Đóng">×</button>
+    </div>
+    <form method="POST" action="{{ url_for('admin.admin_order_create') }}" enctype="multipart/form-data" data-order-calc-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="return_to" value="{{ request.full_path }}">
+      <div class="modal-body">
+        <div class="form-two-columns">
+          <div class="form-group">
+            <label for="qoPhone">Số điện thoại khách <span class="required-mark">*</span></label>
+            <input id="qoPhone" name="customer_phone" list="customerPhoneList" class="form-control" required placeholder="0901234567" oninput="syncCustomerNameFromDatalist(this)">
+            <datalist id="customerPhoneList">
+              {% for cp in customers_quick %}
+              <option value="{{ cp.phone }}" data-name="{{ cp.customer_name }}">{{ cp.customer_name }} ({{ cp.phone }})</option>
+              {% endfor %}
+            </datalist>
+          </div>
+          <div class="form-group">
+            <label for="qoName">Tên khách hàng <span class="required-mark">*</span></label>
+            <input id="qoName" name="customer_name" class="form-control" required placeholder="Tên khách hoặc công ty">
+          </div>
+        </div>
+
+        <div class="form-two-columns">
+          <div class="form-group">
+            <label for="qoType">Loại sản phẩm</label>
+            <select id="qoType" name="product_type" class="form-control">
+              {% for key, label in product_types.items() %}
+              <option value="{{ key }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="qoSpec">Quy cách in</label>
+            <input id="qoSpec" name="product_spec" class="form-control" maxlength="255" placeholder="VD: Dây lụa 20mm in 2 mặt + móc đen">
+          </div>
+        </div>
+
+        <div class="form-two-columns">
+          <div class="form-group">
+            <label for="qoDate">Ngày đơn hàng</label>
+            <input id="qoDate" name="order_date" type="date" class="form-control" value="{{ today_iso }}" required>
+          </div>
+          <div class="form-group">
+            <label for="qoBatch">Cụm tính giá nhập</label>
+            <select id="qoBatch" name="batch_key" class="form-control">
+              <option value="">Tự động theo ngày (01–08 / 09–16 / 17–24 / 25–cuối tháng)</option>
+              {% for opt in batch_options %}
+              <option value="{{ opt.key }}" {% if selected_batch == opt.key %}selected{% endif %}>{{ opt.full_label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="order-composer-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+          <div class="form-group">
+            <label for="qoQty">Số lượng in <span class="required-mark">*</span></label>
+            <input id="qoQty" name="quantity" type="number" min="1" value="50" required class="form-control" data-calc-qty>
+          </div>
+          <div class="form-group">
+            <label for="qoSellUnit">Đơn giá bán (đ)</label>
+            <input id="qoSellUnit" name="sell_unit_price" type="number" min="0" step="100" class="form-control" placeholder="VD: 20000" data-calc-sell-unit>
+          </div>
+          <div class="form-group">
+            <label for="qoSellTotal">Tổng giá bán (đ)</label>
+            <input id="qoSellTotal" name="sell_total" type="number" min="0" step="500" class="form-control" placeholder="Tự nhân SL × ĐG" data-calc-sell-total>
+          </div>
+        </div>
+
+        <div class="form-two-columns">
+          <div class="form-group">
+            <label for="qoCostUnit">Đơn giá nhập tay (tùy chọn)</label>
+            <input id="qoCostUnit" name="cost_unit_price" type="number" min="0" step="100" class="form-control" placeholder="Để trống = tự tính theo SL cụm">
+          </div>
+          <div class="form-group">
+            <label for="qoCostExtra">Phụ phí xưởng (đ)</label>
+            <input id="qoCostExtra" name="cost_extra" type="number" min="0" step="500" value="0" class="form-control">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="qoMockup">Ảnh mockup để dò lại (JPG, PNG, WEBP)</label>
+          <div class="mockup-upload-row">
+            <input id="qoMockup" name="mockup_file" type="file" accept="image/*" class="form-control" data-mockup-file-input>
+            <img class="mockup-upload-preview" data-mockup-file-preview src="" alt="Preview mockup" hidden>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:0">
+          <label for="qoNotes">Ghi chú gửi xưởng</label>
+          <input id="qoNotes" name="notes" class="form-control" maxlength="1000" placeholder="Ghi chú màu sắc, tiến độ giao hàng…">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeQuickOrderModal()">Hủy</button>
+        <button type="submit" class="btn btn-primary">Lưu đơn hàng</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function openQuickOrderModal() {
+  const m = document.getElementById('quickOrderModal');
+  if (!m) return;
+  m.classList.add('active');
+  document.body.classList.add('accessory-dialog-open');
+}
+function closeQuickOrderModal() {
+  const m = document.getElementById('quickOrderModal');
+  if (!m) return;
+  m.classList.remove('active');
+  document.body.classList.remove('accessory-dialog-open');
+}
+function syncCustomerNameFromDatalist(input) {
+  const val = input.value.trim();
+  const opts = document.querySelectorAll('#customerPhoneList option');
+  const nameEl = document.getElementById('qoName');
+  for (const opt of opts) {
+    if (opt.value === val && opt.dataset.name && nameEl && !nameEl.value.trim()) {
+      nameEl.value = opt.dataset.name;
+      break;
+    }
+  }
+}
+function addSupplierTierRow(btn) {
+  const tbody = btn.closest('form').querySelector('tbody');
+  if (!tbody) return;
+  const tr = document.createElement('tr');
+  tr.innerHTML = '<td><input name="min_qty[]" type="number" min="1" value="1" class="form-control" required></td>'
+    + '<td><input name="max_qty[]" type="number" min="1" value="100" class="form-control" required></td>'
+    + '<td><input name="unit_price[]" type="number" min="0" step="100" value="0" class="form-control" required></td>'
+    + '<td><button type="button" class="btn btn-danger btn-sm" onclick="this.closest(\'tr\').remove()" aria-label="Xóa bậc">×</button></td>';
+  tbody.appendChild(tr);
+}
+document.getElementById('quickOrderModal')?.addEventListener('click', e => {
+  if (e.target.id === 'quickOrderModal') closeQuickOrderModal();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeQuickOrderModal();
+});
+</script>
+{% endblock %}

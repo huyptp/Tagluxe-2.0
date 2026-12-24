@@ -7,8 +7,9 @@ from backend.models import Quote
 
 
 def crm_url(tab='customers', **filters):
-    filters['tab'] = tab if tab in ('customers', 'quotes') else 'customers'
-    return url_for('admin.admin_crm', **filters)
+    endpoint = 'admin.admin_quotes' if tab == 'quotes' else 'admin.admin_customers'
+    filters.pop('tab', None)
+    return url_for(endpoint, **filters)
 
 
 def customer_quote_previews(phones, limit=3):

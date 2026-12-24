@@ -9,7 +9,7 @@ from backend.config import (
     BASE_DIR, STOREFRONT_TEMPLATES, ADMIN_TEMPLATES, LEGACY_TEMPLATES,
     STOREFRONT_STATIC, ADMIN_STATIC, LEGACY_STATIC,
     UPLOAD_FOLDER, MAX_CONTENT_LENGTH, SECRET_KEY,
-    FACEBOOK_PIXEL_ID, GOOGLE_SITE_VERIFICATION, GOOGLE_ANALYTICS_ID, GOOGLE_TAG_MANAGER_ID, RENDER, site_origin,
+    FACEBOOK_PIXEL_ID, GOOGLE_SITE_VERIFICATION, GOOGLE_ANALYTICS_ID, GOOGLE_TAG_MANAGER_ID, RENDER, IS_PRODUCTION, site_origin,
     SESSION_COOKIE_HTTPONLY, SESSION_COOKIE_SAMESITE, SESSION_COOKIE_SECURE,
     PERMANENT_SESSION_LIFETIME
 )
@@ -91,7 +91,7 @@ def create_app(test_config=None):
         from backend.services.data_service import get_campaign_banner_config
         return {
             'site_url': site_origin(),
-            'asset_v': '20261223_lg11',
+            'asset_v': '20261224_admin_lg2',
             'campaign_banner': get_campaign_banner_config()
         }
 
@@ -110,6 +110,32 @@ def create_app(test_config=None):
             return {'success': False, 'message': 'Máy chủ đang bận xử lý. Vui lòng thử lại sau ít giây.'}, 500
         return render_template('500.html'), 500
 
+    ADMIN_CSP = (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' https://unpkg.com; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com data:; "
+        "img-src 'self' data: blob: https:; "
+        "connect-src 'self'; "
+        "object-src 'none'; "
+        "base-uri 'self'; "
+        "frame-ancestors 'self'; "
+        "form-action 'self'"
+    )
+    STOREFRONT_CSP = (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' https://unpkg.com https://www.googletagmanager.com https://www.google-analytics.com https://connect.facebook.net; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com data:; "
+        "img-src 'self' data: blob: https:; "
+        "connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.googletagmanager.com https://www.google.com https://stats.g.doubleclick.net https://connect.facebook.net; "
+        "frame-src 'self' https://www.googletagmanager.com; "
+        "object-src 'none'; "
+        "base-uri 'self'; "
+        "frame-ancestors 'self'; "
+        "form-action 'self'"
+    )
+
     @app.after_request
     def add_seo_headers(response):
         if request.path.startswith('/admin') or request.path == '/ping' or response.status_code >= 400:
@@ -122,6 +148,13 @@ def create_app(test_config=None):
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['X-Frame-Options'] = 'SAMEORIGIN'
         response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+        response.headers['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=(), payment=(), usb=()'
+        if 'Content-Security-Policy' not in response.headers:
+            response.headers['Content-Security-Policy'] = (
+                ADMIN_CSP if request.path.startswith('/admin') else STOREFRONT_CSP
+            )
+        if IS_PRODUCTION or request.is_secure:
+            response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
         return response
 
     if RENDER:

@@ -136,15 +136,18 @@ def verify_admin_credentials(username, password):
     return bool(ADMIN_PASSWORD) and secrets.compare_digest(password.encode('utf-8'), ADMIN_PASSWORD.encode('utf-8'))
 
 @admin_bp.route('/login', methods=['GET', 'POST'])
-@rate_limit(limit=5, window_sec=60, error_message='Bạn đã nhập sai quá nhiều lần. Vui lòng chờ 1 phút trước khi thử lại.', is_json=False)
+@rate_limit(limit=5, window_sec=60, error_message='Bạn đã nhập sai quá nhiều lần. Vui lòng chờ 1 phút trước khi thử lại.', is_json=False, methods=('POST',), redirect_endpoint='admin.admin_login')
 def admin_login():
+    from flask import g
+    from backend.admin.access import staff_credentials, start_admin_session, load_identity, landing_endpoint
+    if request.method == 'GET' and getattr(g, 'admin_identity', None):
+        return redirect(url_for(landing_endpoint()))
     if request.method == 'POST':
         if not validate_csrf():
             flash('Phiên đăng nhập đã hết hạn. Vui lòng thử lại.', 'error')
             return redirect(url_for('admin.admin_login'))
         username = (request.form.get('username') or '').strip()
         password = request.form.get('password') or ''
-        from backend.admin.access import staff_credentials, start_admin_session, load_identity, landing_endpoint
         owner = verify_admin_credentials(username, password)
         staff = None if owner else staff_credentials(username, password)
         if owner or staff:
@@ -181,10 +184,12 @@ def admin_logout():
 @login_required
 def admin_dashboard():
     from backend.admin.services import get_admin_dashboard_stats
-    stats = get_admin_dashboard_stats()
     from backend.admin.customer_services import customer_list
+    from backend.admin.order_services import current_batch_overview
+    stats = get_admin_dashboard_stats()
     stats['customer_metrics'] = customer_list({})[1]
-    return render_template('admin/dashboard.html', stats=stats)
+    stats['batch_overview'] = current_batch_overview()
+    return render_template('admin/dashboard.html', stats=stats, page_title='Tổng quan')
 
 
 @admin_bp.route('/activity')
@@ -593,8 +598,8 @@ def admin_quotes():
     pagination = query.options(selectinload(Quote.admin_state)).paginate(page=page, per_page=20, error_out=False)
     return render_template('admin/quotes.html', quotes=pagination.items, pagination=pagination,
         filters=filters, summary=quote_summary(query), statuses=QUOTE_STATUSES,
-        page_url=lambda n: crm_url('quotes', **dict(filters, page=n)),
-        export_url=url_for('admin.admin_export_quotes', **filters), page_title='Khách hàng & báo giá')
+        page_url=lambda n: url_for('admin.admin_quotes', **dict(filters, page=n)),
+        export_url=url_for('admin.admin_export_quotes', **filters), page_title='Báo giá từ web')
 
 @admin_bp.route('/quotes/export')
 @login_required
@@ -1041,7 +1046,29 @@ def admin_update_demo_images():
 
         url_val = request.form.get(f'url_{k}', '').strip()
         if url_val and 'image' not in updates[k]:
-            updates[k]['image'] = url_val
+            from urllib.parse import urlsplit
+            parsed_url = urlsplit(url_val)
+            is_safe_local = (
+                url_val.startswith('/static/')
+                and not url_val.startswith('//')
+                and '..' not in url_val
+                and not any(ord(c) < 32 for c in url_val)
+            )
+            is_safe_https = (
+                parsed_url.scheme == 'https'
+                and bool(parsed_url.netloc)
+                and not parsed_url.username
+                and not parsed_url.password
+                and not any(ord(c) < 32 for c in url_val)
+            )
+            if is_safe_local or is_safe_https:
+                updates[k]['image'] = url_val
+            else:
+                msg = f'Đường dẫn ảnh của mục "{k}" không hợp lệ (chỉ chấp nhận /static/... hoặc https://...).'
+                if request.is_json or request.headers.get('Accept') == 'application/json':
+                    return {'success': False, 'message': msg}, 400
+                flash(msg, 'error')
+                return redirect(url_for('admin.admin_demo_images'))
 
     ok, result = save_demo_images_config(updates)
     if ok:
@@ -1278,8 +1305,9 @@ def admin_toggle_campaign_banner():
 
 
 
-# Register customer and quote-workflow pages after authentication helpers exist.
+# Register customer, order, and quote-workflow pages after authentication helpers exist.
 from backend.admin import workspace_routes  # noqa: E402,F401
+from backend.admin import order_routes  # noqa: E402,F401
 from backend.admin import team_routes  # noqa: E402,F401
 from backend.admin import billing_routes  # noqa: E402,F401
 from backend.admin import reminder_routes  # noqa: E402,F401

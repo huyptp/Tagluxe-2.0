@@ -1,5 +1,18 @@
 {% extends 'admin/base.html' %}{% block content %}
-<div class="page-heading"><div><div class="eyebrow">CHĂM SÓC KHÁCH HÀNG</div><h1>Email nhắc liên hệ</h1><p>Đến ngày hẹn, nhận danh sách cần liên hệ qua email để kiểm tra và xử lý.</p></div><a class="btn btn-secondary" href="{{ crm_url('customers',view='due') }}">Xem khách đến hẹn →</a></div>
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">QUẢN TRỊ &amp; HỆ THỐNG</div>
+    <h1>Email &amp; nhắc lịch</h1>
+    <p>Đến ngày hẹn, hệ thống tự động gửi danh sách khách cần liên hệ qua email để xử lý đúng hạn.</p>
+  </div>
+  <div class="heading-actions">
+    <a class="btn btn-secondary" href="{{ url_for('admin.admin_customers', view='due') }}">Xem khách đến hẹn →</a>
+  </div>
+</div>
+<nav class="pricing-page-tabs" aria-label="Chế độ thông báo">
+  {% if admin_can('admin.admin_notifications') %}<a href="{{ url_for('admin.admin_notifications') }}">Email nhận báo giá</a>{% endif %}
+  <a href="{{ url_for('admin.admin_reminders') }}" aria-current="page">Nhắc lịch chăm sóc</a>
+</nav>
 <div class="reminder-layout"><section class="admin-card"><h2>Cài đặt nhắc lịch</h2><form method="POST" data-unsaved-form><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 <label class="team-checkbox"><input type="checkbox" name="enabled" value="1" {% if values.enabled %}checked{% endif %}> Bật email nhắc lịch chăm sóc</label>
 <div class="form-group"><label for="reminderEmail">Email nhận nhắc lịch</label><input id="reminderEmail" class="form-control" name="email" type="email" required maxlength="254" value="{{ values.email }}"><small class="muted">Thư nhắc chỉ gửi tới địa chỉ này.</small></div>

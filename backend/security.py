@@ -180,13 +180,36 @@ def get_client_ip():
     return request.remote_addr or '127.0.0.1'
 
 
-def rate_limit(limit=10, window_sec=60, error_message=None, is_json=True):
+def _safe_same_origin_referrer(fallback_url):
+    """Returns request.referrer only if it strictly matches the current request origin."""
+    ref = request.referrer
+    if not ref:
+        return fallback_url
+    from urllib.parse import urlsplit
+    parsed_ref = urlsplit(ref)
+    parsed_host = urlsplit(request.host_url)
+    if (
+        parsed_ref.scheme in ('http', 'https')
+        and parsed_ref.netloc == parsed_host.netloc
+        and not parsed_ref.username
+        and not parsed_ref.password
+    ):
+        path = parsed_ref.path or '/'
+        if not path.startswith('/'):
+            return fallback_url
+        return path + (f'?{parsed_ref.query}' if parsed_ref.query else '')
+    return fallback_url
+
+
+def rate_limit(limit=10, window_sec=60, error_message=None, is_json=True, methods=None, redirect_endpoint=None):
     """
     Decorator to apply sliding-window rate limiting to Flask routes.
     """
     def decorator(f):
         @wraps(f)
         def decorated_function(*args, **kwargs):
+            if methods and request.method not in methods:
+                return f(*args, **kwargs)
             client_ip = get_client_ip()
             key = f"{request.endpoint}:{client_ip}"
             
@@ -200,7 +223,9 @@ def rate_limit(limit=10, window_sec=60, error_message=None, is_json=True):
                     }), 429
                 else:
                     flash(msg, 'error')
-                    return redirect(request.referrer or url_for('storefront.index'))
+                    fallback = url_for(redirect_endpoint) if redirect_endpoint else url_for('storefront.index')
+                    target = fallback if redirect_endpoint else _safe_same_origin_referrer(fallback)
+                    return redirect(target)
             return f(*args, **kwargs)
         return decorated_function
     return decorator

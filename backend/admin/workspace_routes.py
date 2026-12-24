@@ -82,10 +82,11 @@ def admin_quote_detail(id):
 @admin_bp.route('/crm')
 @login_required
 def admin_crm():
-    if request.args.get('tab') == 'quotes':
-        from backend.admin.routes import admin_quotes
-        return admin_quotes()
-    return admin_customers()
+    args = request.args.to_dict()
+    tab = args.pop('tab', 'customers')
+    if tab == 'quotes':
+        return redirect(url_for('admin.admin_quotes', **args))
+    return redirect(url_for('admin.admin_customers', **args))
 
 
 @admin_bp.route('/customers')
@@ -95,11 +96,23 @@ def admin_customers():
     total = query.count()
     page = min(page_number(request.args), max(1, (total + 19) // 20))
     customers = query.offset((page - 1) * 20).limit(20).all()
-    from backend.admin.crm_services import customer_quote_previews
-    return render_template('admin/customers.html', customers=customers, metrics=metrics, filters=filters,
-        sources=SOURCES, customer_statuses=CUSTOMER_STATUSES, today=local_today(),inactive_statuses=INACTIVE_STATUSES,
-        total=total, page=page, pages=max(1, (total + 19) // 20), page_title='Khách hàng & báo giá',
-        quote_previews=customer_quote_previews([customer.phone for customer in customers]),quote_statuses=QUOTE_STATUSES)
+    from backend.admin.order_services import customer_order_summaries
+    phones = [customer.phone for customer in customers]
+    return render_template(
+        'admin/customers.html',
+        customers=customers,
+        metrics=metrics,
+        filters=filters,
+        sources=SOURCES,
+        customer_statuses=CUSTOMER_STATUSES,
+        today=local_today(),
+        inactive_statuses=INACTIVE_STATUSES,
+        total=total,
+        page=page,
+        pages=max(1, (total + 19) // 20),
+        page_title='Khách hàng',
+        order_summaries=customer_order_summaries(phones),
+    )
 
 
 @admin_bp.route('/customers/new', methods=['GET','POST'])
@@ -111,10 +124,12 @@ def admin_customer_new():
 @admin_bp.route('/customers/<phone>/edit', methods=['GET','POST'])
 @login_required
 def admin_customer_edit(phone):
+    from backend.models import CustomerOrder
     profile = db.session.get(CustomerProfile,phone)
     latest = Quote.query.filter_by(phone=phone).order_by(Quote.created_at.desc(),Quote.id.desc()).first()
-    if not profile and not latest:abort(404)
-    return customer_form(phone,profile,latest)
+    latest_order = CustomerOrder.query.filter_by(customer_phone=phone).order_by(CustomerOrder.created_at.desc()).first()
+    if not profile and not latest and not latest_order:abort(404)
+    return customer_form(phone,profile,latest or latest_order)
 
 
 def customer_form(phone=None,profile=None,latest=None):
@@ -123,8 +138,8 @@ def customer_form(phone=None,profile=None,latest=None):
     values={key:getattr(profile,key) for key in ('customer_name','phone','source','status','company','email',
         'address','needs','notes','owner','needed_on','follow_up_on','version')} if profile else dict(
         customer_name=latest.customer_name if latest else '',phone=phone or '',source='website' if latest else 'zalo',
-        status=('Đã chốt' if latest and latest.status in ('Đã chốt','Đã xong') else
-                'Chưa chốt' if latest and latest.status=='Đã hủy' else 'Đang tư vấn'),version=0)
+        status=('Đã chốt' if latest and getattr(latest,'status','') in ('Đã chốt','Đã xong') else
+                'Chưa chốt' if latest and getattr(latest,'status','')=='Đã hủy' else 'Đang tư vấn'),version=0)
     for key in ('needed_on','follow_up_on'):
         values[key]=values[key].isoformat() if values.get(key) else ''
     status_code=200
@@ -164,7 +179,7 @@ def customer_form(phone=None,profile=None,latest=None):
         else:
             g.admin_saved = {'version': version + 1, 'phone': clean['phone'],
                              'form_action': url_for('admin.admin_customer_edit', phone=clean['phone'])}
-            flash('Đã lưu hồ sơ khách hàng. Lịch sử báo giá cùng số điện thoại được ghép tự động.','success')
+            flash('Đã lưu hồ sơ khách hàng. Bạn có thể ghi đơn hàng và tải ảnh mockup ngay trong hồ sơ này.','success')
             return redirect(url_for('admin.admin_customer_detail',phone=clean['phone']))
     return render_template('admin/customer_form.html',values=values,editing=editing,phone=phone,
         duplicate_phone=duplicate_phone,sources=SOURCES,customer_statuses=CUSTOMER_STATUSES,
@@ -174,35 +189,99 @@ def customer_form(phone=None,profile=None,latest=None):
 @admin_bp.route('/customers/<phone>')
 @login_required
 def admin_customer_detail(phone):
+    from backend.models import CustomerOrder
+    from backend.admin.order_services import (
+        ORDER_STATUSES, PRODUCT_TYPES, adjacent_batch_options,
+        batch_label, batch_summary_metrics, default_batch_key, infer_product_type,
+    )
     query = Quote.query.filter_by(phone=phone)
     latest = query.order_by(Quote.created_at.desc(), Quote.id.desc()).first()
-    profile = db.session.get(CustomerProfile,phone)
-    if not latest and not profile:abort(404)
-    customer=profile or latest
+    profile = db.session.get(CustomerProfile, phone)
+    orders = CustomerOrder.query.filter_by(customer_phone=phone).order_by(
+        CustomerOrder.order_date.desc(), CustomerOrder.created_at.desc()
+    ).all()
+    if not latest and not profile and not orders:
+        abort(404)
+
+    class _FallbackCustomer:
+        def __init__(self, name, ph):
+            self.customer_name = name
+            self.phone = ph
+
+    customer = profile or latest or _FallbackCustomer(orders[0].customer_name, phone)
     from backend.admin.workspace_services import quote_summary
     summary = quote_summary(query)
     page = min(page_number(request.args), max(1, (summary['count'] + 19) // 20))
     quotes = query.order_by(Quote.created_at.desc(), Quote.id.desc()).offset((page - 1) * 20).limit(20).all()
-    ids=[row[0] for row in query.with_entities(Quote.id).all()]
-    closed_count=query.filter(Quote.status.in_(('Đã chốt','Đã xong'))).count()
-    if profile:ids.append('profile:'+str(profile.version))
-    from backend.services.followup_reminders import last_delivery,STATE_LABELS
-    return render_template('admin/customer_detail.html', customer=customer, profile=profile, quotes=quotes,
-        summary=summary, page=page, pages=max(1, (summary['count'] + 19) // 20), page_title='Hồ sơ khách hàng',
-        deletion_snapshot=quote_set_fingerprint(ids),closed_count=closed_count,sources=SOURCES,
-        today=local_today(),inactive_statuses=INACTIVE_STATUSES,reminder_due=profile.follow_up_on if profile else None,
-        reminder_delivery=last_delivery('customer',phone,profile.follow_up_on) if profile else None,
-        reminder_state_labels=STATE_LABELS)
+    ids = [row[0] for row in query.with_entities(Quote.id).all()]
+    closed_count = query.filter(Quote.status.in_(('Đã chốt', 'Đã xong'))).count()
+    if profile:
+        ids.append('profile:' + str(profile.version))
+
+    # Optional 1-click conversion from a web Quote into a Customer Order form
+    prefill_order = None
+    from_quote_id = (request.args.get('from_quote') or '').strip()
+    if from_quote_id:
+        src_q = db.session.get(Quote, from_quote_id)
+        if src_q and src_q.phone == phone:
+            spec_parts = [src_q.specs or '']
+            accs = src_q.to_dict().get('accessories') or []
+            if accs:
+                spec_parts.append('Phụ kiện: ' + ', '.join(accs))
+            prefill_order = {
+                'quote_id': src_q.id,
+                'product_type': infer_product_type(src_q.category),
+                'product_spec': ' · '.join(p for p in spec_parts if p)[:255],
+                'quantity': src_q.quantity,
+                'sell_unit_price': src_q.unit_price,
+                'sell_total': src_q.total_price,
+                'notes': src_q.notes or f'Chuyển từ báo giá #{src_q.id}',
+            }
+
+    today = local_today()
+    order_metrics = batch_summary_metrics(orders)
+    from backend.services.followup_reminders import last_delivery, STATE_LABELS
+    return render_template(
+        'admin/customer_detail.html',
+        customer=customer,
+        profile=profile,
+        quotes=quotes,
+        orders=orders,
+        order_metrics=order_metrics,
+        prefill_order=prefill_order,
+        open_new_order=bool(prefill_order or request.args.get('new_order') == '1'),
+        product_types=PRODUCT_TYPES,
+        order_statuses=ORDER_STATUSES,
+        batch_options=adjacent_batch_options(today.year, today.month),
+        default_batch=default_batch_key(today),
+        today_iso=today.isoformat(),
+        batch_label=batch_label,
+        summary=summary,
+        page=page,
+        pages=max(1, (summary['count'] + 19) // 20),
+        page_title=f'Khách hàng · {customer.customer_name}',
+        deletion_snapshot=quote_set_fingerprint(ids),
+        closed_count=closed_count,
+        sources=SOURCES,
+        today=today,
+        inactive_statuses=INACTIVE_STATUSES,
+        reminder_due=profile.follow_up_on if profile else None,
+        reminder_delivery=last_delivery('customer', phone, profile.follow_up_on) if profile else None,
+        reminder_state_labels=STATE_LABELS,
+    )
 
 
 @admin_bp.route('/customers/<phone>/delete',methods=['POST'])
 @login_required
 def admin_delete_customer(phone):
     import secrets
+    from backend.models import CustomerOrder, FollowUpDelivery
+    from backend.admin.order_services import recalculate_batch_costs
     if not validate_csrf():abort(400,'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
     quotes=Quote.query.filter_by(phone=phone).with_for_update().all()
     profile=CustomerProfile.query.filter_by(phone=phone).with_for_update().first()
-    if not quotes and not profile:abort(404)
+    orders=CustomerOrder.query.filter_by(customer_phone=phone).all()
+    if not quotes and not profile and not orders:abort(404)
     try:
         if request.form.get('confirm_delete')!='1' or request.form.get('confirm_phone','').strip()!=phone:
             raise ValueError('Cần nhập đúng số điện thoại và đánh dấu xác nhận trước khi xóa khách hàng.')
@@ -215,14 +294,19 @@ def admin_delete_customer(phone):
         if any(q.status in ('Đã chốt','Đã xong') for q in quotes) and request.form.get('confirm_closed')!='1':
             raise ValueError('Khách này có báo giá đã chốt hoặc đã xong. Cần xác nhận riêng trước khi xóa.')
         count=delete_quote_records(quotes,session['admin_username'])
-        from backend.models import FollowUpDelivery
+        affected_batches = {o.batch_key for o in orders}
+        for o in orders:
+            db.session.delete(o)
+        db.session.flush()
+        for bk in affected_batches:
+            recalculate_batch_costs(bk, include_manual=False)
         FollowUpDelivery.query.filter_by(kind='customer',target_id=phone).delete(synchronize_session=False)
         if profile:db.session.delete(profile)
         db.session.add(AuditLog(admin_user=session['admin_username'],action='delete_customer',
             target_type='customer',target_id=quote_set_fingerprint([phone])[:16],
-            details='Xóa hồ sơ khách cùng '+str(count)+' báo giá và thông tin chăm sóc liên quan.'))
+            details=f'Xóa hồ sơ khách cùng {count} báo giá và {len(orders)} đơn hàng liên quan.'))
         db.session.commit()
-        flash('Đã xóa khách hàng cùng '+str(count)+' báo giá trên web. Bản lưu trong bảng tính được giữ riêng.','success')
+        flash(f'Đã xóa khách hàng cùng {count} báo giá và {len(orders)} đơn hàng trên web.','success')
         return redirect(url_for('admin.admin_customers'))
     except ValueError as error:
         db.session.rollback();flash(str(error),'error')

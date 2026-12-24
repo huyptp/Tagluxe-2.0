@@ -2021,20 +2021,45 @@
                 if (gridWrap) gridWrap.style.display = 'block';
 
                 if (accGrid) {
-                    accGrid.innerHTML = accList.map(acc => `
-                        <div class="calc-acc-card" onclick="openPreviewLightbox('${acc.id}')" title="Bấm để xem ảnh phóng to chi tiết: ${escapeHtml(acc.name)}">
-                            <div class="calc-acc-img-box">
-                                <img src="${acc.img}" alt="${escapeHtml(acc.name)}" loading="lazy">
-                                <div class="calc-acc-zoom-icon">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
-                                </div>
-                            </div>
-                            <div class="calc-acc-info">
-                                <span class="calc-acc-title">${escapeHtml(acc.name)}</span>
-                                <span class="calc-acc-price">${escapeHtml(acc.price)}</span>
-                            </div>
-                        </div>
-                    `).join('');
+                    accGrid.replaceChildren();
+                    accList.forEach(acc => {
+                        const card = document.createElement('div');
+                        card.className = 'calc-acc-card';
+                        card.title = 'Bấm để xem ảnh phóng to chi tiết: ' + (acc.name || '');
+                        card.addEventListener('click', () => window.openPreviewLightbox(acc.id));
+
+                        const imgBox = document.createElement('div');
+                        imgBox.className = 'calc-acc-img-box';
+
+                        const img = document.createElement('img');
+                        const rawSrc = String(acc.img || '').trim();
+                        if (rawSrc.startsWith('/') && !rawSrc.startsWith('//') || /^https:\/\//i.test(rawSrc)) {
+                            img.src = rawSrc;
+                        }
+                        img.alt = acc.name || '';
+                        img.loading = 'lazy';
+
+                        const zoomIcon = document.createElement('div');
+                        zoomIcon.className = 'calc-acc-zoom-icon';
+                        zoomIcon.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg>';
+                        imgBox.append(img, zoomIcon);
+
+                        const info = document.createElement('div');
+                        info.className = 'calc-acc-info';
+                        info.style.display = 'flex';
+                        info.style.flexDirection = 'column';
+                        info.style.gap = '2px';
+                        const titleSpan = document.createElement('span');
+                        titleSpan.className = 'calc-acc-title';
+                        titleSpan.textContent = acc.name || '';
+                        const priceSpan = document.createElement('span');
+                        priceSpan.className = 'calc-acc-price';
+                        priceSpan.textContent = acc.price || '';
+                        info.append(titleSpan, priceSpan);
+
+                        card.append(imgBox, info);
+                        accGrid.appendChild(card);
+                    });
                 }
                 window._currentPreviewData = null;
             }

@@ -7,10 +7,12 @@ document.addEventListener('DOMContentLoaded', () => {
     catch{window.adminSaveNotice('Hãy chọn và sao chép nội dung thiết lập trong ô bên trên.',true);}
   });
   const toggle = document.getElementById('menuToggle'), overlay = document.getElementById('sidebarOverlay');
+  const closeBtn = document.getElementById('sidebarCloseBtn');
   const sidebar=document.getElementById('adminSidebar'); const mobile=matchMedia('(max-width:760px)');
   const setMenu = open => {if(sidebar)sidebar.inert=mobile.matches&&!open; document.body.classList.toggle('menu-open', open); if(toggle) toggle.setAttribute('aria-expanded',String(open)); if(overlay) overlay.hidden=!open;};
   if(sidebar)sidebar.inert=mobile.matches; mobile.addEventListener('change',()=>setMenu(false));
   toggle?.addEventListener('click', () => setMenu(!document.body.classList.contains('menu-open')));
+  closeBtn?.addEventListener('click', () => { setMenu(false); toggle?.focus(); });
   overlay?.addEventListener('click', () => setMenu(false));
   document.addEventListener('keydown', e => {if(e.key==='Escape')setMenu(false);});
   document.querySelectorAll('.flash-dismiss').forEach(b => b.addEventListener('click', () => b.closest('.flash-message').remove()));
@@ -63,4 +65,73 @@ document.addEventListener('DOMContentLoaded',()=>{
  sidebar?.addEventListener('keydown',e=>{if(e.key==='Tab'&&document.body.classList.contains('menu-open')){const links=[...sidebar.querySelectorAll('a,button')].filter(el=>el.getClientRects().length);const first=links[0],last=links[links.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.activeElement?.closest('#adminSidebar'))toggle?.focus();},true);
  window.addEventListener('pageshow',()=>{document.querySelectorAll('button[aria-busy="true"]').forEach(b=>{b.disabled=false;b.removeAttribute('aria-busy');});});
+ if (!matchMedia('(prefers-reduced-motion: reduce)').matches && matchMedia('(pointer: fine)').matches) {
+   document.addEventListener('pointermove', e => {
+     const surface = e.target.closest?.('.admin-card, .kpi-card, .sales-shortcuts, .auth-card');
+     if (!surface) return;
+     const rect = surface.getBoundingClientRect();
+     surface.style.setProperty('--mx', `${(e.clientX - rect.left).toFixed(1)}px`);
+     surface.style.setProperty('--my', `${(e.clientY - rect.top).toFixed(1)}px`);
+   }, { passive: true });
+ }
+
+ // Global Mockup Lightbox for checking customer artwork clearly
+ const lb = document.getElementById('mockupLightbox');
+ const lbImg = document.getElementById('mockupLightboxImg');
+ const lbTitle = document.getElementById('mockupLightboxTitle');
+ const lbOpen = document.getElementById('mockupLightboxOpen');
+ const lbClose = document.getElementById('mockupLightboxClose');
+ const closeLightbox = () => { if (lb) lb.hidden = true; if (lbImg) lbImg.src = ''; };
+ document.addEventListener('click', e => {
+   const trigger = e.target.closest?.('[data-mockup-preview]');
+   if (trigger && lb && lbImg) {
+     const url = trigger.dataset.mockupPreview;
+     if (!url) return;
+     lbImg.src = url;
+     if (lbTitle) lbTitle.textContent = trigger.dataset.mockupTitle || 'Ảnh mockup đơn hàng';
+     if (lbOpen) lbOpen.href = url;
+     lb.hidden = false;
+     return;
+   }
+   if (e.target === lb) closeLightbox();
+ });
+ lbClose?.addEventListener('click', closeLightbox);
+ document.addEventListener('keydown', e => { if (e.key === 'Escape' && lb && !lb.hidden) closeLightbox(); });
+
+ // Live order selling total calculator (quantity × unit price -> sell total)
+ document.querySelectorAll('[data-order-calc-form]').forEach(form => {
+   const qty = form.querySelector('[data-calc-qty]');
+   const unit = form.querySelector('[data-calc-sell-unit]');
+   const total = form.querySelector('[data-calc-sell-total]');
+   if (!qty || !unit || !total) return;
+   const syncTotal = () => {
+     const q = parseInt(qty.value, 10) || 0;
+     const u = parseInt(unit.value, 10) || 0;
+     if (q > 0 && u > 0) total.value = String(q * u);
+   };
+   qty.addEventListener('input', syncTotal);
+   unit.addEventListener('input', syncTotal);
+ });
+
+ // Instant local preview when attaching a mockup file
+ document.querySelectorAll('[data-mockup-file-input]').forEach(input => {
+   input.addEventListener('change', () => {
+     const preview = input.closest('.mockup-upload-row')?.querySelector('[data-mockup-file-preview]');
+     const file = input.files?.[0];
+     if (!preview) return;
+     if (file && file.type.startsWith('image/')) {
+       const reader = new FileReader();
+       reader.onload = ev => { preview.src = ev.target.result; preview.hidden = false; };
+       reader.readAsDataURL(file);
+     } else {
+       preview.hidden = true;
+       preview.src = '';
+     }
+   });
+ });
+
+ // Ensure modals sit directly on document.body so backdrop always covers sidebar & topbar
+ document.querySelectorAll('.admin-container .modal-overlay').forEach(modal => {
+   document.body.appendChild(modal);
+ });
 });

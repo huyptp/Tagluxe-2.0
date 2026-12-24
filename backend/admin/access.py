@@ -12,7 +12,7 @@ ROLE_PERMISSIONS = {'manager':{'quotes','catalog','pricing','content'},
 OWNER_ONLY = {'admin_staff','admin_staff_edit','admin_notifications','admin_notification_edit',
               'admin_system','admin_migration_backup','admin_restore_sheet_quotes','admin_activity',
               'admin_export_quotes','admin_delete_quote','admin_delete_customer','admin_delete_product','admin_delete_accessory',
-              'admin_payments','admin_reminders'}
+              'admin_order_delete','admin_payments','admin_reminders'}
 
 
 def epoch_matches(value, expected):
@@ -45,9 +45,22 @@ def staff_credentials(username, password):
     return user if user and valid and user.active and user.role in ROLE_PERMISSIONS else None
 
 
+import time
+
+ADMIN_SESSION_MAX_AGE_SECONDS = 7 * 24 * 3600   # 7 days absolute lifetime
+ADMIN_SESSION_IDLE_SECONDS = 12 * 3600          # 12 hours inactivity timeout
+
+
 def start_admin_session(user=None):
     session.clear()
-    session.update(logged_in=True, _admin_csrf_token=secrets.token_hex(24))
+    now = int(time.time())
+    session.permanent = True
+    session.update(
+        logged_in=True,
+        _admin_csrf_token=secrets.token_hex(24),
+        _session_created_at=now,
+        _session_last_seen=now,
+    )
     if user:
         session.update(_auth_kind='staff', staff_user_id=user.id, _auth_epoch=user.auth_epoch,
                        admin_username=user.username)
@@ -60,6 +73,16 @@ def load_identity():
     if not session.get('logged_in'):
         return
     kind = session.get('_auth_kind')
+    now = int(time.time())
+    if kind in ('staff', 'owner'):
+        created_at = session.get('_session_created_at')
+        last_seen = session.get('_session_last_seen')
+        if (
+            (isinstance(created_at, int) and now - created_at > ADMIN_SESSION_MAX_AGE_SECONDS)
+            or (isinstance(last_seen, int) and now - last_seen > ADMIN_SESSION_IDLE_SECONDS)
+        ):
+            session.clear()
+            return
     if kind == 'staff':
         uid = session.get('staff_user_id')
         user = db.session.get(AdminUser, uid) if type(uid) is int else None
@@ -76,6 +99,10 @@ def load_identity():
         g.admin_identity = {'owner':True,'name':'Chủ shop','username':ADMIN_USERNAME,'role':'owner','permissions':set()}
     if g.admin_identity:
         session['admin_username'] = g.admin_identity['username']
+        if kind in ('staff', 'owner'):
+            last_seen = session.get('_session_last_seen')
+            if not isinstance(last_seen, int) or now - last_seen >= 300:
+                session['_session_last_seen'] = now
     else:
         session.clear()
 
@@ -95,9 +122,9 @@ def can_access(endpoint):
         return 'quotes' in identity['permissions']
     if name == 'admin_crm':
         return 'quotes' in identity['permissions']
-    if name.startswith(('admin_quote','admin_bulk_quote','admin_update_quote','admin_retry_quote','admin_customer')):
+    if name.startswith(('admin_quote','admin_bulk_quote','admin_update_quote','admin_retry_quote','admin_customer','admin_order')):
         return 'quotes' in identity['permissions']
-    if name in ('admin_accessories','admin_update_pricing'):
+    if name in ('admin_accessories','admin_update_pricing') or name.startswith(('admin_supplier','admin_batch')):
         return 'pricing' in identity['permissions']
     if 'accessory' in name:
         return 'pricing' in identity['permissions']

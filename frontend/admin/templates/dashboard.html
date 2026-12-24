@@ -1,17 +1,318 @@
 {% extends 'admin/base.html' %}
 {% block content %}
-<div class="page-heading"><div><div class="eyebrow">TỔNG QUAN CỬA HÀNG</div><h1>Mọi thứ trong tầm tay.</h1><p>Theo dõi nhu cầu khách hàng và những công việc cần xử lý.</p></div><div class="heading-actions">{% if admin_can("admin.admin_export_quotes") %}<a class="btn btn-secondary" href="{{ url_for('admin.admin_export_quotes') }}"><i data-lucide="download" style="width:15px"></i> Xuất CSV</a>{% endif %}<a class="btn btn-primary" href="{{ crm_url('quotes',status='Mới') }}">Xử lý báo giá mới →</a></div></div>
-<div class="sales-shortcuts"><div><span class="eyebrow">BẮT ĐẦU CÔNG VIỆC</span><strong>Khách mới nhắn Zalo?</strong><p>Lưu thông tin trước, bổ sung chi tiết sau.</p></div><a class="btn btn-primary" href="{{ url_for('admin.admin_customer_new') }}">+ Thêm khách hàng</a><a class="shortcut-link" href="{{ crm_url('customers',view='due') }}"><strong>{{ stats.customer_metrics.due }}</strong><span>khách đến hẹn liên hệ →</span></a><a class="shortcut-link" href="{{ crm_url('customers',view='unquoted') }}"><strong>{{ stats.customer_metrics.unquoted }}</strong><span>khách chưa có báo giá →</span></a></div>
-<div class="kpi-grid">
-{% for label,value,note,icon in [('Giá trị báo giá', '{:,.0f}'.format(stats.total_revenue)+' đ','Không bao gồm báo giá đã hủy','wallet'),('Tổng báo giá',stats.total_quotes,'Toàn bộ yêu cầu báo giá','file-text'),('Cần tư vấn',stats.pending_quotes,'Báo giá mới / đang tư vấn','message-square'),('Tỷ lệ chốt & hoàn thành',stats.conversion_rate|string+'%',stats.completed_quotes_count|string+' báo giá đã chốt / đã xong','trending-up')] %}<article class="kpi-card"><div class="kpi-top"><span>{{ label }}</span><i data-lucide="{{ icon }}"></i></div><div class="kpi-value">{{ value }}</div><div class="kpi-note">{{ note }}</div></article>{% endfor %}
+{% set b = stats.batch_overview %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">BÁN HÀNG &amp; XƯỞNG IN</div>
+    <h1>Tổng quan vận hành</h1>
+    <p>Theo dõi nhanh đơn hàng kỳ hiện tại, tiền nhập nhà cung cấp và các báo giá mới từ website.</p>
+  </div>
+  <div class="heading-actions">
+    {% if admin_can('admin.admin_supplier_batches') %}
+    <a class="btn btn-secondary" href="{{ url_for('admin.admin_supplier_batches') }}">
+      <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
+      <span>Đối soát NCC &amp; Excel</span>
+    </a>
+    {% endif %}
+    <a class="btn btn-secondary" href="{{ url_for('admin.admin_customer_new') }}">
+      <i data-lucide="user-plus" aria-hidden="true"></i>
+      <span>Thêm khách hàng</span>
+    </a>
+    <a class="btn btn-primary" href="{{ url_for('admin.admin_quotes', status='Mới') }}">
+      <span>Xử lý báo giá mới</span>
+      <span aria-hidden="true">→</span>
+    </a>
+  </div>
 </div>
-<div class="dashboard-grid"><section class="admin-card"><div class="panel-title"><div><h2>Xu hướng báo giá</h2><p class="muted">Giá trị dự kiến · VNĐ, không phải doanh thu thực thu</p></div><div class="period-tabs"><button type="button" data-period="7d" aria-pressed="true">7 ngày</button><button type="button" data-period="30d" aria-pressed="false">30 ngày</button><button type="button" data-period="12m" aria-pressed="false">12 tháng</button></div></div><div class="chart-bars" id="quoteChart" role="img" aria-label="Biểu đồ giá trị báo giá"></div><p class="muted" id="chartSummary" style="margin-top:16px"></p><details style="margin-top:14px;font-size:11px;color:#789080"><summary>Xem số liệu chi tiết</summary><div class="table-scroll"><table><thead><tr><th>Thời gian</th><th>Số báo giá</th><th>Giá trị</th></tr></thead><tbody id="chartData"></tbody></table></div></details></section>
-<section class="admin-card"><div class="panel-title"><h2>Công việc cần chú ý</h2><i data-lucide="list-todo" style="width:17px;color:#7d9785"></i></div><a class="work-item" href="{{ crm_url('quotes',status='Mới') }}"><span class="work-icon"><i data-lucide="file-plus"></i></span><span><strong>Báo giá mới</strong><small>Liên hệ và tư vấn khách hàng</small></span><span class="work-count">{{ stats.new_quotes_count }}</span></a><a class="work-item" href="{{ crm_url('quotes',follow_up='due',sort='follow_up') }}"><span class="work-icon"><i data-lucide="pen-tool"></i></span><span><strong>Đến hạn liên hệ</strong><small>Hôm nay và các lịch đã quá hạn</small></span><span class="work-count">{{ stats.follow_up_due }}</span></a><a class="work-item" href="{{ url_for('admin.admin_system') if admin_can('admin.admin_system') else crm_url('quotes',sync='failed') }}"><span class="work-icon"><i data-lucide="refresh-cw"></i></span><span><strong>Đồng bộ cần kiểm tra</strong><small>Báo giá chưa đồng bộ thành công</small></span><span class="work-count">{{ stats.sync_failures }}</span></a><div style="margin-top:22px;padding:14px;background:#f4f7f0;border-radius:9px"><div class="eyebrow">GIÁ TRỊ ĐÃ CHỐT / ĐÃ XONG</div><strong style="font-size:21px;color:#46693c">{{ '{:,.0f}'.format(stats.closed_revenue) }} đ</strong><p class="muted" style="margin-top:6px">Theo trạng thái báo giá, chưa đối soát thanh toán.</p></div></section></div>
-<div class="dashboard-grid"><section class="admin-card"><div class="panel-title"><h2>Báo giá gần đây</h2><a href="{{ crm_url('quotes') }}">Xem tất cả →</a></div><div class="table-scroll"><table><thead><tr><th>Khách hàng</th><th>Sản phẩm</th><th>Giá trị</th><th>Trạng thái</th></tr></thead><tbody>{% for q in stats.recent_quotes %}<tr><td><a href="{{ url_for('admin.admin_quote_detail',id=q.id) }}" style="font-weight:600;text-decoration:none">{{ q.customer_name }}</a><div class="muted">#{{ q.id }} · {{ q.created_at }}</div></td><td>{{ q.category }}</td><td style="white-space:nowrap">{{ '{:,.0f}'.format(q.total_price) }} đ</td><td><span class="badge">{{ q.status }}</span></td></tr>{% else %}<tr><td colspan="4" class="empty-state">Chưa có báo giá. Yêu cầu từ website sẽ hiển thị tại đây.</td></tr>{% endfor %}</tbody></table></div></section>
-<section class="admin-card"><div class="panel-title"><h2>Tiến độ xử lý</h2><span class="muted">{{ stats.total_quotes }} báo giá</span></div>{% for status,count in stats.status_counts.items() %}<div class="status-row"><div class="status-line"><a href="{{ crm_url('quotes',status=status) }}">{{ status }}</a><strong>{{ count }}</strong></div><div class="progress-track"><div class="progress-fill" style="width:{{ (count / stats.total_quotes * 100) if stats.total_quotes else 0 }}%"></div></div></div>{% endfor %}</section></div>
-{% if admin_can("admin.admin_activity") or admin_can("admin.admin_products") %}<div class="dashboard-grid">{% if admin_can("admin.admin_activity") %}<section class="admin-card"><div class="panel-title"><h2>Hoạt động gần nhất</h2><a href="{{ url_for('admin.admin_activity') }}">Xem nhật ký →</a></div><div class="table-scroll"><table><thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Hoạt động</th><th>Đối tượng</th></tr></thead><tbody>{% for log in stats.recent_audit_logs[:5] %}<tr><td>{{ log.timestamp }}</td><td>{{ log.admin_user }}</td><td>{{ log.action }}</td><td>{{ log.target_id }}</td></tr>{% else %}<tr><td colspan="4" class="empty-state">Chưa có hoạt động được ghi nhận.</td></tr>{% endfor %}</tbody></table></div></section>{% endif %}<section class="admin-card"><div class="panel-title"><h2>Danh mục đang quản lý</h2></div>{% for label,count,endpoint in [('Sản phẩm',stats.total_products,'admin.admin_products'),('Phụ kiện',stats.total_accessories,'admin.admin_accessories'),('Bậc giá',stats.total_price_tiers,'admin.admin_accessories')] %}{% if admin_can(endpoint) %}<a class="work-item" href="{{ url_for(endpoint) }}"><strong>{{ label }}</strong><span class="work-count">{{ count }}</span></a>{% endif %}{% endfor %}</section></div>{% endif %}
+
+<div class="sales-shortcuts">
+  <div>
+    <span class="eyebrow">KỲ ĐỐI SOÁT HIỆN TẠI · {{ b.batch_label }}</span>
+    <strong>{{ b.total_orders }} đơn sản xuất · {{ '{:,.0f}'.format(b.total_qty) }} sản phẩm in</strong>
+    <p>Tiền nhập NCC kỳ này: <strong style="color:#5EEAD4">{{ '{:,.0f}'.format(b.cost_total) }} đ</strong> (chưa TT: {{ '{:,.0f}'.format(b.cost_unpaid) }} đ) · Lãi gộp ước tính: <strong style="color:#FFFFFF">{{ '{:,.0f}'.format(b.profit_total) }} đ</strong></p>
+  </div>
+  {% if admin_can('admin.admin_supplier_batches') %}
+  <a class="btn btn-primary" href="{{ url_for('admin.admin_supplier_batches', month=b.year_month, batch=b.batch_key) }}">
+    <i data-lucide="calculator" aria-hidden="true"></i>
+    <span>Mở cụm &amp; xuất Excel</span>
+  </a>
+  {% endif %}
+  <a class="shortcut-link" href="{{ url_for('admin.admin_customers', view='due') }}">
+    <strong>{{ stats.customer_metrics.due }}</strong>
+    <span>khách đến hẹn gọi →</span>
+  </a>
+  <a class="shortcut-link" href="{{ url_for('admin.admin_quotes', status='Mới') }}">
+    <strong>{{ stats.new_quotes_count }}</strong>
+    <span>báo giá web mới →</span>
+  </a>
+</div>
+
+<div class="kpi-grid">
+  <article class="kpi-card">
+    <div class="kpi-top">
+      <span>Doanh thu đơn kỳ này</span>
+      <i data-lucide="wallet" aria-hidden="true"></i>
+    </div>
+    <div class="kpi-value">{{ '{:,.0f}'.format(b.sell_total) }} đ</div>
+    <div class="kpi-note">{{ b.total_orders }} đơn · Lãi gộp {{ '{:,.0f}'.format(b.profit_total) }} đ ({{ b.margin_pct }}%)</div>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top">
+      <span>Tiền nhập NCC kỳ này</span>
+      <i data-lucide="factory" aria-hidden="true"></i>
+    </div>
+    <div class="kpi-value">{{ '{:,.0f}'.format(b.cost_total) }} đ</div>
+    <div class="kpi-note">Chưa thanh toán: {{ '{:,.0f}'.format(b.cost_unpaid) }} đ</div>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top">
+      <span>Báo giá web chờ xử lý</span>
+      <i data-lucide="message-square" aria-hidden="true"></i>
+    </div>
+    <div class="kpi-value">{{ stats.pending_quotes }}</div>
+    <div class="kpi-note">{{ stats.new_quotes_count }} mới · Tổng {{ stats.total_quotes }} báo giá web</div>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top">
+      <span>Khách hàng &amp; đơn in</span>
+      <i data-lucide="users" aria-hidden="true"></i>
+    </div>
+    <div class="kpi-value">{{ stats.customer_metrics.total }}</div>
+    <div class="kpi-note">{{ b.total_all_orders }} đơn hàng đã ghi nhận trên hệ thống</div>
+  </article>
+</div>
+
+<div class="dashboard-grid">
+  <section class="admin-card">
+    <div class="panel-title">
+      <div>
+        <h2>Xu hướng báo giá từ web</h2>
+        <p class="muted">Giá trị yêu cầu báo giá (VNĐ) theo thời gian</p>
+      </div>
+      <div class="period-tabs">
+        <button type="button" data-period="7d" aria-pressed="true">7 ngày</button>
+        <button type="button" data-period="30d" aria-pressed="false">30 ngày</button>
+        <button type="button" data-period="12m" aria-pressed="false">12 tháng</button>
+      </div>
+    </div>
+    <div class="chart-bars" id="quoteChart" role="img" aria-label="Biểu đồ giá trị báo giá"></div>
+    <p class="muted" id="chartSummary" style="margin-top:14px"></p>
+    <details style="margin-top:12px;font-size:12px;color:var(--ad-muted)">
+      <summary style="cursor:pointer;font-weight:700;color:var(--ad-ink-soft)">Xem bảng số liệu chi tiết</summary>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Thời gian</th><th>Số báo giá</th><th>Giá trị</th></tr></thead>
+          <tbody id="chartData"></tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <section class="admin-card">
+    <div class="panel-title">
+      <h2>Đầu việc cần xử lý ngay</h2>
+      <i data-lucide="list-todo" style="width:17px;height:17px;color:var(--ad-muted)" aria-hidden="true"></i>
+    </div>
+    <a class="work-item" href="{{ url_for('admin.admin_quotes', status='Mới') }}">
+      <span class="work-icon"><i data-lucide="file-plus" aria-hidden="true"></i></span>
+      <span><strong>Báo giá mới từ web</strong><small>Tư vấn và chuyển thành đơn hàng</small></span>
+      <span class="work-count">{{ stats.new_quotes_count }}</span>
+    </a>
+    <a class="work-item" href="{{ url_for('admin.admin_customers', view='due') }}">
+      <span class="work-icon"><i data-lucide="calendar-clock" aria-hidden="true"></i></span>
+      <span><strong>Khách đến hẹn chăm sóc</strong><small>Hôm nay và các lịch đã quá hạn</small></span>
+      <span class="work-count">{{ stats.customer_metrics.due }}</span>
+    </a>
+    {% if admin_can('admin.admin_supplier_batches') %}
+    <a class="work-item" href="{{ url_for('admin.admin_supplier_batches', month=b.year_month, batch=b.batch_key, paid='unpaid') }}">
+      <span class="work-icon"><i data-lucide="receipt" aria-hidden="true"></i></span>
+      <span><strong>Đối soát NCC kỳ hiện tại</strong><small>{{ b.batch_label }} · Xuất file Excel</small></span>
+      <span class="work-count">{{ b.total_orders }}</span>
+    </a>
+    {% endif %}
+    <a class="work-item" href="{{ url_for('admin.admin_system') if admin_can('admin.admin_system') else url_for('admin.admin_quotes', sync='failed') }}">
+      <span class="work-icon"><i data-lucide="refresh-cw" aria-hidden="true"></i></span>
+      <span><strong>Đồng bộ Sheets cần kiểm tra</strong><small>Báo giá chưa đồng bộ thành công</small></span>
+      <span class="work-count">{{ stats.sync_failures }}</span>
+    </a>
+    <div class="dashboard-closed-box">
+      <div class="eyebrow">GIÁ TRỊ BÁO GIÁ ĐÃ CHỐT</div>
+      <strong>{{ '{:,.0f}'.format(stats.closed_revenue) }} đ</strong>
+      <p class="muted" style="margin-top:4px">Tỷ lệ chốt web: {{ stats.conversion_rate }}% ({{ stats.completed_quotes_count }}/{{ stats.total_quotes }} báo giá).</p>
+    </div>
+  </section>
+</div>
+
+<div class="dashboard-grid">
+  <section class="admin-card">
+    <div class="panel-title">
+      <h2>Báo giá web gần đây</h2>
+      <a href="{{ url_for('admin.admin_quotes') }}">Xem tất cả báo giá →</a>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Khách hàng</th><th>Sản phẩm</th><th>Giá trị</th><th>Trạng thái</th><th></th></tr></thead>
+        <tbody>
+          {% for q in stats.recent_quotes %}
+          <tr>
+            <td>
+              <a class="record-link" href="{{ url_for('admin.admin_quote_detail', id=q.id) }}">{{ q.customer_name }}</a>
+              <div class="muted">#{{ q.id }} · {{ q.created_at }}</div>
+            </td>
+            <td>{{ q.category }}</td>
+            <td style="white-space:nowrap;font-variant-numeric:tabular-nums"><strong>{{ '{:,.0f}'.format(q.total_price) }} đ</strong></td>
+            <td><span class="badge">{{ q.status }}</span></td>
+            <td style="text-align:right">
+              <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin_customer_detail', phone=q.phone, from_quote=q.id) }}#addOrderSection">Tạo đơn</a>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="empty-state">Chưa có báo giá. Yêu cầu từ website sẽ hiển thị tại đây.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="admin-card">
+    <div class="panel-title">
+      <h2>Tiến độ xử lý báo giá</h2>
+      <span class="badge badge-neutral">{{ stats.total_quotes }} báo giá</span>
+    </div>
+    {% for status, count in stats.status_counts.items() %}
+    <div class="status-row">
+      <div class="status-line">
+        <a href="{{ url_for('admin.admin_quotes', status=status) }}">{{ status }}</a>
+        <strong style="font-variant-numeric:tabular-nums">{{ count }}</strong>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" style="width:{{ (count / stats.total_quotes * 100) if stats.total_quotes else 0 }}%"></div>
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+</div>
+
+{% if admin_can("admin.admin_activity") or admin_can("admin.admin_products") %}
+<div class="dashboard-grid">
+  {% if admin_can("admin.admin_activity") %}
+  <section class="admin-card">
+    <div class="panel-title">
+      <h2>Hoạt động gần nhất</h2>
+      <a href="{{ url_for('admin.admin_activity') }}">Xem nhật ký →</a>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Hoạt động</th><th>Đối tượng</th></tr></thead>
+        <tbody>
+          {% for log in stats.recent_audit_logs[:5] %}
+          <tr>
+            <td style="white-space:nowrap">{{ log.timestamp }}</td>
+            <td><strong>{{ log.admin_user }}</strong></td>
+            <td>{{ log.action }}</td>
+            <td><span class="badge badge-neutral">{{ log.target_id }}</span></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="empty-state">Chưa có hoạt động nào được ghi nhận.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if admin_can("admin.admin_products") %}
+  <section class="admin-card">
+    <div class="panel-title">
+      <h2>Lối tắt quản lý cửa hàng</h2>
+      <span class="badge badge-live">Đang hoạt động</span>
+    </div>
+    <a class="work-item" href="{{ url_for('admin.admin_products') }}">
+      <span class="work-icon"><i data-lucide="package" aria-hidden="true"></i></span>
+      <span><strong>Sản phẩm &amp; thông số</strong><small>Danh mục hiển thị trên website</small></span>
+      <span class="work-count">{{ stats.total_products }}</span>
+    </a>
+    <a class="work-item" href="{{ url_for('admin.admin_accessories') }}">
+      <span class="work-icon"><i data-lucide="layers" aria-hidden="true"></i></span>
+      <span><strong>Bảng giá bán &amp; phụ kiện</strong><small>{{ stats.total_price_tiers }} bậc giá bán web</small></span>
+      <span class="work-count">{{ stats.total_accessories }}</span>
+    </a>
+    <a class="work-item" href="{{ url_for('admin.admin_campaign_banner') }}">
+      <span class="work-icon"><i data-lucide="megaphone" aria-hidden="true"></i></span>
+      <span><strong>Banner chiến dịch</strong><small>Quản lý pop-up sự kiện trang chủ</small></span>
+      <span class="work-count" style="font-size:13px;color:var(--ad-accent)">Mở →</span>
+    </a>
+  </section>
+  {% endif %}
+</div>
+{% endif %}
+
 <script id="chartSeries" type="application/json">{{ stats.chart_series|tojson }}</script>
 <script>
-document.addEventListener('DOMContentLoaded',()=>{const series=JSON.parse(document.getElementById('chartSeries').textContent);const money=n=>new Intl.NumberFormat('vi-VN').format(n);function render(period){const rows=series[period],max=Math.max(...rows.map(r=>r.revenue),1),chart=document.getElementById('quoteChart'),table=document.getElementById('chartData');chart.replaceChildren();table.replaceChildren();let total=0,count=0;rows.forEach(r=>{total+=r.revenue;count+=r.count;const col=document.createElement('div');col.className='chart-column';col.title=r.label+': '+r.count+' báo giá · '+money(r.revenue)+' đ';const value=document.createElement('strong');value.textContent=r.count;const bar=document.createElement('div');bar.className='chart-fill';bar.style.height=(r.revenue/max*155)+'px';const label=document.createElement('small');label.textContent=r.label;col.append(value,bar,label);chart.append(col);const tr=document.createElement('tr');[r.label,r.count,money(r.revenue)+' đ'].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td);});table.append(tr);});document.getElementById('chartSummary').textContent=count+' báo giá · Tổng giá trị '+money(total)+' đ';document.querySelectorAll('[data-period]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.period===period)));}document.querySelectorAll('[data-period]').forEach(b=>b.addEventListener('click',()=>render(b.dataset.period)));render('7d');});
+document.addEventListener('DOMContentLoaded', () => {
+  const series = JSON.parse(document.getElementById('chartSeries').textContent || '{}');
+  const bars = document.getElementById('quoteChart');
+  const tbody = document.getElementById('chartData');
+  const summary = document.getElementById('chartSummary');
+  const money = value => Number(value || 0).toLocaleString('vi-VN') + ' đ';
+
+  const render = period => {
+    const points = series[period] || [];
+    const max = Math.max(...points.map(p => Number(p.revenue || 0)), 0);
+    const totalCount = points.reduce((sum, p) => sum + Number(p.count || 0), 0);
+    const totalRevenue = points.reduce((sum, p) => sum + Number(p.revenue || 0), 0);
+
+    bars.classList.toggle('is-empty', totalCount === 0);
+    bars.innerHTML = '';
+
+    points.forEach(point => {
+      const col = document.createElement('div');
+      col.className = 'chart-column';
+      const val = Number(point.revenue || 0);
+      const heightPct = max > 0 ? Math.max(val > 0 ? 10 : 3, Math.round((val / max) * 100)) : 3;
+
+      const strong = document.createElement('strong');
+      strong.textContent = point.count ? String(point.count) : '';
+      const fill = document.createElement('div');
+      fill.className = 'chart-fill';
+      fill.style.height = heightPct + '%';
+      fill.title = `${point.label}: ${point.count} báo giá · ${money(val)}`;
+      const small = document.createElement('small');
+      small.textContent = point.label;
+
+      col.append(strong, fill, small);
+      bars.append(col);
+    });
+
+    if (totalCount === 0) {
+      const hint = document.createElement('div');
+      hint.className = 'chart-empty-hint';
+      hint.innerHTML = '<strong>Chưa có báo giá trong giai đoạn này</strong><span>Khi khách gửi báo giá trên website, biểu đồ sẽ tự động cập nhật tại đây.</span>';
+      bars.append(hint);
+    }
+
+    tbody.innerHTML = '';
+    points.forEach(point => {
+      const tr = document.createElement('tr');
+      const td1 = document.createElement('td'); td1.textContent = point.label;
+      const td2 = document.createElement('td'); td2.textContent = String(point.count || 0);
+      const td3 = document.createElement('td'); td3.textContent = money(point.revenue);
+      tr.append(td1, td2, td3);
+      tbody.append(tr);
+    });
+
+    const periodText = period === '7d' ? '7 ngày gần nhất' : (period === '30d' ? '30 ngày gần nhất' : '12 tháng gần nhất');
+    summary.textContent = `${periodText}: ${totalCount} báo giá · Tổng giá trị dự kiến ${money(totalRevenue)}.`;
+  };
+
+  document.querySelectorAll('.period-tabs button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.period-tabs button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      render(btn.dataset.period);
+    });
+  });
+
+  render('7d');
+});
 </script>
 {% endblock %}

@@ -133,8 +133,15 @@ def ping():
 @storefront_bp.route('/<filename>')
 def google_verification_file(filename):
     import re
-    if re.fullmatch(r'google[a-zA-Z0-9]+\.html', filename):
-        return f"google-site-verification: {filename}", 200, {'Content-Type': 'text/html; charset=utf-8'}
-    from flask import abort
+    import secrets
+    from backend.config import GOOGLE_SITE_VERIFICATION_FILE
+    expected = GOOGLE_SITE_VERIFICATION_FILE
+    if (
+        expected
+        and re.fullmatch(r'google[a-zA-Z0-9]+\.html', expected)
+        and secrets.compare_digest(filename, expected)
+    ):
+        return f"google-site-verification: {expected}", 200, {'Content-Type': 'text/html; charset=utf-8'}
     abort(404)
+
 

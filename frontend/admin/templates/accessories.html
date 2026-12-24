@@ -1,324 +1,451 @@
 {% extends 'admin/base.html' %}
 {% block content %}
-<link rel="stylesheet" href="{{ url_for('admin.static',filename='accessories.css',v='20261023b') }}">
-<script defer src="{{ url_for('admin.static',filename='accessories.js',v='20261029_save1') }}"></script>
+<link rel="stylesheet" href="{{ url_for('admin.static', filename='accessories.css', v='20261224_admin_lg2') }}">
+<script defer src="{{ url_for('admin.static', filename='accessories.js', v='20261224_admin_lg2') }}"></script>
+
 <div class="pricing-admin-page" data-csrf="{{ csrf_token }}">
-<div class="page-heading"><div><div class="eyebrow">GIÁ BÁN & DANH MỤC</div><h1>Bảng giá & phụ kiện</h1><p>Quản lý giá theo số lượng và các lựa chọn đi kèm sản phẩm.</p></div><button type="button" class="btn btn-primary" onclick="openAddAccessoryModal()"><i data-lucide="plus" style="width:16px"></i> Thêm phụ kiện</button></div>
-<nav class="pricing-page-tabs" aria-label="Bảng giá và phụ kiện"><a href="{{ url_for('admin.admin_accessories',tab='pricing') }}" {% if active_tab!='accessories' %}aria-current="page"{% endif %}>Biểu giá theo số lượng</a><a href="{{ url_for('admin.admin_accessories',tab='accessories') }}" {% if active_tab=='accessories' %}aria-current="page"{% endif %}>Danh mục phụ kiện <span>{{ accessories|length }}</span></a></nav>
-{% if active_tab!='accessories' %}
-{% macro tier_table(title,key,category,unit='cái',editable=true) %}
-<section class="price-sheet" data-price-category="{{ category }}"><div class="price-sheet-heading"><div><h2>{{ title }}</h2><p>{{ price_tiers[key]|length }} bậc giá · Đơn giá tính theo {{ unit }}</p></div><span class="badge">VNĐ / {{ unit }}</span></div>
-<div class="price-table-scroll"><table class="price-editor" id="table_{{ key }}"><thead><tr><th>Số lượng từ</th><th>Đến số lượng</th><th class="numeric">Đang áp dụng</th><th class="numeric">Giá điều chỉnh</th><th class="numeric">Thay đổi</th><th></th></tr></thead><tbody>
-{% for t in price_tiers[key] %}<tr id="tier_row_{{ t.id }}" data-tier-id="{{ t.id }}"><td><input type="hidden" name="tier_cat_{{ t.id }}" value="{{ category }}"><input type="number" name="tier_min_{{ t.id }}" value="{{ t.min_qty }}" min="0" step="1" required aria-label="{{ title }}: số lượng từ bậc {{ loop.index }}" {% if not editable %}readonly{% endif %}></td><td><input type="number" name="tier_max_{{ t.id }}" value="{{ t.max_qty }}" min="0" step="1" required aria-label="{{ title }}: số lượng đến bậc {{ loop.index }}" {% if not editable %}readonly{% endif %}></td><td class="numeric current-price-tag">{{ '{:,.0f}'.format(t.unit_price).replace(',','.') }} đ</td><td><div class="price-input-wrap"><input type="number" name="tier_price_{{ t.id }}" value="{{ t.unit_price }}" min="0" step="1" required aria-label="{{ title }}: giá bậc {{ loop.index }}"><span>đ</span></div></td><td class="numeric price-delta">—</td><td>{% if editable %}<button class="remove-tier" type="button" onclick="deleteTierRow(this,'{{ t.id }}')" aria-label="Bỏ bậc {{ loop.index }} của {{ title }}">×</button>{% endif %}</td></tr>{% endfor %}
-</tbody></table></div>
-{% if editable %}<button class="add-price-tier" type="button" onclick="addNewTierRow('table_{{ key }}','{{ category }}','{{ unit }}')">+ Thêm bậc số lượng</button>{% endif %}
-</section>{% endmacro %}
-<div class="pricing-workspace"><aside class="price-groups" aria-label="Nhóm bảng giá"><div class="eyebrow">CHỌN NHÓM SẢN PHẨM</div>{% for key,label,icon,count in [('lanyard','Dây đeo thẻ','ribbon',price_tiers.lanyard|length),('pvc','Thẻ nhựa PVC','credit-card',price_tiers.pvc_5_4x8_6|length+price_tiers.pvc_7x11|length+price_tiers.pvc_9x12|length),('holder','Vỏ đựng thẻ','box',price_tiers.holder|length+price_tiers.holder_plain|length+price_tiers.holder_silicone|length)] %}<button type="button" data-price-group="{{ key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}"><i data-lucide="{{ icon }}"></i><span>{{ label }}<small>{{ count }} bậc giá</small></span><span aria-hidden="true">›</span></button>{% endfor %}<p>Thay đổi chỉ được áp dụng sau khi bạn bấm <strong>Lưu bảng giá</strong>.</p></aside>
-<form id="pricingMatrixForm" method="POST" action="{{ url_for('admin.admin_update_pricing') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-<div data-price-panel="lanyard">{{ tier_table('Dây đeo thẻ','lanyard','lanyard','dây') }}</div>
-<div data-price-panel="pvc" hidden>{{ tier_table('Thẻ PVC chuẩn · 5,4 × 8,6 cm','pvc_5_4x8_6','pvc_5.4x8.6','thẻ') }}{{ tier_table('Thẻ PVC · 7 × 11 cm','pvc_7x11','pvc_7x11','thẻ') }}{{ tier_table('Thẻ PVC · 9 × 12 cm','pvc_9x12','pvc_9x12','thẻ') }}</div>
-<div data-price-panel="holder" hidden>{{ tier_table('Vỏ ABS in UV','holder','holder','vỏ') }}{{ tier_table('Vỏ ABS trơn','holder_plain','holder_plain','vỏ',false) }}{{ tier_table('Vỏ silicon dẻo','holder_silicone','holder_silicone','vỏ',false) }}</div>
-<div class="pricing-savebar"><div><strong id="pricingChangeCount" role="status" aria-live="polite">Chưa có thay đổi</strong><small>Áp dụng cho tất cả nhóm đã chỉnh sửa.</small></div><div><button type="button" id="resetPricing" class="btn btn-secondary" disabled>Hoàn tác tất cả</button><button type="submit" class="btn btn-primary" id="savePricing" disabled>Lưu bảng giá</button></div></div>
-<p id="pricingValidation" class="text-danger" role="alert"></p>
-</form></div>
-{% else %}
-    <!-- Stats Bar -->
-    <div class="acc-stats-grid">
-        <div class="acc-stat-card">
-            <div class="acc-stat-info">
-                <div class="num">{{ stats.total }}</div>
-                <div class="lbl">Tổng Mẫu Phụ Kiện</div>
-            </div>
-            <div class="acc-stat-icon blue"><i data-lucide="layers"></i></div>
-        </div>
-        <div class="acc-stat-card">
-            <div class="acc-stat-info">
-                <div class="num">{{ stats.lanyard }}</div>
-                <div class="lbl">Phụ Kiện Dây Đeo</div>
-            </div>
-            <div class="acc-stat-icon indigo"><i data-lucide="tag"></i></div>
-        </div>
-        <div class="acc-stat-card">
-            <div class="acc-stat-info">
-                <div class="num">{{ stats.holder_ori }}</div>
-                <div class="lbl">Kiểu Dáng Vỏ Thẻ</div>
-            </div>
-            <div class="acc-stat-icon purple"><i data-lucide="layout"></i></div>
-        </div>
-        <div class="acc-stat-card">
-            <div class="acc-stat-info">
-                <div class="num">{{ stats.holder_mat }}</div>
-                <div class="lbl">Chất Liệu Vỏ Thẻ</div>
-            </div>
-            <div class="acc-stat-icon amber"><i data-lucide="box"></i></div>
-        </div>
+  <div class="page-heading">
+    <div>
+      <div class="eyebrow">SẢN PHẨM & HIỂN THỊ</div>
+      <h1>Bảng giá &amp; phụ kiện</h1>
+      <p>Quản lý biểu giá theo bậc số lượng và danh mục phụ kiện đi kèm sản phẩm.</p>
     </div>
+    <div class="heading-actions">
+      <button type="button" class="btn {% if active_tab=='accessories' %}btn-primary{% else %}btn-secondary{% endif %}" onclick="openAddAccessoryModal()">
+        <i data-lucide="plus" aria-hidden="true"></i>
+        <span>Thêm phụ kiện</span>
+      </button>
+    </div>
+  </div>
 
-<section class="catalog-toolbar"><div><label for="accessorySearch">Tìm phụ kiện</label><input id="accessorySearch" type="search" placeholder="Tên, mã hoặc mô tả..."></div><div><label for="accessoryCategory">Nhóm phụ kiện</label><select id="accessoryCategory"><option value="all">Tất cả nhóm</option><option value="lanyard_acc">Phụ kiện dây đeo</option><option value="holder_orientation">Kiểu dáng vỏ thẻ</option><option value="holder_material">Chất liệu vỏ thẻ</option></select></div><div><label for="accessoryVisibility">Hiển thị</label><select id="accessoryVisibility"><option value="all">Tất cả</option><option value="1">Đang bật</option><option value="0">Đang ẩn</option></select></div><span id="accessoryResultCount" role="status" aria-live="polite"></span></section>
-    <!-- Accessories Table -->
-    <div class="matrix-card" style="padding:0;overflow:auto">
-        <table class="admin-table">
-            <thead>
-                <tr>
-                    <th style="width: 65px; text-align: center;">Hình Ảnh</th>
-                    <th>Tên Phụ Kiện / Mẫu</th>
-                    <th>Mã Code</th>
-                    <th>Phân Loại</th>
-                    <th style="text-align: center;">SL Dây Tối Thiểu</th>
-                    <th style="text-align: right;">Đơn Giá Cộng Thêm</th>
-                    <th style="text-align: center;">Hiển Thị</th>
-                    <th style="text-align: center; width: 130px;">Thao Tác</th>
-                </tr>
-            </thead>
-            <tbody id="accessoryRows">
-                {% for acc in accessories %}
-                <tr class="acc-row" data-category="{{ acc.category }}" data-visible="{{ 1 if acc.visible else 0 }}">
-                    <td style="text-align: center;">
-                        <div role="button" tabindex="0" aria-label="Đổi ảnh {{ acc.name }}" class="thumb-preview-wrap" onclick="triggerUpload('{{ acc.id }}')" title="Bấm để đổi ảnh" style="margin: 0 auto;">
-                            {% if acc.image %}
-                                <img src="{{ acc.image_url }}" alt="{{ acc.name }}" id="thumb_{{ acc.id }}">
-                            {% else %}
-                                <div id="thumb_placeholder_{{ acc.id }}" style="color: #94a3b8; font-size: 0.75rem;"><i data-lucide="image"></i></div>
-                            {% endif %}
-                        </div>
-                        {% if acc.image %}
-                        <button type="button"
-                                id="btn_del_acc_img_{{ acc.id }}"
-                                onclick="deleteAccessoryImage('{{ acc.id }}')"
-                                style="margin-top:4px; background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; border-radius:4px; padding:2px 6px; font-size:0.68rem; font-weight:700; cursor:pointer;"
-                                title="Xóa ảnh tải nhầm của phụ kiện này">
-                            ✕ Xóa ảnh
-                        </button>
-                        {% endif %}
-                        <input type="file" id="file_{{ acc.id }}" style="display: none;" accept="image/*" onchange="uploadImage('{{ acc.id }}', this)">
-                    </td>
-                    <td>
-                        <strong style="color: #0f172a; font-size: 0.9rem;">{{ acc.name }}</strong>
-                        {% if acc.description %}
-                            <div style="color: #64748b; font-size: 0.78rem; margin-top: 2px;">{{ acc.description }}</div>
-                        {% endif %}
-                    </td>
-                    <td><span class="code-pill">{{ acc.id }}</span></td>
-                    <td>
-                        {% if acc.category == 'lanyard_acc' %}
-                            <span class="badge-cat lanyard_acc">🎗️ Phụ kiện dây</span>
-                        {% elif acc.category == 'holder_orientation' %}
-                            <span class="badge-cat holder_orientation">📐 Kiểu dáng vỏ</span>
-                        {% else %}
-                            <span class="badge-cat holder_material">📦 Chất liệu vỏ</span>
-                        {% endif %}
-                    </td>
-                    <td style="text-align: center;">
-                        {% if acc.min_quantity and acc.min_quantity > 0 %}
-                            <span class="badge-cat" style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 700;">
-                                🔒 Từ {{ acc.min_quantity }} dây
-                            </span>
-                        {% else %}
-                            <span style="color: #64748b; font-size: 0.78rem; font-weight: 600;">Tự do (≥10)</span>
-                        {% endif %}
-                    </td>
-                    <td style="text-align: right;">
-                        <strong style="color: #0f172a; font-size: 0.9rem;">
-                            {% if acc.price > 0 %}
-                                +{{ "{:,.0f}".format(acc.price).replace(',', '.') }} đ
-                            {% else %}
-                                0 đ
-                            {% endif %}
-                        </strong>
-                    </td>
-                    <td style="text-align: center; white-space: nowrap;">
-                        <button type="button"
-                                onclick="toggleVisibility('{{ acc.id }}', this)"
-                                style="border: none; background: none; cursor: pointer; font-size: 0.8rem; font-weight: 700; white-space: nowrap; color: {% if acc.visible %}#16a34a{% else %}#94a3b8{% endif %};">
-                            {% if acc.visible %}
-                                <span style="background: #f0fdf4; border: 1px solid #bbf7d0; padding: 4px 9px; border-radius: 6px; white-space: nowrap;">● Đang bật</span>
-                            {% else %}
-                                <span style="background: #f1f5f9; border: 1px solid #cbd5e1; padding: 4px 9px; border-radius: 6px; white-space: nowrap;">○ Đang ẩn</span>
-                            {% endif %}
-                        </button>
-                    </td>
-                    <td style="text-align: center;">
-                        <div style="display: flex; gap: 5px; justify-content: center;">
-                            <button type="button"
-                                    class="btn-action-primary"
-                                    style="padding: 4px 9px; font-size: 0.75rem; background: #0f172a;"
-                                    data-id="{{ acc.id }}"
-                                    data-name="{{ acc.name }}"
-                                    data-price="{{ acc.price }}"
-                                    data-desc="{{ acc.description }}"
-                                    data-min-qty="{{ acc.min_quantity or 0 }}"
-                                    data-visible="{{ '1' if acc.visible else '0' }}"
-                                    data-image="{{ acc.image or '' }}"
-                                    data-image-url="{{ acc.image_url or '' }}"
-                                    onclick="openEditModalFromBtn(this)">
-                                Sửa
-                            </button>
-{% if admin_can("admin.admin_delete_accessory") %}                            <button type="button"
-                                    data-id="{{ acc.id }}" data-name="{{ acc.name }}" onclick="confirmDelete(this.dataset.id,this.dataset.name)"
-                                    style="background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; padding: 4px 9px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; cursor: pointer;">
-                                Xóa
-                            </button>{% endif %}
-                        </div>
-                    </td>
-                </tr>
-                {% endfor %}<tr id="accessoryEmptyRow" hidden><td colspan="8" class="empty-state">Không có phụ kiện phù hợp bộ lọc.</td></tr>
-            </tbody>
-        </table>
+  <nav class="pricing-page-tabs" aria-label="Bảng giá và phụ kiện">
+    <a href="{{ url_for('admin.admin_accessories', tab='pricing') }}" {% if active_tab!='accessories' %}aria-current="page"{% endif %}>
+      Biểu giá theo số lượng
+    </a>
+    <a href="{{ url_for('admin.admin_accessories', tab='accessories') }}" {% if active_tab=='accessories' %}aria-current="page"{% endif %}>
+      Danh mục phụ kiện <span class="badge">{{ accessories|length }}</span>
+    </a>
+  </nav>
 
-{% endif %}
+  {% if active_tab != 'accessories' %}
+  {% macro tier_table(title, key, category, unit='cái', editable=true) %}
+  <section class="price-sheet" data-price-category="{{ category }}">
+    <div class="price-sheet-heading">
+      <div>
+        <h2>{{ title }}</h2>
+        <p>{{ price_tiers[key]|length }} bậc giá · Đơn giá tính theo {{ unit }}</p>
+      </div>
+      <span class="badge badge-neutral">VNĐ / {{ unit }}</span>
+    </div>
+    <div class="price-table-scroll">
+      <table class="price-editor" id="table_{{ key }}">
+        <thead>
+          <tr>
+            <th>Số lượng từ</th>
+            <th>Đến số lượng</th>
+            <th class="numeric">Đang áp dụng</th>
+            <th class="numeric">Giá điều chỉnh</th>
+            <th class="numeric">Thay đổi</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in price_tiers[key] %}
+          <tr id="tier_row_{{ t.id }}" data-tier-id="{{ t.id }}">
+            <td>
+              <input type="hidden" name="tier_cat_{{ t.id }}" value="{{ category }}">
+              <input type="number" name="tier_min_{{ t.id }}" value="{{ t.min_qty }}" min="0" step="1" required aria-label="{{ title }}: số lượng từ bậc {{ loop.index }}" {% if not editable %}readonly{% endif %}>
+            </td>
+            <td>
+              <input type="number" name="tier_max_{{ t.id }}" value="{{ t.max_qty }}" min="0" step="1" required aria-label="{{ title }}: số lượng đến bậc {{ loop.index }}" {% if not editable %}readonly{% endif %}>
+            </td>
+            <td class="numeric current-price-tag">{{ '{:,.0f}'.format(t.unit_price).replace(',', '.') }} đ</td>
+            <td>
+              <div class="price-input-wrap">
+                <input type="number" name="tier_price_{{ t.id }}" value="{{ t.unit_price }}" min="0" step="1" required aria-label="{{ title }}: giá bậc {{ loop.index }}">
+                <span>đ</span>
+              </div>
+            </td>
+            <td class="numeric price-delta">—</td>
+            <td>
+              {% if editable %}
+              <button class="remove-tier" type="button" onclick="deleteTierRow(this, '{{ t.id }}')" aria-label="Bỏ bậc {{ loop.index }} của {{ title }}">×</button>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if editable %}
+    <button class="add-price-tier" type="button" onclick="addNewTierRow('table_{{ key }}', '{{ category }}', '{{ unit }}')">+ Thêm bậc số lượng</button>
+    {% endif %}
+  </section>
+  {% endmacro %}
+
+  <div class="pricing-workspace">
+    <aside class="price-groups" aria-label="Nhóm bảng giá">
+      <div class="eyebrow">CHỌN NHÓM SẢN PHẨM</div>
+      {% for key, label, icon, count in [
+        ('lanyard', 'Dây đeo thẻ', 'ribbon', price_tiers.lanyard|length),
+        ('pvc', 'Thẻ nhựa PVC', 'credit-card', price_tiers.pvc_5_4x8_6|length + price_tiers.pvc_7x11|length + price_tiers.pvc_9x12|length),
+        ('holder', 'Vỏ đựng thẻ', 'box', price_tiers.holder|length + price_tiers.holder_plain|length + price_tiers.holder_silicone|length)
+      ] %}
+      <button type="button" data-price-group="{{ key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
+        <i data-lucide="{{ icon }}" aria-hidden="true"></i>
+        <span>{{ label }}<small>{{ count }} bậc giá</small></span>
+        <span aria-hidden="true">›</span>
+      </button>
+      {% endfor %}
+      <p>Thay đổi chỉ được áp dụng ra bảng tính giá website sau khi bạn bấm <strong>Lưu bảng giá</strong>.</p>
+    </aside>
+
+    <form id="pricingMatrixForm" method="POST" action="{{ url_for('admin.admin_update_pricing') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div data-price-panel="lanyard">{{ tier_table('Dây đeo thẻ', 'lanyard', 'lanyard', 'dây') }}</div>
+      <div data-price-panel="pvc" hidden>
+        {{ tier_table('Thẻ PVC chuẩn · 5,4 × 8,6 cm', 'pvc_5_4x8_6', 'pvc_5.4x8.6', 'thẻ') }}
+        {{ tier_table('Thẻ PVC · 7 × 11 cm', 'pvc_7x11', 'pvc_7x11', 'thẻ') }}
+        {{ tier_table('Thẻ PVC · 9 × 12 cm', 'pvc_9x12', 'pvc_9x12', 'thẻ') }}
+      </div>
+      <div data-price-panel="holder" hidden>
+        {{ tier_table('Vỏ ABS in UV', 'holder', 'holder', 'vỏ') }}
+        {{ tier_table('Vỏ ABS trơn', 'holder_plain', 'holder_plain', 'vỏ', false) }}
+        {{ tier_table('Vỏ silicon dẻo', 'holder_silicone', 'holder_silicone', 'vỏ', false) }}
+      </div>
+
+      <div class="pricing-savebar">
+        <div>
+          <strong id="pricingChangeCount" role="status" aria-live="polite">Chưa có thay đổi</strong>
+          <small>Áp dụng đồng bộ cho tất cả nhóm đã chỉnh sửa.</small>
+        </div>
+        <div>
+          <button type="button" id="resetPricing" class="btn btn-secondary" disabled>Hoàn tác tất cả</button>
+          <button type="submit" class="btn btn-primary" id="savePricing" disabled>Lưu bảng giá</button>
+        </div>
+      </div>
+      <p id="pricingValidation" class="text-danger" role="alert"></p>
+    </form>
+  </div>
+  {% else %}
+  <!-- Stats Bar -->
+  <div class="acc-stats-grid">
+    <div class="acc-stat-card">
+      <div class="acc-stat-info">
+        <div class="num">{{ stats.total }}</div>
+        <div class="lbl">Tổng mẫu phụ kiện</div>
+      </div>
+      <div class="acc-stat-icon"><i data-lucide="layers" aria-hidden="true"></i></div>
+    </div>
+    <div class="acc-stat-card">
+      <div class="acc-stat-info">
+        <div class="num">{{ stats.lanyard }}</div>
+        <div class="lbl">Phụ kiện dây đeo</div>
+      </div>
+      <div class="acc-stat-icon"><i data-lucide="ribbon" aria-hidden="true"></i></div>
+    </div>
+    <div class="acc-stat-card">
+      <div class="acc-stat-info">
+        <div class="num">{{ stats.holder_ori }}</div>
+        <div class="lbl">Kiểu dáng vỏ thẻ</div>
+      </div>
+      <div class="acc-stat-icon"><i data-lucide="layout-grid" aria-hidden="true"></i></div>
+    </div>
+    <div class="acc-stat-card">
+      <div class="acc-stat-info">
+        <div class="num">{{ stats.holder_mat }}</div>
+        <div class="lbl">Chất liệu vỏ thẻ</div>
+      </div>
+      <div class="acc-stat-icon"><i data-lucide="box" aria-hidden="true"></i></div>
+    </div>
+  </div>
+
+  <section class="catalog-toolbar">
+    <div>
+      <label for="accessorySearch">Tìm phụ kiện</label>
+      <input id="accessorySearch" type="search" placeholder="Tên, mã hoặc mô tả…">
+    </div>
+    <div>
+      <label for="accessoryCategory">Nhóm phụ kiện</label>
+      <select id="accessoryCategory">
+        <option value="all">Tất cả nhóm</option>
+        <option value="lanyard_acc">Phụ kiện dây đeo</option>
+        <option value="holder_orientation">Kiểu dáng vỏ thẻ</option>
+        <option value="holder_material">Chất liệu vỏ thẻ</option>
+      </select>
+    </div>
+    <div>
+      <label for="accessoryVisibility">Hiển thị</label>
+      <select id="accessoryVisibility">
+        <option value="all">Tất cả</option>
+        <option value="1">Đang bật</option>
+        <option value="0">Đang ẩn</option>
+      </select>
+    </div>
+    <span id="accessoryResultCount" role="status" aria-live="polite"></span>
+  </section>
+
+  <!-- Accessories Table -->
+  <div class="matrix-card">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th style="width:92px;text-align:center;">Hình ảnh</th>
+          <th>Tên phụ kiện / Mẫu</th>
+          <th>Mã code</th>
+          <th>Phân loại</th>
+          <th style="text-align:center;">SL tối thiểu</th>
+          <th style="text-align:right;">Giá cộng thêm</th>
+          <th style="text-align:center;">Hiển thị</th>
+          <th style="text-align:center;width:140px;">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody id="accessoryRows">
+        {% for acc in accessories %}
+        <tr class="acc-row" data-category="{{ acc.category }}" data-visible="{{ 1 if acc.visible else 0 }}">
+          <td style="text-align:center;">
+            <div role="button" tabindex="0" aria-label="Đổi ảnh {{ acc.name }}" class="thumb-preview-wrap" onclick="triggerUpload('{{ acc.id }}')" title="Bấm để đổi ảnh">
+              {% if acc.image %}
+                <img src="{{ acc.image_url }}" alt="{{ acc.name }}" id="thumb_{{ acc.id }}">
+              {% else %}
+                <div id="thumb_placeholder_{{ acc.id }}" style="color:#8D9E95;"><i data-lucide="image" style="width:18px;height:18px;" aria-hidden="true"></i></div>
+              {% endif %}
+            </div>
+            {% if acc.image %}
+            <button type="button"
+                    id="btn_del_acc_img_{{ acc.id }}"
+                    class="acc-del-img-btn"
+                    onclick="deleteAccessoryImage('{{ acc.id }}')"
+                    title="Xóa ảnh phụ kiện này">
+              ✕ Xóa ảnh
+            </button>
+            {% endif %}
+            <input type="file" id="file_{{ acc.id }}" style="display:none;" accept="image/*" onchange="uploadImage('{{ acc.id }}', this)">
+          </td>
+          <td>
+            <strong style="color:var(--ad-ink);font-size:13.5px;">{{ acc.name }}</strong>
+            {% if acc.description %}
+              <div class="acc-desc-clamp">{{ acc.description }}</div>
+            {% endif %}
+          </td>
+          <td><span class="code-pill">{{ acc.id }}</span></td>
+          <td>
+            {% if acc.category == 'lanyard_acc' %}
+              <span class="badge-cat lanyard_acc">Phụ kiện dây</span>
+            {% elif acc.category == 'holder_orientation' %}
+              <span class="badge-cat holder_orientation">Kiểu dáng vỏ</span>
+            {% else %}
+              <span class="badge-cat holder_material">Chất liệu vỏ</span>
+            {% endif %}
+          </td>
+          <td style="text-align:center;">
+            {% if acc.min_quantity and acc.min_quantity > 0 %}
+              <span class="badge-cat holder_material">Từ {{ acc.min_quantity }} dây</span>
+            {% else %}
+              <span class="muted" style="font-size:12px;font-weight:600;">Tự do (≥ 10)</span>
+            {% endif %}
+          </td>
+          <td style="text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;">
+            <strong style="color:var(--ad-ink);font-size:13.5px;">
+              {% if acc.price > 0 %}
+                +{{ "{:,.0f}".format(acc.price).replace(',', '.') }} đ
+              {% else %}
+                0 đ
+              {% endif %}
+            </strong>
+          </td>
+          <td style="text-align:center;white-space:nowrap;">
+            <button type="button"
+                    onclick="toggleVisibility('{{ acc.id }}', this)"
+                    style="border:none;background:none;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap;color:{% if acc.visible %}#166534{% else %}#66776F{% endif %};">
+              {% if acc.visible %}
+                <span style="background:#E8F6EE;border:1px solid #BDE5CE;padding:4px 10px;border-radius:999px;white-space:nowrap;">● Đang bật</span>
+              {% else %}
+                <span style="background:#F1F4F2;border:1px solid #DCE4DF;padding:4px 10px;border-radius:999px;white-space:nowrap;">○ Đang ẩn</span>
+              {% endif %}
+            </button>
+          </td>
+          <td style="text-align:center;">
+            <div style="display:flex;gap:6px;justify-content:center;">
+              <button type="button"
+                      class="btn btn-secondary btn-sm"
+                      data-id="{{ acc.id }}"
+                      data-name="{{ acc.name }}"
+                      data-price="{{ acc.price }}"
+                      data-desc="{{ acc.description }}"
+                      data-min-qty="{{ acc.min_quantity or 0 }}"
+                      data-visible="{{ '1' if acc.visible else '0' }}"
+                      data-image="{{ acc.image or '' }}"
+                      data-image-url="{{ acc.image_url or '' }}"
+                      onclick="openEditModalFromBtn(this)">
+                Sửa
+              </button>
+              {% if admin_can("admin.admin_delete_accessory") %}
+              <button type="button"
+                      class="btn admin-btn-danger btn-sm"
+                      data-id="{{ acc.id }}" data-name="{{ acc.name }}"
+                      onclick="confirmDelete(this.dataset.id, this.dataset.name)">
+                Xóa
+              </button>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+        <tr id="accessoryEmptyRow" hidden>
+          <td colspan="8" class="empty-state">Không có phụ kiện phù hợp bộ lọc.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
 </div>
+
 <!-- ==================== MODAL 1: THÊM MẪU PHỤ KIỆN MỚI ==================== -->
 <div class="modal-overlay" id="addAccessoryModal" role="dialog" aria-modal="true" aria-label="Thêm phụ kiện" tabindex="-1">
-    <div class="modal-card">
-        <form method="POST" action="/admin/accessories/add" enctype="multipart/form-data">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <div class="modal-header">
-                <h3><i data-lucide="plus-circle" style="color: #2563eb; width: 20px; height: 20px;"></i> Thêm Mẫu Phụ Kiện Mới</h3>
-                <button type="button" class="modal-close-btn" aria-label="Đóng cửa sổ" onclick="closeAddAccessoryModal()">&times;</button>
+  <div class="modal-card">
+    <form method="POST" action="/admin/accessories/add" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="modal-header">
+        <h3><i data-lucide="plus-circle" style="color:var(--ad-accent);width:19px;height:19px;" aria-hidden="true"></i> Thêm mẫu phụ kiện mới</h3>
+        <button type="button" class="modal-close-btn" aria-label="Đóng cửa sổ" onclick="closeAddAccessoryModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group-custom">
+          <label for="accField1">Tên phụ kiện / Tên mẫu mới *</label>
+          <input id="accField1" type="text" name="name" placeholder="Ví dụ: Móc xoay kim loại cao cấp 360°, Khóa carabiner…" required>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div class="form-group-custom">
+            <label for="accField2">Phân loại nhóm *</label>
+            <select id="accField2" name="category" required>
+              <option value="lanyard_acc">Phụ kiện dây đeo</option>
+              <option value="holder_orientation">Kiểu dáng vỏ thẻ</option>
+              <option value="holder_material">Chất liệu vỏ thẻ</option>
+            </select>
+          </div>
+          <div class="form-group-custom">
+            <label for="accField3">Đơn giá cộng thêm (VNĐ) *</label>
+            <input id="accField3" type="number" name="price" value="0" step="500" min="0" required placeholder="0 nếu không cộng">
+          </div>
+        </div>
+
+        <div class="form-group-custom">
+          <label for="accField4">SL dây tối thiểu để chọn phụ kiện (dây)</label>
+          <input id="accField4" type="number" name="min_quantity" value="0" min="0" placeholder="0 nếu không giới hạn">
+          <div class="muted" style="font-size:12px;margin-top:4px;">
+            Nhập 0 nếu áp dụng từ số lượng tối thiểu thông thường (10 dây), hoặc nhập mốc như 50 / 100.
+          </div>
+        </div>
+
+        <div class="form-group-custom">
+          <label for="new_acc_img_input">Ảnh minh họa sản phẩm</label>
+          <div class="dropzone-upload" onclick="document.getElementById('new_acc_img_input').click()">
+            <div style="color:var(--ad-ink-soft);font-size:13px;font-weight:600;">
+              Bấm để chọn ảnh từ máy tính (JPG, PNG, WEBP)
             </div>
-            <div class="modal-body">
-                <div class="form-group-custom">
-                    <label for="accField1">Tên Phụ Kiện / Tên Mẫu Mới (*)</label>
-                    <input id="accField1" type="text" name="name" placeholder="Ví dụ: Móc xoay kim loại cao cấp 360°, Khóa carabiner..." required>
-                </div>
-
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                    <div class="form-group-custom">
-                        <label for="accField2">Phân Loại Nhóm (*)</label>
-                        <select id="accField2" name="category" required>
-                            <option value="lanyard_acc">🎗️ Phụ kiện dây đeo</option>
-                            <option value="holder_orientation">📐 Kiểu dáng vỏ thẻ</option>
-                            <option value="holder_material">📦 Chất liệu vỏ thẻ</option>
-                        </select>
-                    </div>
-                    <div class="form-group-custom">
-                        <label for="accField3">Đơn Giá Cộng Thêm (VNĐ) (*)</label>
-                        <input id="accField3" type="number" name="price" value="0" step="500" min="0" required placeholder="0 nếu không cộng">
-                    </div>
-                </div>
-
-                <div class="form-group-custom">
-                    <label for="accField4">SL Dây Tối Thiểu Để Chọn Phụ Kiện (dây)</label>
-                    <input id="accField4" type="number" name="min_quantity" value="0" min="0" placeholder="0 nếu không giới hạn">
-                    <div style="font-size: 0.74rem; color: #64748b; margin-top: 3px;">
-                        🎯 Nhập 0 hoặc để trống nếu nhận in từ số lượng thông thường (10 dây). Nhập ví dụ: 50 hoặc 100 nếu yêu cầu đơn đạt từ mốc đó mới cho phép chọn.
-                    </div>
-                </div>
-
-                <div class="form-group-custom">
-                    <label for="new_acc_img_input">Ảnh Minh Họa Sản Phẩm</label>
-                    <div class="dropzone-upload" onclick="document.getElementById('new_acc_img_input').click()">
-                        <div style="color: #64748b; font-size: 0.82rem;">
-                            📸 Bấm để chọn ảnh từ máy tính (JPG, PNG, WEBP)
-                        </div>
-                        <input type="file" id="new_acc_img_input" name="image" accept="image/*" style="display: none;" onchange="previewNewImage(this)">
-                        <div class="img-preview-box" id="new_img_preview_box">
-                            <img id="new_img_preview" src="" alt="Preview">
-                            <div style="margin-top:8px;">
-                                <button type="button"
-                                        onclick="clearNewAccessoryImage(event)"
-                                        style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; border-radius:4px; padding:4px 10px; font-size:0.76rem; font-weight:700; cursor:pointer;">
-                                    ✕ Bỏ chọn ảnh vừa chọn
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="form-group-custom">
-                    <label>Mô Tả / Chú Thích Ngắn</label>
-                    <textarea name="description" rows="2" placeholder="Ví dụ: Chất liệu hợp kim mạ crom sáng bóng, chịu lực tốt..."></textarea>
-                </div>
-
-                <div class="form-group-custom" style="display: flex; align-items: center; gap: 8px;">
-                    <input type="checkbox" name="visible" value="1" id="chk_visible" checked style="width: 17px; height: 17px; cursor: pointer;">
-                    <label for="chk_visible" style="margin-bottom: 0; cursor: pointer;">Hiển thị ngay trên công cụ tính giá ngoài trang chủ</label>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="tab-nav-btn" onclick="closeAddAccessoryModal()">Hủy bỏ</button>
-                <button type="submit" class="btn-action-primary">
-                    <i data-lucide="check" style="width: 16px; height: 16px;"></i> Lưu & Xuất Bản Lên Web
+            <input type="file" id="new_acc_img_input" name="image" accept="image/*" style="display:none;" onchange="previewNewImage(this)">
+            <div class="img-preview-box" id="new_img_preview_box">
+              <img id="new_img_preview" src="" alt="Preview">
+              <div style="margin-top:6px;">
+                <button type="button" class="acc-del-img-btn" style="width:100%;" onclick="clearNewAccessoryImage(event)">
+                  ✕ Bỏ chọn ảnh
                 </button>
+              </div>
             </div>
-        </form>
-    </div>
+          </div>
+        </div>
+
+        <div class="form-group-custom">
+          <label for="accNewDesc">Mô tả / Chú thích ngắn</label>
+          <textarea id="accNewDesc" name="description" rows="2" placeholder="Ví dụ: Hợp kim mạ crom sáng bóng, chịu lực tốt…"></textarea>
+        </div>
+
+        <div class="form-group-custom" style="display:flex;align-items:center;gap:8px;">
+          <input type="checkbox" name="visible" value="1" id="chk_visible" checked>
+          <label for="chk_visible" style="margin-bottom:0;cursor:pointer;">Hiển thị ngay trên công cụ tính giá ngoài trang chủ</label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeAddAccessoryModal()">Hủy bỏ</button>
+        <button type="submit" class="btn btn-primary">
+          <i data-lucide="check" aria-hidden="true"></i>
+          <span>Lưu &amp; xuất bản</span>
+        </button>
+      </div>
+    </form>
+  </div>
 </div>
 
 <!-- ==================== MODAL 2: CHỈNH SỬA PHỤ KIỆN ==================== -->
 <div class="modal-overlay" id="editAccessoryModal" role="dialog" aria-modal="true" aria-label="Chỉnh sửa phụ kiện" tabindex="-1">
-    <div class="modal-card">
-        <form id="editAccessoryForm" method="POST" action="" enctype="multipart/form-data">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <input type="hidden" name="remove_image" id="edit_remove_image_flag" value="0">
-            <div class="modal-header">
-                <h3><i data-lucide="edit" style="color: #0f172a; width: 20px; height: 20px;"></i> Chỉnh Sửa Phụ Kiện</h3>
-                <button type="button" class="modal-close-btn" aria-label="Đóng cửa sổ" onclick="closeEditModal()">&times;</button>
+  <div class="modal-card">
+    <form id="editAccessoryForm" method="POST" action="" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="remove_image" id="edit_remove_image_flag" value="0">
+      <div class="modal-header">
+        <h3><i data-lucide="pencil" style="color:var(--ad-accent);width:18px;height:18px;" aria-hidden="true"></i> Chỉnh sửa phụ kiện</h3>
+        <button type="button" class="modal-close-btn" aria-label="Đóng cửa sổ" onclick="closeEditModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group-custom">
+          <label for="edit_name">Tên phụ kiện *</label>
+          <input type="text" id="edit_name" name="name" required>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div class="form-group-custom">
+            <label for="edit_price">Đơn giá cộng thêm (VNĐ)</label>
+            <input type="number" id="edit_price" name="price" step="500" min="0" required>
+          </div>
+          <div class="form-group-custom">
+            <label for="edit_min_quantity">SL dây tối thiểu (dây)</label>
+            <input type="number" id="edit_min_quantity" name="min_quantity" value="0" min="0">
+          </div>
+        </div>
+        <div class="muted" style="font-size:12px;margin:-6px 0 12px;">
+          Nhập 0 nếu không giới hạn (áp dụng từ 10 dây).
+        </div>
+
+        <div class="form-group-custom">
+          <label for="edit_description">Mô tả / Phụ đề</label>
+          <textarea id="edit_description" name="description" rows="2"></textarea>
+        </div>
+
+        <div class="form-group-custom">
+          <label>Ảnh hiện tại &amp; đổi ảnh mới</label>
+          <div id="edit_current_img_wrap" style="display:none;align-items:center;justify-content:space-between;gap:10px;background:var(--ad-subtle);border:1px solid var(--ad-border);border-radius:10px;padding:8px 12px;margin-bottom:8px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <img id="edit_current_img_thumb" src="" alt="Ảnh hiện tại" style="width:44px;height:44px;object-fit:contain;background:#151918;border-radius:6px;border:1px solid var(--ad-border);">
+              <span style="font-size:12.5px;color:var(--ad-ink-soft);font-weight:600;">Đang có ảnh minh họa</span>
             </div>
-            <div class="modal-body">
-                <div class="form-group-custom">
-                    <label for="edit_name">Tên Phụ Kiện (*)</label>
-                    <input type="text" id="edit_name" name="name" required>
-                </div>
-
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                    <div class="form-group-custom">
-                        <label for="edit_price">Đơn Giá Cộng Thêm (VNĐ)</label>
-                        <input type="number" id="edit_price" name="price" step="500" min="0" required>
-                    </div>
-                    <div class="form-group-custom">
-                        <label for="edit_min_quantity">SL Dây Tối Thiểu (dây)</label>
-                        <input type="number" id="edit_min_quantity" name="min_quantity" value="0" min="0">
-                    </div>
-                </div>
-                <div style="font-size: 0.74rem; color: #64748b; margin-top: -6px; margin-bottom: 12px;">
-                    🎯 Nhập 0 nếu không giới hạn (nhận từ 10 dây). Nhập ví dụ: 50, 100 nếu yêu cầu số lượng dây tối thiểu.
-                </div>
-
-                <div class="form-group-custom">
-                    <label for="edit_description">Mô Tả / Phụ Đề</label>
-                    <textarea id="edit_description" name="description" rows="2"></textarea>
-                </div>
-
-                <div class="form-group-custom">
-                    <label>Ảnh Hiện Tại & Đổi Ảnh Mới (Nếu cần)</label>
-                    <div id="edit_current_img_wrap" style="display:none; align-items:center; justify-content:space-between; gap:10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:8px 12px; margin-bottom:8px;">
-                        <div style="display:flex; align-items:center; gap:10px;">
-                            <img id="edit_current_img_thumb" src="" alt="Ảnh hiện tại" style="width:44px; height:44px; object-fit:cover; border-radius:4px; border:1px solid #cbd5e1;">
-                            <span style="font-size:0.78rem; color:#334155; font-weight:600;">Đang có ảnh minh họa</span>
-                        </div>
-                        <button type="button"
-                                onclick="markRemoveCurrentAccessoryImage()"
-                                style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; border-radius:4px; padding:4px 10px; font-size:0.75rem; font-weight:700; cursor:pointer;">
-                            🗑️ Xóa ảnh hiện tại
-                        </button>
-                    </div>
-                    <input type="file" id="edit_acc_img_input" name="image" accept="image/*" onchange="previewEditAccessoryImage(this)">
-                    <div id="edit_new_img_preview_box" style="display:none; margin-top:8px; align-items:center; justify-content:space-between; gap:10px; background:#f0f9ff; border:1px dashed #93c5fd; border-radius:6px; padding:8px 12px;">
-                        <div style="display:flex; align-items:center; gap:10px;">
-                            <img id="edit_new_img_preview" src="" alt="Preview mới" style="width:44px; height:44px; object-fit:cover; border-radius:4px; border:1px solid #93c5fd;">
-                            <span id="edit_new_img_filename" style="font-size:0.78rem; color:#1e40af; font-weight:600;">Ảnh mới vừa chọn</span>
-                        </div>
-                        <button type="button"
-                                onclick="clearEditAccessoryImage()"
-                                style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; border-radius:4px; padding:4px 10px; font-size:0.75rem; font-weight:700; cursor:pointer;">
-                            ✕ Bỏ chọn tệp mới
-                        </button>
-                    </div>
-                </div>
-
-                <div class="form-group-custom" style="display: flex; align-items: center; gap: 8px;">
-                    <input type="checkbox" name="visible" value="1" id="edit_visible" style="width: 17px; height: 17px; cursor: pointer;">
-                    <label for="edit_visible" style="margin-bottom: 0; cursor: pointer;">Bật hiển thị</label>
-                </div>
+            <button type="button" class="btn admin-btn-danger btn-sm" onclick="markRemoveCurrentAccessoryImage()">
+              Xóa ảnh hiện tại
+            </button>
+          </div>
+          <input type="file" id="edit_acc_img_input" name="image" accept="image/*" class="form-control" onchange="previewEditAccessoryImage(this)">
+          <div id="edit_new_img_preview_box" style="display:none;margin-top:8px;align-items:center;justify-content:space-between;gap:10px;background:var(--ad-accent-soft);border:1px dashed var(--ad-accent-line);border-radius:10px;padding:8px 12px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <img id="edit_new_img_preview" src="" alt="Preview mới" style="width:44px;height:44px;object-fit:contain;background:#151918;border-radius:6px;">
+              <span id="edit_new_img_filename" style="font-size:12.5px;color:var(--ad-accent);font-weight:700;">Ảnh mới vừa chọn</span>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="tab-nav-btn" onclick="closeEditModal()">Hủy</button>
-                <button type="submit" class="btn-action-primary" style="background: #0f172a;">Lưu Thay Đổi</button>
-            </div>
-        </form>
-    </div>
+            <button type="button" class="btn admin-btn-danger btn-sm" onclick="clearEditAccessoryImage()">
+              Bỏ chọn
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group-custom" style="display:flex;align-items:center;gap:8px;">
+          <input type="checkbox" name="visible" value="1" id="edit_visible">
+          <label for="edit_visible" style="margin-bottom:0;cursor:pointer;">Bật hiển thị</label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeEditModal()">Hủy</button>
+        <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+      </div>
+    </form>
+  </div>
 </div>
-
-
 {% endblock %}
