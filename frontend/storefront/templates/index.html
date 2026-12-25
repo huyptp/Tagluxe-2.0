@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 
 {% block title %}{% if page_title %}{{ page_title }} | TagLuxe{% else %}TagLuxe - In Dây Đeo Thẻ Theo Yêu Cầu, Thẻ Nhựa PVC &amp; Vỏ Đựng Thẻ TP.HCM, Hà Nội{% endif %}{% endblock %}
-{% block meta_desc %}{% if page_description %}{{ page_description }}{% else %}Xưởng in dây đeo thẻ lụa satin theo yêu cầu, thẻ nhựa PVC 4 lớp &amp; vỏ đựng thẻ tại TP.HCM và Hà Nội. Nhận từ 10 dây, miễn phí demo 2D, tải PDF báo giá ngay, Có VAT 8%.{% endif %}{% endblock %}
+{% block meta_desc %}{% if page_description %}{{ page_description }}{% else %}Xưởng in dây đeo thẻ lụa satin theo yêu cầu, thẻ nhựa PVC 4 lớp &amp; vỏ đựng thẻ tại TP.HCM và Hà Nội. Nhận từ 10 dây, miễn phí demo 2D, tư vấn Zalo nhanh, Có VAT 8%.{% endif %}{% endblock %}
 
 {% block canonical_path %}{{ page_path }}{% endblock %}
 {% block og_url %}{{ page_path }}{% endblock %}
@@ -558,7 +558,7 @@
             <div>
                 <div class="lg-sec-kicker">Minh bạch giá xưởng 2026</div>
                 <h2 class="lg-sec-h2">Bảng Giá Niêm Yết Theo Bậc Số Lượng</h2>
-                <p class="lg-sec-sub">Đơn giá đồng bộ trực tiếp từ hệ thống xưởng TagLuxe (chưa gồm VAT 8%). Bấm <strong>Tính nhanh</strong> ở bất kỳ mốc nào để áp dụng ngay lên bảng tính &amp; xuất PDF Đức Anh.</p>
+                <p class="lg-sec-sub">Đơn giá đồng bộ trực tiếp từ hệ thống xưởng TagLuxe (chưa gồm VAT 8%). Bấm <strong>Tính nhanh</strong> ở bất kỳ mốc nào để áp dụng ngay lên bảng tính &amp; nhận tư vấn Zalo nhanh.</p>
             </div>
         </div>
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap:18px;">
@@ -626,7 +626,7 @@
                 {% else %}
                 <h2 class="lg-sec-h2">Câu Hỏi Thường Gặp</h2>
                 {% endif %}
-                <p class="lg-sec-sub">Thông tin về số lượng tối thiểu, thiết kế demo 2D, thẻ nhựa PVC, vỏ thẻ, báo giá PDF, VAT và giao hàng.</p>
+                <p class="lg-sec-sub">Thông tin về số lượng tối thiểu, thiết kế demo 2D, thẻ nhựa PVC, vỏ thẻ, hóa đơn VAT và giao hàng.</p>
             </div>
         </div>
 
@@ -704,7 +704,7 @@
 
             <form id="contactDemoForm" class="lg-surface lg-contact-form" data-glare>
                 <h3>Gửi Yêu Cầu Tư Vấn &amp; Demo 2D Miễn Phí</h3>
-                <p class="sub">Điền nhanh thông tin bên dưới, hệ thống tự tạo báo giá dự kiến (có thể tải PDF mẫu Công ty Đức Anh) và chuyên viên TagLuxe sẽ nhắn Zalo gửi demo 2D.</p>
+                <p class="sub">Điền nhanh thông tin bên dưới, chuyên viên TagLuxe sẽ chủ động nhắn Zalo tư vấn và gửi bản dựng Demo 2D miễn phí cho bạn.</p>
 
                 <div id="contactFormStatus" class="lg-form-status" role="status" aria-live="polite"></div>
 
@@ -751,7 +751,7 @@
                 </div>
 
                 <button type="submit" id="contactSubmitBtn" class="btn-lg-black" style="width:100%; padding:15px 24px;" data-magnetic>
-                    <span class="btn-roll"><span id="contactSubmitTxt">Gửi Yêu Cầu Tư Vấn &amp; Nhận Báo Giá</span><span>Gửi Yêu Cầu Tư Vấn &amp; Nhận Báo Giá</span></span>
+                    <span class="btn-roll"><span id="contactSubmitTxt">Gửi Yêu Cầu Tư Vấn &amp; Demo 2D</span><span>Gửi Yêu Cầu Tư Vấn &amp; Demo 2D</span></span>
                     <span class="btn-arrow-pill">→</span>
                 </button>
             </form>
@@ -778,7 +778,7 @@ window.toggleLgFaq = function(btn) {
     }
 };
 
-// Contact page form submission wired directly to /api/request-demo with UTM + instant PDF quote link
+// Contact page form submission wired directly to /api/request-demo with UTM + Zalo handoff
 (function() {
     var form = document.getElementById('contactDemoForm');
     if (!form) return;
@@ -821,18 +821,16 @@ window.toggleLgFaq = function(btn) {
                 }
                 if (statusBox) {
                     statusBox.className = 'lg-form-status ok';
-                    var extraLinks = '';
-                    if (json.pdf_url || json.share_url) {
-                        extraLinks += '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">';
-                        if (json.pdf_url) {
-                            extraLinks += '<a href="' + json.pdf_url + '" style="display:inline-flex;align-items:center;padding:7px 13px;border-radius:10px;background:#34d399;color:#052016;font-weight:800;font-size:12.5px;text-decoration:none;">⬇ Tải PDF báo giá (Đức Anh)</a>';
-                        }
-                        if (json.share_url) {
-                            extraLinks += '<a href="' + json.share_url + '" style="display:inline-flex;align-items:center;padding:7px 13px;border-radius:10px;background:rgba(255,255,255,0.16);color:#ffffff;border:1px solid rgba(255,255,255,0.3);font-weight:700;font-size:12.5px;text-decoration:none;">Xem báo giá &amp; QR cọc →</a>';
-                        }
-                        extraLinks += '</div>';
+                    var extraLinks = '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">';
+                    extraLinks += '<a href="https://zalo.me/0343019097" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;padding:7px 13px;border-radius:10px;background:#34d399;color:#052016;font-weight:800;font-size:12.5px;text-decoration:none;">💬 Nhắn Zalo Quốc Huy (0343 019 097) →</a>';
+                    if (json.pdf_url) {
+                        extraLinks += '<a href="' + json.pdf_url + '" style="display:inline-flex;align-items:center;padding:7px 13px;border-radius:10px;background:#10b981;color:#052016;font-weight:800;font-size:12.5px;text-decoration:none;">⬇ Tải PDF báo giá (VAT)</a>';
                     }
-                    statusBox.innerHTML = '<div>Đã gửi yêu cầu thành công (Mã #' + (json.quote_id || json.request_id || '') + ')! Chuyên viên TagLuxe sẽ nhắn Zalo gửi Demo 2D ngay.</div>' + extraLinks;
+                    if (json.share_url) {
+                        extraLinks += '<a href="' + json.share_url + '" style="display:inline-flex;align-items:center;padding:7px 13px;border-radius:10px;background:rgba(255,255,255,0.16);color:#ffffff;border:1px solid rgba(255,255,255,0.3);font-weight:700;font-size:12.5px;text-decoration:none;">Xem chi tiết dự toán →</a>';
+                    }
+                    extraLinks += '</div>';
+                    statusBox.innerHTML = '<div>Đã gửi yêu cầu thành công (Mã #' + (json.quote_id || json.request_id || '') + ')! Bạn có thể nhắn Zalo ngay để gửi logo &amp; nhận Demo 2D miễn phí.</div>' + extraLinks;
                 }
                 form.reset();
             } else {
@@ -848,7 +846,7 @@ window.toggleLgFaq = function(btn) {
             }
         } finally {
             if (submitBtn) submitBtn.disabled = false;
-            if (submitTxt) submitTxt.textContent = 'Gửi Yêu Cầu Tư Vấn & Nhận Báo Giá';
+            if (submitTxt) submitTxt.textContent = 'Gửi Yêu Cầu Tư Vấn & Demo 2D';
         }
     });
 })();

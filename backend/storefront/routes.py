@@ -6,7 +6,7 @@ from flask import Blueprint, render_template, Response, redirect, url_for, reque
 from backend.services.data_service import (
     get_visible_products, get_product_by_id, get_lanyard_photos,
     get_showcase_items, product_schema, get_demo_images_config, get_accessories_catalog,
-    get_public_pricing_tables,
+    get_public_pricing_tables, is_public_pdf_eligible,
 )
 from backend.config import site_origin
 from backend.storefront.urls import product_path, SLUG_PRODUCTS
@@ -32,7 +32,7 @@ PAGES = {
     'calculator': (
         '/bao-gia',
         'Bảng Giá In Dây Đeo Thẻ, Thẻ Nhựa PVC & Vỏ Đựng Thẻ 2026',
-        'Tra giá xưởng tức thì cho dây đeo thẻ (từ 12.000đ), thẻ nhựa PVC (từ 6.000đ) & vỏ đựng thẻ (từ 3.000đ). Tải ngay file PDF báo giá Công ty Đức Anh.',
+        'Tra giá xưởng tức thì cho dây đeo thẻ (từ 12.000đ), thẻ nhựa PVC (từ 6.000đ) & vỏ đựng thẻ (từ 3.000đ). Tư vấn demo 2D qua Zalo, hỗ trợ xuất VAT 8%.',
     ),
     'process': (
         '/quy-trinh',
@@ -47,7 +47,7 @@ PAGES = {
     'contact': (
         '/lien-he',
         'Liên Hệ Xưởng In Dây Đeo Thẻ TP.HCM & Hà Nội',
-        'Liên hệ xưởng in TagLuxe tại TP.HCM và Hà Nội qua Zalo (0343 019 097) hoặc gửi yêu cầu nhận demo 2D & file PDF báo giá ngay. Giao toàn quốc, có VAT.',
+        'Liên hệ xưởng in TagLuxe tại TP.HCM và Hà Nội qua Zalo (0343 019 097) hoặc gửi yêu cầu nhận demo 2D miễn phí ngay. Giao toàn quốc, có VAT.',
     ),
 }
 
@@ -166,7 +166,7 @@ def product_page(slug):
 
 @storefront_bp.route('/bao-gia/xem/<quote_id>')
 def quote_share_view(quote_id):
-    """Public cryptographically signed shareable quote sheet with instant Duc Anh PDF + 50% VietQR."""
+    """Public cryptographically signed shareable quote sheet with conditional VAT >= 5M PDF + 50% VietQR."""
     from backend.database import db
     from backend.models import Quote
     from backend.services.billing import payment_reference, payment_settings, qr_svg, vietqr_payload
@@ -199,6 +199,7 @@ def quote_share_view(quote_id):
             qr_svg_markup = ''
 
     q_dict = q.to_dict()
+    pdf_eligible = is_public_pdf_eligible(q.include_vat, q.total_price)
     zalo_msg = quote(
         f'Chào TagLuxe, mình đang xem báo giá #{q.id} ({q.category} x {q.quantity} - {int(q.total_price or 0):,}đ). '
         f'Nhờ TagLuxe lên file demo 2D giúp mình nhé!'.replace(',', '.')
@@ -212,8 +213,10 @@ def quote_share_view(quote_id):
         payment=payment,
         payment_ref=payment_ref,
         qr_svg_markup=qr_svg_markup,
-        pdf_url=f'/api/quote/{q.id}/pdf?t={stored_tok}',
+        pdf_eligible=pdf_eligible,
+        pdf_url=f'/api/quote/{q.id}/pdf?t={stored_tok}' if pdf_eligible else '',
         zalo_url=f'https://zalo.me/0343019097?text={zalo_msg}',
+        zalo_url_2=f'https://zalo.me/0355314012?text={zalo_msg}',
     )
     resp = Response(html, mimetype='text/html; charset=utf-8')
     resp.headers['X-Robots-Tag'] = 'noindex, nofollow'
@@ -327,7 +330,7 @@ def llms_txt():
         '# TagLuxe — Xưởng In Dây Đeo Thẻ, Thẻ Nhựa PVC & Bao Đựng Thẻ Theo Yêu Cầu',
         '',
         f'> Website: {origin}',
-        '> Pháp nhân xuất hóa đơn VAT 8%: Công ty TNHH Đầu tư & Phát triển Công nghệ Đức Anh (MST: 0101547663)',
+        '> Hỗ trợ xuất hóa đơn VAT 8% hợp lệ (xuất file PDF báo giá chính thức cho đơn VAT từ 5.000.000 đ trở lên).',
         '> Cơ sở TP.HCM: 32 Đường số 2, P. Tăng Nhơn Phú, TP. Thủ Đức, TP.HCM',
         '> Cơ sở Hà Nội: Số 51, Ngõ 1, Đường Ngụy Như Kon Tum, P. Thanh Xuân, Hà Nội',
         '> Hotline / Zalo: 0343 019 097 (Quốc Huy) | 0355 314 012 (Thanh Thảo)',
@@ -339,7 +342,7 @@ def llms_txt():
         '- Thiết kế Demo 2D miễn phí trước khi sản xuất · Giao hàng toàn quốc 2–4 ngày (hỗ trợ gấp 24–48h).',
         '',
         '## Công cụ & Trang chính',
-        f'- Bảng tính giá tự động & tải PDF báo giá: {origin}/bao-gia',
+        f'- Bảng tính giá tự động & tư vấn Zalo: {origin}/bao-gia',
         f'- Công cụ tạo Mockup 2D dây đeo thẻ miễn phí: {origin}/tao-mockup-mien-phi',
         f'- Cẩm nang đặt in: {origin}/kien-thuc',
     ]

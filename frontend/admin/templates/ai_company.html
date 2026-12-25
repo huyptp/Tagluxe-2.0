@@ -179,14 +179,63 @@
 
   {% if not mail_tx.configured %}
   <div style="padding:12px 14px;border-radius:14px;background:rgba(254,243,199,0.55);border:1px solid rgba(217,119,6,0.32);margin-bottom:14px;font-size:12.5px;line-height:1.55;color:#78350f">
-    <strong>Vì sao bấm "Duyệt" chưa tự gửi mail?</strong> Máy chủ web hiện chưa có cấu hình Gmail SMTP nên nút <em>Duyệt bản nháp</em> chỉ xác nhận nội dung (chưa truyền mail đi). Bạn có <strong>3 cách gửi mail thật ngay</strong>:
-    <div style="margin-top:6px;display:grid;gap:4px">
-      <div><strong>1. Gửi ngay 1 chạm (không cần cài gì):</strong> Bấm nút <strong>Mở Gmail soạn sẵn ↗</strong> ở từng dòng — Gmail sẽ mở sẵn người nhận, tiêu đề &amp; nội dung chuẩn số <strong>{{ cfg.hotline_phone or '0343 019 097' }}</strong>, bạn chỉ cần bấm <em>Gửi</em>.</div>
-      <div><strong>2. Tự gửi trực tiếp khi bấm Duyệt trên web:</strong> Vào <em>Render → Environment</em> thêm 2 biến <code>SMTP_USER</code> (email Gmail của bạn) và <code>SMTP_PASS</code> (Mật khẩu ứng dụng Google 16 ký tự).</div>
-      <div><strong>3. Nhân viên AI tự gửi qua Antigravity:</strong> Kết nối plugin Gmail trong khung chat Antigravity, nhân viên sẽ tự gửi toàn bộ bản đã duyệt.</div>
-    </div>
+    <strong>Cổng gửi email trên web chưa cấu hình:</strong> Để gửi trực tiếp ngay trên Render Free (không bị chặn cổng SMTP 465/587), hãy thêm <code>BREVO_API_KEY</code> (miễn phí 300 mail/ngày qua HTTPS 443, gửi từ Gmail của bạn), hoặc dùng nút <strong>Mở Gmail soạn sẵn ↗</strong> / kết nối Gmail Antigravity.
+  </div>
+  {% elif mail_tx.provider == 'smtp' %}
+  <div style="padding:10px 14px;border-radius:14px;background:rgba(224,242,254,0.55);border:1px solid rgba(2,132,199,0.28);margin-bottom:14px;font-size:12.5px;line-height:1.5;color:#0c4a6e">
+    <strong>Đang dùng SMTP ({{ mail_tx.host }}:{{ mail_tx.port }} · {{ mail_tx.sender }}):</strong> Lưu ý Render gói <em>Free</em> chặn cổng SMTP 25/465/587. Hãy bấm nút <strong>🧪 Test gửi mail ngay</strong> bên dưới để kiểm tra thực tế — nếu báo lỗi timeout, chỉ cần thêm <code>BREVO_API_KEY</code> (HTTPS 443 miễn phí 300 mail/ngày) trên Render là gửi thông suốt 100%!
   </div>
   {% endif %}
+
+  <!-- LIVE RELENTLESS LEAD HUNTER DECK + ADMIN TEST EMAIL MODE -->
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:12px;margin-bottom:16px">
+    <!-- 1. Relentless Find New Customer Radar -->
+    <div style="padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,rgba(15,23,42,0.92),rgba(30,41,59,0.88));color:#f8fafc;border:1px solid rgba(255,255,255,0.12)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <strong style="font-size:13.5px;color:#fff">🎯 Radar Săn Khách Mới 24/24 (Chạy đến khi ra khách)</strong>
+        <span style="font-size:11px;padding:3px 8px;border-radius:999px;background:rgba(16,185,129,0.22);color:#6ee7b7;font-weight:700">
+          {{ 'Lần cuối: ' ~ ht.last_hunt_at if ht.last_hunt_at else 'Sẵn sàng quét' }}
+        </span>
+      </div>
+      <p style="margin:0 0 10px;font-size:12px;color:rgba(241,245,249,0.82);line-height:1.45">
+        Bấm nút bên dưới để Nhân viên #5 tự động xoay vòng nhiều nguồn (Doanh nghiệp VN, Trường học, Bệnh viện, Tổ chức/Sự kiện), tự lọc trùng CRM và chạy liên tục nhiều đợt cho tới khi dò ra ít nhất <strong>1 khách mới có email công khai thật</strong>.
+      </p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select id="huntIcpSelect" class="form-control" style="max-width:170px;background:#fff;color:#0f172a;font-size:12.5px;min-height:36px;padding:6px 10px">
+          <option value="all">Tất cả ngành B2B</option>
+          <option value="doanh_nghiep">Doanh nghiệp / Tech</option>
+          <option value="truong_hoc">Trường học / Đại học</option>
+          <option value="benh_vien">Bệnh viện / Y tế</option>
+          <option value="su_kien">Hiệp hội / Sự kiện</option>
+          <option value="clb_fandom">CLB / Cộng đồng</option>
+        </select>
+        <button type="button" id="btnHuntNewLead" class="btn btn-primary btn-sm" style="background:#10b981;border-color:#10b981;color:#052e16;font-weight:800">
+          🔍 Tìm Khách Mới Ngay
+        </button>
+        <button type="button" id="btnStopHunt" class="btn btn-danger btn-sm" hidden>⏹ Dừng</button>
+      </div>
+      <div id="huntLiveLog" style="margin-top:10px;padding:8px 10px;border-radius:10px;background:rgba(2,6,23,0.58);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;line-height:1.5;color:#cbd5e1;max-height:140px;overflow-y:auto;display:none"></div>
+      {% if ht.last_hunt_summary %}
+      <div style="margin-top:8px;font-size:11.5px;color:#94a3b8">Gần nhất ({{ ht.total_hunts or 0 }} phiên): {{ ht.last_hunt_summary }}</div>
+      {% endif %}
+    </div>
+
+    <!-- 2. Admin Test Email Mode -->
+    <div style="padding:14px 16px;border-radius:16px;background:rgba(255,255,255,0.68);border:1px solid rgba(15,23,42,0.1)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <strong style="font-size:13.5px">🧪 Chế độ Test Gửi Email Trang Admin</strong>
+        <span class="badge badge-neutral">Cổng: {{ (mail_tx.provider or 'none')|upper }}</span>
+      </div>
+      <p class="muted" style="margin:0 0 10px;font-size:12px;line-height:1.45">
+        Gửi thử 1 email chẩn đoán tới chính hộp thư của bạn để xác minh cổng gửi hoạt động thật hay bị Render chặn cổng SMTP (không ảnh hưởng khách hàng hay hạn mức ngày).
+      </p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input id="adminTestEmailInput" type="email" class="form-control" style="flex:1 1 190px;min-height:36px;padding:6px 10px;font-size:12.5px" value="{{ mail_tx.sender or 'Dhuy5585@gmail.com' }}" placeholder="Nhập email nhận thư test...">
+        <button type="button" id="btnRunAdminMailTest" class="btn btn-secondary btn-sm">🧪 Test gửi mail ngay</button>
+      </div>
+      <div id="adminMailTestOutput" style="margin-top:10px;padding:8px 10px;border-radius:10px;font-size:12px;line-height:1.45;display:none"></div>
+    </div>
+  </div>
 
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-bottom:16px">
     <div style="padding:12px 14px;border-radius:14px;background:rgba(255,255,255,0.65);border:1px solid rgba(15,23,42,0.08)">
@@ -924,6 +973,135 @@ document.getElementById('btnPreviewAiQuote')?.addEventListener('click', async ()
     alert('Lỗi kết nối khi xem trước báo giá AI.');
   } finally {
     btn.disabled = false;
+  }
+});
+
+// Relentless Find-New-Lead Loop (runs round after round until >= 1 brand-new customer is found or stopped)
+(() => {
+  const btnStart = document.getElementById('btnHuntNewLead');
+  const btnStop = document.getElementById('btnStopHunt');
+  const icpEl = document.getElementById('huntIcpSelect');
+  const logEl = document.getElementById('huntLiveLog');
+  if (!btnStart || !logEl) return;
+
+  let stopFlag = false;
+  const csrfToken = '{{ csrf_token }}';
+
+  function appendLog(line, color) {
+    logEl.style.display = 'block';
+    const row = document.createElement('div');
+    if (color) row.style.color = color;
+    row.textContent = line;
+    logEl.appendChild(row);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  btnStop?.addEventListener('click', () => {
+    stopFlag = true;
+    appendLog('⏹ Đang dừng quét theo yêu cầu chủ shop...', '#fca5a5');
+  });
+
+  btnStart.addEventListener('click', async () => {
+    stopFlag = false;
+    btnStart.disabled = true;
+    btnStart.textContent = '⏳ Đang săn khách...';
+    if (btnStop) btnStop.hidden = false;
+    logEl.innerHTML = '';
+
+    const icp = icpEl ? icpEl.value : 'all';
+    const maxRounds = 25;
+    let totalFound = 0;
+    let totalSites = 0;
+    let totalDups = 0;
+
+    try {
+      for (let round = 1; round <= maxRounds; round++) {
+        if (stopFlag) break;
+        appendLog(`▶ Đợt ${round}/${maxRounds}: Đang dò nguồn B2B (${icp}) & quét email công khai...`, '#93c5fd');
+        const resp = await fetch('{{ url_for("admin.admin_ai_company_hunter_hunt_step") }}', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+          body: JSON.stringify({ icp_segment: icp, target_new: 1 }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data.success) {
+          appendLog(`✕ Lỗi đợt ${round}: ${data.error || 'HTTP ' + resp.status}`, '#fca5a5');
+          break;
+        }
+        totalSites += Number(data.scanned_sites || 0);
+        totalDups += Number(data.skipped_duplicates || 0);
+        (data.trace || []).forEach(t => appendLog('   ' + t, t.startsWith('✓') ? '#6ee7b7' : '#cbd5e1'));
+
+        if (Number(data.found_count || 0) >= 1) {
+          totalFound += Number(data.found_count || 0);
+          const first = (data.prospects || [])[0] || {};
+          appendLog(
+            `★ THÀNH CÔNG! Tìm ra ${totalFound} khách mới: ${first.company_or_org || ''} (${first.email || ''}) — đã tự soạn email chuẩn số {{ cfg.hotline_phone or '0343 019 097' }}! Đang tải lại bảng...`,
+            '#4ade80'
+          );
+          setTimeout(() => {
+            window.location.hash = 'leadHunterStudio';
+            window.location.reload();
+          }, 1600);
+          return;
+        }
+        appendLog(`   Chưa ra khách mới ở đợt ${round} (đã quét ${totalSites} trang, bỏ qua ${totalDups} trùng) — tự động dò tiếp đợt ${round + 1}...`, '#fde68a');
+      }
+      if (totalFound === 0 && !stopFlag) {
+        appendLog(`⚠ Đã quét hết ${maxRounds} đợt (${totalSites} website, ${totalDups} trùng). Bấm lại để tiếp tục vòng nguồn kế tiếp.`, '#fcd34d');
+      }
+    } catch (_err) {
+      appendLog('✕ Mất kết nối mạng khi quét. Bấm lại để tiếp tục.', '#fca5a5');
+    } finally {
+      btnStart.disabled = false;
+      btnStart.textContent = '🔍 Tìm Khách Mới Ngay';
+      if (btnStop) btnStop.hidden = true;
+    }
+  });
+})();
+
+// Admin Test Email Mode
+document.getElementById('btnRunAdminMailTest')?.addEventListener('click', async () => {
+  const input = document.getElementById('adminTestEmailInput');
+  const out = document.getElementById('adminMailTestOutput');
+  const btn = document.getElementById('btnRunAdminMailTest');
+  if (!input || !out || !btn) return;
+
+  const toEmail = (input.value || '').trim();
+  if (!toEmail) {
+    alert('Vui lòng nhập email nhận thư test.');
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = '⏳ Đang test gửi...';
+  out.style.display = 'block';
+  out.style.background = 'rgba(224,242,254,0.65)';
+  out.style.color = '#0c4a6e';
+  out.textContent = `Đang thử kết nối cổng gửi email tới ${toEmail}...`;
+
+  try {
+    const resp = await fetch('{{ url_for("admin.admin_ai_company_hunter_test_email") }}', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': '{{ csrf_token }}' },
+      body: JSON.stringify({ to_email: toEmail }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (resp.ok && data.success) {
+      out.style.background = 'rgba(16,185,129,0.14)';
+      out.style.color = '#065f46';
+      out.textContent = data.message || '✓ Gửi email test thành công!';
+    } else {
+      out.style.background = 'rgba(254,226,226,0.8)';
+      out.style.color = '#991b1b';
+      out.textContent = '✕ ' + (data.error || data.message || 'Gửi email test thất bại.');
+    }
+  } catch (_err) {
+    out.style.background = 'rgba(254,226,226,0.8)';
+    out.style.color = '#991b1b';
+    out.textContent = '✕ Lỗi kết nối tới máy chủ khi chạy test email.';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🧪 Test gửi mail ngay';
   }
 });
 </script>

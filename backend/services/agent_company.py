@@ -110,9 +110,39 @@ AGENT_ROLES = {
 # ---------------------------------------------------------------------------
 
 def get_email_transport_status() -> dict:
-    """Checks whether server-side real email sending (Gmail SMTP or Resend API) is configured via env vars."""
+    """Checks server-side email transports, preferring HTTPS-443 APIs (never blocked on Render Free)."""
+    brevo_key = (os.environ.get('BREVO_API_KEY') or '').strip()
+    if brevo_key:
+        sender = (os.environ.get('BREVO_FROM') or os.environ.get('SMTP_USER') or 'Dhuy5585@gmail.com').strip()
+        return {
+            'configured': True,
+            'provider': 'brevo',
+            'host': 'api.brevo.com',
+            'port': 443,
+            'sender': sender,
+        }
+    resend_key = (os.environ.get('RESEND_API_KEY') or '').strip()
+    resend_from = (os.environ.get('RESEND_FROM') or '').strip()
+    if resend_key and resend_from:
+        return {
+            'configured': True,
+            'provider': 'resend',
+            'host': 'api.resend.com',
+            'port': 443,
+            'sender': resend_from,
+        }
+    mail_webhook = (os.environ.get('OUTREACH_MAIL_WEBHOOK_URL') or '').strip()
+    if mail_webhook:
+        sender = (os.environ.get('SMTP_USER') or 'Dhuy5585@gmail.com').strip()
+        return {
+            'configured': True,
+            'provider': 'apps_script',
+            'host': 'script.google.com',
+            'port': 443,
+            'sender': sender,
+        }
     smtp_user = (os.environ.get('SMTP_USER') or '').strip()
-    smtp_pass = (os.environ.get('SMTP_PASS') or '').strip()
+    smtp_pass = re.sub(r'\s+', '', os.environ.get('SMTP_PASS') or '')
     if smtp_user and smtp_pass:
         host = (os.environ.get('SMTP_HOST') or 'smtp.gmail.com').strip()
         port_raw = (os.environ.get('SMTP_PORT') or '465').strip()
@@ -127,16 +157,6 @@ def get_email_transport_status() -> dict:
             'host': host,
             'port': port,
             'sender': sender,
-        }
-    resend_key = (os.environ.get('RESEND_API_KEY') or '').strip()
-    resend_from = (os.environ.get('RESEND_FROM') or '').strip()
-    if resend_key and resend_from:
-        return {
-            'configured': True,
-            'provider': 'resend',
-            'host': 'api.resend.com',
-            'port': 443,
-            'sender': resend_from,
         }
     return {'configured': False, 'provider': 'none', 'host': '', 'port': 0, 'sender': ''}
 
@@ -1099,6 +1119,9 @@ def compute_revenue_briefing() -> dict:
     ).count()
     recent_prospects = OutboundProspect.query.order_by(OutboundProspect.created_at.desc()).limit(25).all()
     daily_limit = max(1, int(cfg.get('max_daily_outreach_emails', 15)))
+    hunt_meta = read_setting('_hunter_discovery_state')
+    if not isinstance(hunt_meta, dict):
+        hunt_meta = {}
 
     return {
         'generated_at': now.strftime('%d/%m/%Y %H:%M:%S'),
@@ -1133,6 +1156,9 @@ def compute_revenue_briefing() -> dict:
             'opted_out_total': hunter_opted_out,
             'daily_limit': daily_limit,
             'remaining_today': max(0, daily_limit - hunter_sent_today),
+            'last_hunt_at': hunt_meta.get('last_hunt_at', ''),
+            'last_hunt_summary': hunt_meta.get('last_hunt_summary', ''),
+            'total_hunts': int(hunt_meta.get('total_hunts') or 0),
             'recent_prospects': [p.to_dict() for p in recent_prospects],
         },
         'hot_leads': scored_leads[:12],
@@ -1786,45 +1812,39 @@ def build_outreach_email(prospect: dict, cfg: dict = None, site_origin: str = 'h
 
 
 def send_outbound_email_direct(to_email: str, subject: str, body: str) -> tuple:
-    """Sends a real email directly from the server via Gmail/SMTP (App Password) or Resend API.
+    """Sends a real email from the server via HTTPS-443 APIs (Brevo/Resend/Apps Script) or SMTP.
 
     Returns (ok: bool, message_id_or_error: str, provider: str).
     """
     transport = get_email_transport_status()
     if not transport['configured']:
-        return False, 'Chưa cấu hình SMTP_USER/SMTP_PASS hoặc RESEND_API_KEY trên server.', 'none'
+        return False, 'Chưa cấu hình BREVO_API_KEY, RESEND_API_KEY, OUTREACH_MAIL_WEBHOOK_URL hoặc SMTP trên server.', 'none'
 
-    if transport['provider'] == 'smtp':
-        smtp_user = (os.environ.get('SMTP_USER') or '').strip()
-        smtp_pass = (os.environ.get('SMTP_PASS') or '').strip()
-        from_addr = transport['sender']
-        from_name = (os.environ.get('SMTP_FROM_NAME') or 'TAGLUXE · Xưởng In Dây Đeo Thẻ').strip()
-        msg = EmailMessage()
-        msg['Subject'] = subject
-        msg['From'] = formataddr((from_name, from_addr))
-        msg['To'] = to_email
-        msg['Reply-To'] = from_addr
-        msg_id = make_msgid(domain='tagluxe.store')
-        msg['Message-ID'] = msg_id
-        msg.set_content(body, subtype='plain', charset='utf-8')
+    from_name = (os.environ.get('SMTP_FROM_NAME') or 'TAGLUXE · Xưởng In Dây Đeo Thẻ').strip()
+
+    if transport['provider'] == 'brevo':
         try:
-            host = transport['host']
-            port = transport['port']
-            if port == 465:
-                with smtplib.SMTP_SSL(host, port, timeout=20) as srv:
-                    srv.login(smtp_user, smtp_pass)
-                    srv.send_message(msg)
-            else:
-                with smtplib.SMTP(host, port, timeout=20) as srv:
-                    srv.ehlo()
-                    srv.starttls()
-                    srv.ehlo()
-                    srv.login(smtp_user, smtp_pass)
-                    srv.send_message(msg)
-            return True, msg_id, 'smtp'
+            import requests
+            api_key = (os.environ.get('BREVO_API_KEY') or '').strip()
+            resp = requests.post(
+                'https://api.brevo.com/v3/smtp/email',
+                headers={'api-key': api_key, 'Content-Type': 'application/json', 'Accept': 'application/json'},
+                json={
+                    'sender': {'name': from_name, 'email': transport['sender']},
+                    'to': [{'email': to_email}],
+                    'replyTo': {'email': transport['sender']},
+                    'subject': subject,
+                    'textContent': body,
+                },
+                timeout=(5, 18),
+            )
+            if 200 <= resp.status_code < 300:
+                mid = (resp.json() or {}).get('messageId') or f'brevo:{uuid.uuid4().hex[:12]}'
+                return True, str(mid), 'brevo'
+            return False, f'Lỗi Brevo HTTP {resp.status_code}: {resp.text[:200]}', 'brevo'
         except Exception as exc:
-            logger.warning('[OUTBOUND_SMTP_ERROR] to=%s err=%s', to_email, exc)
-            return False, f'Lỗi SMTP ({exc})', 'smtp'
+            logger.warning('[OUTBOUND_BREVO_ERROR] to=%s err=%s', to_email, exc)
+            return False, f'Lỗi kết nối Brevo ({exc})', 'brevo'
 
     if transport['provider'] == 'resend':
         try:
@@ -1839,17 +1859,119 @@ def send_outbound_email_direct(to_email: str, subject: str, body: str) -> tuple:
                     'subject': subject,
                     'text': body,
                 },
-                timeout=(5, 20),
+                timeout=(5, 18),
             )
             if 200 <= resp.status_code < 300:
                 rid = (resp.json() or {}).get('id') or f'resend:{uuid.uuid4().hex[:12]}'
                 return True, str(rid), 'resend'
-            return False, f'Lỗi Resend HTTP {resp.status_code}: {resp.text[:160]}', 'resend'
+            return False, f'Lỗi Resend HTTP {resp.status_code}: {resp.text[:200]}', 'resend'
         except Exception as exc:
             logger.warning('[OUTBOUND_RESEND_ERROR] to=%s err=%s', to_email, exc)
             return False, f'Lỗi Resend ({exc})', 'resend'
 
+    if transport['provider'] == 'apps_script':
+        try:
+            import requests
+            url = (os.environ.get('OUTREACH_MAIL_WEBHOOK_URL') or '').strip()
+            secret = (os.environ.get('OUTREACH_MAIL_WEBHOOK_SECRET') or os.environ.get('GOOGLE_SHEET_SECRET') or '').strip()
+            resp = requests.post(
+                url,
+                json={
+                    'action': 'send_outreach_email',
+                    'secret': secret,
+                    'to': to_email,
+                    'subject': subject,
+                    'body': body,
+                    'from_name': from_name,
+                },
+                timeout=(5, 20),
+            )
+            if resp.status_code == 200:
+                j = {}
+                try:
+                    j = resp.json()
+                except Exception:
+                    pass
+                if j.get('status') == 'success' or j.get('sent') is True:
+                    return True, str(j.get('message_id') or f'gas:{uuid.uuid4().hex[:10]}'), 'apps_script'
+                return False, f'Apps Script từ chối: {j.get("message") or resp.text[:160]}', 'apps_script'
+            return False, f'Apps Script HTTP {resp.status_code}: {resp.text[:160]}', 'apps_script'
+        except Exception as exc:
+            logger.warning('[OUTBOUND_GAS_ERROR] to=%s err=%s', to_email, exc)
+            return False, f'Lỗi Apps Script ({exc})', 'apps_script'
+
+    if transport['provider'] == 'smtp':
+        smtp_user = (os.environ.get('SMTP_USER') or '').strip()
+        smtp_pass = re.sub(r'\s+', '', os.environ.get('SMTP_PASS') or '')
+        from_addr = transport['sender']
+        msg = EmailMessage()
+        msg['Subject'] = subject
+        msg['From'] = formataddr((from_name, from_addr))
+        msg['To'] = to_email
+        msg['Reply-To'] = from_addr
+        msg_id = make_msgid(domain='tagluxe.store')
+        msg['Message-ID'] = msg_id
+        msg.set_content(body, subtype='plain', charset='utf-8')
+        host = transport['host']
+        port = transport['port']
+        try:
+            if port == 465:
+                with smtplib.SMTP_SSL(host, port, timeout=8) as srv:
+                    srv.login(smtp_user, smtp_pass)
+                    srv.send_message(msg)
+            else:
+                with smtplib.SMTP(host, port, timeout=8) as srv:
+                    srv.ehlo()
+                    srv.starttls()
+                    srv.ehlo()
+                    srv.login(smtp_user, smtp_pass)
+                    srv.send_message(msg)
+            return True, msg_id, 'smtp'
+        except (TimeoutError, OSError) as exc:
+            logger.warning('[OUTBOUND_SMTP_NET_ERROR] host=%s port=%s err=%s', host, port, exc)
+            return (
+                False,
+                f'Không kết nối được {host}:{port} ({exc}). '
+                'LƯU Ý: Render gói Free CHẶN cổng SMTP 25/465/587! Để gửi trực tiếp từ web trên Render Free, '
+                'hãy thêm biến BREVO_API_KEY (miễn phí 300 mail/ngày qua HTTPS 443, dùng được Gmail của bạn) hoặc dùng Nhân viên AI Antigravity gửi qua Gmail đã kết nối.',
+                'smtp',
+            )
+        except Exception as exc:
+            logger.warning('[OUTBOUND_SMTP_ERROR] to=%s err=%s', to_email, exc)
+            return False, f'Lỗi SMTP ({exc})', 'smtp'
+
     return False, 'Không tìm thấy cổng gửi email hợp lệ.', 'none'
+
+
+def agent_send_test_email(to_email: str, actor: str = 'admin') -> dict:
+    """Admin Test Mode: sends a real diagnostic email through the server's active mail transport."""
+    clean_to = _validate_outreach_email(to_email)
+    if not clean_to:
+        return {'success': False, 'error': 'Địa chỉ email test không hợp lệ.'}
+    cfg = get_company_config()
+    transport = get_email_transport_status()
+    hotline = cfg.get('hotline_phone') or '0343 019 097'
+    now_str = vietnam_now().strftime('%d/%m/%Y %H:%M:%S')
+    subject = f'[TEST TAGLUXE] Kiểm tra gửi email tự động ({now_str})'
+    body = (
+        f'Xin chào chủ shop TAGLUXE,\n\n'
+        f'Đây là email TEST từ Chế độ Test Admin tại https://tagluxe.store/admin/ai-company.\n'
+        f'• Cổng gửi: {transport.get("provider", "none").upper()} ({transport.get("host")}:{transport.get("port")})\n'
+        f'• Người gửi: {transport.get("sender")}\n'
+        f'• Hotline / Zalo đang áp dụng trong email AI: {hotline}\n'
+        f'• Thời gian test (giờ VN): {now_str}\n\n'
+        f'Nếu bạn nhận được thư này nghĩa là cổng gửi email tự động trên trang Admin đã hoạt động 100%!'
+    )
+    ok, msg_or_err, provider = send_outbound_email_direct(clean_to, subject, body)
+    return {
+        'success': ok,
+        'provider': provider,
+        'transport': transport,
+        'to': clean_to,
+        'message_id': msg_or_err if ok else '',
+        'message': f'✓ Đã gửi email TEST thành công qua {provider.upper()} tới {clean_to}! (Mã: {msg_or_err})' if ok else msg_or_err,
+        'error': '' if ok else msg_or_err,
+    }
 
 
 def _today_outreach_sent_count() -> int:

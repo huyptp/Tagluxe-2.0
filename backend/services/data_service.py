@@ -1197,6 +1197,17 @@ def add_quote(customer_name, phone, quantity, width='2.0', accessories=None, not
 
     return quote_record
 
+PUBLIC_PDF_MIN_TOTAL = 5_000_000
+
+
+def is_public_pdf_eligible(include_vat, total_price) -> bool:
+    """Public storefront PDF quotation applies strictly to VAT orders >= 5,000,000 VND."""
+    try:
+        return bool(include_vat) and int(total_price or 0) >= PUBLIC_PDF_MIN_TOTAL
+    except (TypeError, ValueError):
+        return False
+
+
 def create_quote_with_idempotency(clean_data, idemp_key, request_id, content_hash):
     from backend.database import db
     from backend.models import IdempotencyRecord, Quote, SyncTask
@@ -1287,6 +1298,7 @@ def create_quote_with_idempotency(clean_data, idemp_key, request_id, content_has
                     db.session.flush()
                 dup_dict = recent_dup.to_dict()
                 dup_tok = recent_dup.share_token
+                dup_pdf_eligible = is_public_pdf_eligible(recent_dup.include_vat, recent_dup.total_price)
                 dup_resp = {
                     'success': True,
                     'deduplicated': True,
@@ -1294,7 +1306,8 @@ def create_quote_with_idempotency(clean_data, idemp_key, request_id, content_has
                     'quote_id': recent_dup.id,
                     'quote': dup_dict,
                     'share_url': f'/bao-gia/xem/{recent_dup.id}?t={dup_tok}',
-                    'pdf_url': f'/api/quote/{recent_dup.id}/pdf?t={dup_tok}',
+                    'pdf_eligible': dup_pdf_eligible,
+                    'pdf_url': f'/api/quote/{recent_dup.id}/pdf?t={dup_tok}' if dup_pdf_eligible else '',
                 }
                 idemp_rec.response_json = json.dumps(dup_resp, ensure_ascii=False)
                 idemp_rec.status = 'COMPLETED'
@@ -1383,13 +1396,15 @@ def create_quote_with_idempotency(clean_data, idemp_key, request_id, content_has
         db.session.add(sync_task)
         db.session.flush()
 
+        pdf_eligible = is_public_pdf_eligible(include_vat, pricing['total_price'])
         response_data = {
             'success': True,
             'message': 'Gửi yêu cầu tư vấn & in ấn thành công! TagLuxe sẽ liên hệ hỗ trợ bạn sớm nhất.',
             'quote_id': quote_id,
             'quote': quote_dict,
             'share_url': f'/bao-gia/xem/{quote_id}?t={share_token}',
-            'pdf_url': f'/api/quote/{quote_id}/pdf?t={share_token}',
+            'pdf_eligible': pdf_eligible,
+            'pdf_url': f'/api/quote/{quote_id}/pdf?t={share_token}' if pdf_eligible else '',
         }
         idemp_rec.response_json = json.dumps(response_data, ensure_ascii=False)
         idemp_rec.status = 'COMPLETED'
@@ -1580,7 +1595,8 @@ def create_demo_with_idempotency(clean_data, idemp_key, request_id, content_hash
             'quote_id': lead_quote_id,
             'phone': clean_phone,
             'share_url': f'/bao-gia/xem/{lead_quote_id}?t={share_token}',
-            'pdf_url': f'/api/quote/{lead_quote_id}/pdf?t={share_token}',
+            'pdf_eligible': False,
+            'pdf_url': '',
         }
         idemp_rec.response_json = json.dumps(response_data, ensure_ascii=False)
         idemp_rec.status = 'COMPLETED'

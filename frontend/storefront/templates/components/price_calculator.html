@@ -1395,7 +1395,7 @@
                 <div class="calc-step-block">
                     <div class="step-heading">
                         <div class="step-num-pill" id="stepContactNum">4</div>
-                        <h3>Thông Tin Tư Vấn &amp; Xuất Báo Giá PDF</h3>
+                        <h3>Thông Tin Tư Vấn &amp; Đặt In</h3>
                     </div>
 
                     <!-- Tùy chọn Xuất Hóa Đơn VAT 8% -->
@@ -1411,7 +1411,7 @@
                                         <span style="background: #e0f2fe; color: #0369a1; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px;">Nghị định 8%</span>
                                     </div>
                                     <div style="font-size: 0.78rem; color: #64748b; margin-top: 2px;">
-                                        Áp dụng xuất hóa đơn điện tử hợp lệ đầy đủ cho công ty, trường học &amp; tổ chức
+                                        Hỗ trợ xuất hóa đơn điện tử hợp lệ (xuất file PDF báo giá chính thức cho đơn VAT từ 5.000.000 đ)
                                     </div>
                                 </div>
                             </div>
@@ -1453,6 +1453,7 @@
                             </div>
                         </div>
                     </div>
+                    <div id="vatPdfHintNote" style="display:none; margin-top:8px; padding:9px 12px; border-radius:9px; font-size:0.79rem; line-height:1.45;"></div>
 
                     <div class="calc-field" style="margin-top:10px;">
                         <label for="cAddress">Địa chỉ giao hàng (tùy chọn)</label>
@@ -1569,9 +1570,9 @@
 
                     <!-- Benefits -->
                     <ul class="summary-benefits">
-                        <li>
+                        <li id="ticketPdfBenefit">
                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-                            Miễn phí thiết kế demo 2D &amp; xuất PDF báo giá ngay
+                            <span>Miễn phí thiết kế demo 2D &amp; tư vấn nhanh qua Zalo</span>
                         </li>
                         <li id="ticketPrintBenefit">
                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
@@ -1587,7 +1588,7 @@
 
                     <button type="submit" id="btnSubmitForm" class="btn-corporate-submit">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
-                        <span id="btnSubmitText">GỬI YÊU CẦU &amp; TẢI PDF BÁO GIÁ</span>
+                        <span id="btnSubmitText">GỬI YÊU CẦU &amp; TƯ VẤN QUA ZALO</span>
                     </button>
 
                     <button type="button" id="btnCopyShareCalcLink" onclick="copyCurrentQuoteLink()" style="margin-top:8px;width:100%;padding:9px 12px;border-radius:10px;border:1px solid rgba(15,23,42,0.16);background:rgba(255,255,255,0.78);color:#0f172a;font-size:0.8rem;font-weight:700;cursor:pointer;">
@@ -1610,7 +1611,7 @@
         </button>
     </div>
 
-    <!-- Success Modal (Monochrome Liquid Glass + Instant Duc Anh PDF & Share Link) -->
+    <!-- Success Modal (Monochrome Liquid Glass + Conditional VAT >= 5M PDF & Direct Zalo) -->
     <div id="quoteSuccessModal" style="display:none; position:fixed; inset:0; background:rgba(5,5,6,0.72); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); z-index:99999; align-items:center; justify-content:center; padding:20px;">
         <div class="lg-zalo-dialog" style="max-width:480px; padding:28px 24px; text-align:center;">
             <div style="width:58px; height:58px; border-radius:50%; background:#050506; color:#FFFFFF; display:flex; align-items:center; justify-content:center; margin:0 auto 14px auto;">
@@ -1622,10 +1623,10 @@
             </p>
             <div id="modalSummaryBox" style="background:rgba(255,255,255,0.85); border:1px solid rgba(0,0,0,0.1); border-radius:14px; padding:13px; text-align:left; font-size:0.84rem; color:#1C1C1F; margin-bottom:14px; line-height:1.55;"></div>
 
-            <!-- Instant B2B PDF & Shareable Link Actions -->
+            <!-- Conditional PDF & Shareable Link Actions (Only for VAT >= 5,000,000 VND) -->
             <div id="modalDocActions" style="display:none; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px;">
                 <a id="modalPdfLink" href="#" class="btn-lg-black" style="padding:10px 10px; border-radius:12px; font-size:0.82rem; background:#065f46; justify-content:center;">
-                    Tải PDF báo giá
+                    Tải PDF báo giá (VAT)
                 </a>
                 <a id="modalShareLink" href="#" target="_blank" rel="noopener" class="btn-lg-glass" style="padding:10px 10px; border-radius:12px; font-size:0.82rem; justify-content:center;">
                     Xem trang báo giá / QR
@@ -2170,12 +2171,61 @@
             .replace(/'/g, '&#039;');
     }
 
+    const PUBLIC_PDF_MIN_TOTAL = 5000000;
+
+    function isPdfEligibleResult(data) {
+        if (!data || data.is_custom_size) return false;
+        const vatOn = (typeof data.include_vat === 'boolean') ? data.include_vat : Boolean(state.includeVat);
+        return vatOn && Number(data.total_price || 0) >= PUBLIC_PDF_MIN_TOTAL;
+    }
+
+    function updatePdfEligibilityUi(data) {
+        const eligible = isPdfEligibleResult(data);
+        const btnText = document.getElementById('btnSubmitText');
+        const btn = document.getElementById('btnSubmitForm');
+        if (btnText && (!btn || !btn.disabled)) {
+            btnText.textContent = eligible
+                ? 'GỬI YÊU CẦU & TẢI PDF BÁO GIÁ (VAT)'
+                : 'GỬI YÊU CẦU & TƯ VẤN QUA ZALO';
+        }
+        const benefitEl = document.getElementById('ticketPdfBenefit');
+        if (benefitEl) {
+            const sp = benefitEl.querySelector('span');
+            if (sp) {
+                sp.textContent = eligible
+                    ? 'Miễn phí thiết kế demo 2D & xuất file PDF báo giá (VAT)'
+                    : 'Miễn phí thiết kế demo 2D & tư vấn nhanh qua Zalo';
+            }
+        }
+        const hintEl = document.getElementById('vatPdfHintNote');
+        if (hintEl) {
+            if (!state.includeVat) {
+                hintEl.style.display = 'none';
+            } else if (eligible) {
+                hintEl.style.display = 'block';
+                hintEl.style.background = '#ecfdf5';
+                hintEl.style.border = '1px solid #a7f3d0';
+                hintEl.style.color = '#065f46';
+                hintEl.textContent = '✓ Đủ điều kiện xuất file PDF báo giá chính thức (đơn có VAT từ 5.000.000 đ). Bấm gửi để tải ngay!';
+            } else {
+                hintEl.style.display = 'block';
+                hintEl.style.background = '#fffbeb';
+                hintEl.style.border = '1px solid #fde68a';
+                hintEl.style.color = '#92400e';
+                hintEl.textContent = 'Lưu ý: Xuất file PDF báo giá áp dụng cho đơn có hóa đơn VAT từ 5.000.000 đ trở lên. Với đơn dưới 5 triệu, bạn cứ gửi yêu cầu và nhắn Zalo 0343 019 097 để xưởng tư vấn & dựng Demo 2D nhanh nhất!';
+            }
+        }
+    }
+
     window.toggleVatOption = function() {
         state.includeVat = !state.includeVat;
         const card = document.getElementById('vatToggleCard');
         if (card) card.classList.toggle('selected', state.includeVat);
         const vatFields = document.getElementById('vatCompanyFields');
         if (vatFields) vatFields.style.display = state.includeVat ? '' : 'none';
+        if (state.lastResult) {
+            updatePdfEligibilityUi(Object.assign({}, state.lastResult, { include_vat: state.includeVat }));
+        }
         fetchPrice();
     };
 
@@ -2294,6 +2344,8 @@
         const totalEl = document.getElementById('ticketTotal');
         const totalText = data.is_custom_size ? 'Báo giá qua Zalo' : formatVND(data.total_price);
         if (totalEl) totalEl.textContent = totalText;
+
+        updatePdfEligibilityUi(data);
 
         // Render dynamic volume tier savings hint
         const upWrap = document.getElementById('ticketUpsellWrap');
@@ -2839,8 +2891,9 @@
 
         const btn = document.getElementById('btnSubmitForm');
         const btnText = document.getElementById('btnSubmitText');
+        const eligibleNow = isPdfEligibleResult(state.lastResult);
         btn.disabled = true;
-        btnText.textContent = 'Đang tạo báo giá & file PDF...';
+        btnText.textContent = eligibleNow ? 'Đang tạo báo giá & file PDF...' : 'Đang gửi yêu cầu tư vấn...';
 
         const attr = (typeof window.tlxGetAttribution === 'function') ? window.tlxGetAttribution() : {};
         const reqId = 'quote_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
@@ -2877,7 +2930,7 @@
         .then(res => res.json())
         .then(data => {
             btn.disabled = false;
-            btnText.textContent = 'GỬI YÊU CẦU & TẢI PDF BÁO GIÁ';
+            updatePdfEligibilityUi(state.lastResult);
 
             if (data.success && data.quote) {
                 const q = data.quote;
@@ -2891,10 +2944,16 @@
                 const docActions = document.getElementById('modalDocActions');
                 const pdfLink = document.getElementById('modalPdfLink');
                 const shareLink = document.getElementById('modalShareLink');
-                if (docActions && pdfLink && shareLink && data.pdf_url && data.share_url) {
-                    pdfLink.href = data.pdf_url;
-                    shareLink.href = data.share_url;
-                    docActions.style.display = 'grid';
+                if (docActions && pdfLink && shareLink) {
+                    if (data.pdf_url && data.share_url) {
+                        pdfLink.href = data.pdf_url;
+                        shareLink.href = data.share_url;
+                        docActions.style.display = 'grid';
+                    } else {
+                        pdfLink.href = '#';
+                        shareLink.href = '#';
+                        docActions.style.display = 'none';
+                    }
                 }
 
                 const safeCategory = escapeHtml(q.category);
@@ -2943,7 +3002,7 @@
         })
         .catch(err => {
             btn.disabled = false;
-            btnText.textContent = 'GỬI YÊU CẦU & TẢI PDF BÁO GIÁ';
+            updatePdfEligibilityUi(state.lastResult);
             showError('Không thể kết nối máy chủ. Bạn vui lòng bấm chat Zalo trực tiếp để nhận tư vấn nhanh nhất!');
         });
     };

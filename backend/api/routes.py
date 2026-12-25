@@ -168,11 +168,12 @@ def api_submit_quote():
 @api_bp.route('/quote/<quote_id>/pdf', methods=['GET'])
 @rate_limit(limit=25, window_sec=60)
 def api_public_quote_pdf(quote_id):
-    """Public cryptographically signed official Duc Anh PDF quote download for B2B buyers."""
+    """Public cryptographically signed official PDF quote download (VAT orders >= 5,000,000 VND only)."""
     import secrets as _sec
     from flask import Response
     from backend.database import db
     from backend.models import CustomerProfile, Quote
+    from backend.services.data_service import is_public_pdf_eligible
     from backend.services.quote_pdf import generate_quote_pdf_from_model
     from backend.services.telemetry import record_traffic_event
 
@@ -181,6 +182,12 @@ def api_public_quote_pdf(quote_id):
     stored_tok = (getattr(quote, 'share_token', '') or '').strip() if quote else ''
     if not quote or not stored_tok or not tok or not _sec.compare_digest(tok, stored_tok):
         return jsonify({'success': False, 'error': 'Liên kết báo giá không hợp lệ hoặc đã hết hạn.'}), 404
+
+    if not is_public_pdf_eligible(quote.include_vat, quote.total_price):
+        return jsonify({
+            'success': False,
+            'error': 'Xuất file PDF báo giá chỉ áp dụng cho đơn có hóa đơn VAT từ 5.000.000 đ trở lên. Vui lòng nhắn Zalo 0343 019 097 để được tư vấn nhanh.',
+        }), 403
 
     profile = db.session.get(CustomerProfile, quote.phone) if quote.phone else None
     pdf_bytes, filename = generate_quote_pdf_from_model(quote, customer_profile=profile)

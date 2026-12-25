@@ -26,7 +26,7 @@ HOME_FAQS = [
     },
     {
         'q': 'TagLuxe có xuất hóa đơn đỏ VAT (GTGT) và gửi file báo giá PDF cho công ty không?',
-        'a': 'Có. TagLuxe xuất hóa đơn điện tử VAT 8% hợp lệ qua pháp nhân Công ty TNHH Đầu tư & Phát triển Công nghệ Đức Anh, đồng thời cho phép tải ngay file PDF báo giá có đầy đủ thông tin công ty và tài khoản doanh nghiệp ngay sau khi tra giá trên website.',
+        'a': 'Có. TagLuxe hỗ trợ xuất hóa đơn điện tử VAT 8% hợp lệ cho doanh nghiệp, trường học và tổ chức. Với các đơn hàng cần xuất hóa đơn VAT từ 5.000.000 đ trở lên, bạn có thể tải trực tiếp file PDF báo giá chính thức ngay trên website; các đơn thường xưởng tư vấn và gửi Demo 2D trực tiếp qua Zalo 0343 019 097.',
     },
     {
         'q': 'Thẻ nhựa PVC và vỏ đựng thẻ có in theo thiết kế riêng không?',
@@ -40,9 +40,9 @@ LANDING_PAGES = [
         'nav_label': 'Doanh nghiệp & Công ty',
         'badge': 'GIẢI PHÁP DOANH NGHIỆP B2B · XUẤT VAT 8%',
         'title': 'In Dây Đeo Thẻ Nhân Viên Công Ty & Doanh Nghiệp (Có VAT) | TagLuxe',
-        'meta_desc': 'Xưởng in dây đeo thẻ nhân viên công ty lụa satin 2 mặt chuẩn màu thương hiệu. Nhận từ 10 dây, miễn phí demo 2D, tải PDF báo giá ngay, xuất hóa đơn VAT 8%.',
+        'meta_desc': 'Xưởng in dây đeo thẻ nhân viên công ty lụa satin 2 mặt chuẩn màu thương hiệu. Nhận từ 10 dây, miễn phí demo 2D, tư vấn Zalo nhanh, xuất hóa đơn VAT 8%.',
         'h1': 'In Dây Đeo Thẻ Nhân Viên Doanh Nghiệp — Chuẩn Nhận Diện & Xuất Hóa Đơn VAT',
-        'subtitle': 'Giải pháp cho phòng Hành chính – Nhân sự (HR/Admin): dây lụa satin in logo sắc nét 2 mặt, phối khóa an toàn & vỏ đựng thẻ đồng bộ, hỗ trợ file PDF báo giá chính thức và xuất VAT 8% đầy đủ.',
+        'subtitle': 'Giải pháp cho phòng Hành chính – Nhân sự (HR/Admin): dây lụa satin in logo sắc nét 2 mặt, phối khóa an toàn & vỏ đựng thẻ đồng bộ, hỗ trợ xuất hóa đơn VAT 8% và file PDF báo giá cho đơn VAT từ 5 triệu.',
         'calc_cat': 'lanyard',
         'calc_qty': 100,
         'calc_width': '2.0',
@@ -50,7 +50,7 @@ LANDING_PAGES = [
         'pricing_title': 'Bảng giá xưởng in dây đeo thẻ nhân viên doanh nghiệp',
         'highlights': [
             ('Chuẩn màu Brand Guideline', 'In chuyển nhiệt độ phân giải cao, giữ đúng mã màu logo doanh nghiệp ở cả 2 mặt dây, không lem viền chữ nhỏ.'),
-            ('Báo giá PDF & VAT 8% tức thì', 'Tải file báo giá PDF chuẩn pháp nhân Công ty TNHH Đầu tư & Phát triển Công nghệ Đức Anh để trình duyệt nội bộ ngay.'),
+            ('Hóa đơn VAT 8% & PDF cho đơn từ 5tr', 'Hỗ trợ đầy đủ hóa đơn điện tử VAT 8%; đơn có VAT từ 5.000.000 đ được tải file báo giá PDF chính thức ngay trên website để trình duyệt nội bộ.'),
             ('Lưu file in tái bản cho nhân sự mới', 'TagLuxe lưu trữ file thiết kế chuẩn tại xưởng — khi công ty tuyển thêm nhân sự, chỉ cần đặt bổ sung từ 10 sợi với giá ưu đãi.'),
             ('Giao hàng tận văn phòng toàn quốc', 'Hai cơ sở sản xuất & hỗ trợ trực tiếp tại TP.HCM và Hà Nội, miễn phí giao nội thành TP.HCM cho đơn từ 100 dây.'),
         ],
@@ -62,7 +62,7 @@ LANDING_PAGES = [
         ],
         'faqs': [
             {'q': 'Công ty đặt in dây đeo thẻ nhân viên có in tên từng người lên thẻ PVC được không?', 'a': 'Được. TagLuxe hỗ trợ in dữ liệu biến đổi (họ tên, chức danh, mã nhân viên, ảnh chân dung, mã QR/barcode chấm công) trực tiếp lên từng thẻ nhựa PVC 4 lớp.'},
-            {'q': 'Phòng mua hàng cần báo giá PDF có thông tin doanh nghiệp để trình sếp thì làm sao?', 'a': 'Bạn chỉ cần kéo số lượng trên trang Báo giá, tick Xuất hóa đơn VAT để điền tên công ty & email rồi bấm gửi — hệ thống lập tức xuất file PDF báo giá mẫu Công ty Đức Anh (có sẵn VAT 8% và STK doanh nghiệp MB Bank) để bạn tải ngay.'},
+            {'q': 'Phòng mua hàng cần báo giá PDF có thông tin doanh nghiệp để trình sếp thì làm sao?', 'a': 'Với đơn hàng cần xuất hóa đơn VAT từ 5.000.000 đ trở lên, bạn chỉ cần chọn số lượng trên trang Báo giá, tick Xuất hóa đơn VAT để điền tên công ty & email rồi bấm gửi — hệ thống sẽ mở nút tải file PDF báo giá chính thức ngay. Các đơn dưới 5 triệu bạn cứ nhắn trực tiếp Zalo 0343 019 097 để xưởng tư vấn và gửi demo 2D nhanh nhất.'},
             {'q': 'Công ty tuyển thêm 10–15 nhân viên mới có nhận in bổ sung không?', 'a': 'Có. TagLuxe nhận in bổ sung chỉ từ 10 dây, giữ nguyên đúng mã màu và quy cách lô hàng cũ đã lưu tại xưởng.'},
         ],
     },
@@ -149,7 +149,7 @@ LANDING_PAGES = [
         ],
         'faqs': [
             {'q': 'CLB sinh viên chưa biết thiết kế bằng AI/Photoshop có đặt in được không?', 'a': 'Hoàn toàn được. Bạn chỉ cần gửi logo CLB, bảng màu và dòng chữ mong muốn, designer của TagLuxe sẽ dựng mockup 2D miễn phí để ban chủ nhiệm duyệt.'},
-            {'q': 'Nhà trường đặt 1.000 dây đeo thẻ có xuất hóa đơn đỏ và gửi mẫu thực tế không?', 'a': 'Có. Với đơn số lượng lớn cho trường học, TagLuxe cung cấp báo giá PDF chính thức, hóa đơn VAT 8% đầy đủ và hỗ trợ gửi mẫu chất liệu kiểm tra.'},
+            {'q': 'Nhà trường đặt 1.000 dây đeo thẻ có xuất hóa đơn đỏ và gửi mẫu thực tế không?', 'a': 'Có. Với đơn số lượng lớn cho trường học (có VAT từ 5 triệu), TagLuxe cung cấp báo giá PDF chính thức, hóa đơn VAT 8% đầy đủ và hỗ trợ gửi mẫu chất liệu kiểm tra.'},
         ],
     },
     {
@@ -198,7 +198,7 @@ LANDING_PAGES = [
             ('Khóa an toàn Breakaway chuẩn bệnh viện', 'Khóa nhựa sau cổ tự động bật mở khi có lực kéo mạnh, bảo vệ bác sĩ & điều dưỡng trong các tình huống cấp cứu.'),
             ('Bền màu khi vệ sinh sát khuẩn định kỳ', 'Mực chuyển nhiệt thấm sâu vào sợi lụa satin, không bong tróc chữ hay logo khi giặt sạch thường xuyên.'),
             ('Phân loại chức danh rõ ràng', 'Dễ dàng phối màu dây và viền thẻ theo Bác sĩ – Điều dưỡng – Kỹ thuật viên – Thực tập sinh.'),
-            ('Hóa đơn VAT & chứng từ đầy đủ', 'Cung cấp bảng báo giá PDF chính thức, hợp đồng và hóa đơn điện tử VAT 8% cho phòng vật tư / kế toán.'),
+            ('Hóa đơn VAT & chứng từ đầy đủ', 'Hỗ trợ xuất hóa đơn điện tử VAT 8%, hợp đồng và file báo giá PDF chính thức cho đơn VAT từ 5 triệu.'),
         ],
         'specs': [
             'Dây bản 2.0 cm lụa satin + Khóa an toàn sau gáy (+2.500đ/dây) + Móc kim loại bền bỉ.',
@@ -206,7 +206,7 @@ LANDING_PAGES = [
         ],
         'faqs': [
             {'q': 'Bệnh viện cần đặt thêm khóa an toàn sau gáy cho toàn bộ dây có sẵn không?', 'a': 'Có sẵn tại xưởng. Bạn chỉ cần tick chọn phụ kiện "Khóa bảo hiểm (an toàn)" trong bảng tra giá, chi phí chỉ +2.500đ/dây.'},
-            {'q': 'TagLuxe có hỗ trợ hồ sơ báo giá và xuất VAT 8% cho phòng khám/bệnh viện không?', 'a': 'Có đầy đủ báo giá PDF chuẩn Công ty TNHH Đầu tư & Phát triển Công nghệ Đức Anh và hóa đơn GTGT 8%.'},
+            {'q': 'TagLuxe có hỗ trợ hồ sơ báo giá và xuất VAT 8% cho phòng khám/bệnh viện không?', 'a': 'Có. TagLuxe xuất hóa đơn điện tử VAT 8% hợp lệ và cung cấp file PDF báo giá chính thức cho đơn có VAT từ 5.000.000 đ trở lên.'},
         ],
     },
     {
@@ -282,7 +282,7 @@ LANDING_PAGES = [
         'highlights': [
             ('Miễn phí giao nội thành TP.HCM (từ 100 dây)', 'Tiết kiệm thêm chi phí vận chuyển cho các doanh nghiệp, sự kiện tại Quận 1, 3, 4, 7, Bình Thạnh, Phú Nhuận, Tân Bình, Thủ Đức.'),
             ('Hỗ trợ đơn sự kiện gấp trong 24–48h', 'Xưởng vận hành trực tiếp giúp xử lý nhanh các sự kiện tại SECC Quận 7, Gem Center, White Palace, ĐH Quốc Gia TP.HCM.'),
-            ('Giá trực tiếp tại xưởng từ 12.000đ/dây', 'Tra giá công khai minh bạch trên website, xuất báo giá PDF tức thì, có hóa đơn VAT 8%.'),
+            ('Giá trực tiếp tại xưởng từ 12.000đ/dây', 'Tra giá công khai minh bạch trên website, hỗ trợ hóa đơn VAT 8% và file PDF báo giá cho đơn VAT từ 5 triệu.'),
             ('Tư vấn trực tiếp qua Zalo 0343 019 097', 'Lên demo 2D miễn phí ngay trong ngày, chỉnh sửa không giới hạn cho tới khi ưng ý.'),
         ],
         'specs': [
@@ -297,11 +297,11 @@ LANDING_PAGES = [
     {
         'slug': 'in-day-deo-the-ha-noi',
         'nav_label': 'Xưởng in Hà Nội',
-        'badge': 'CƠ SỞ HÀ NỘI · THANH XUÂN · XUẤT VAT ĐỨC ANH',
-        'title': 'In Dây Đeo Thẻ Hà Nội Giá Xưởng — Xuất VAT Công Ty Đức Anh | TagLuxe',
+        'badge': 'CƠ SỞ HÀ NỘI · THANH XUÂN · HỖ TRỢ VAT 8%',
+        'title': 'In Dây Đeo Thẻ Hà Nội Giá Xưởng — Giao Nhanh, Có VAT 8% | TagLuxe',
         'meta_desc': 'Xưởng in dây đeo thẻ tại Hà Nội (51 Ngõ 1 Ngụy Như Kon Tum, Thanh Xuân). In dây satin 2 mặt, thẻ nhựa PVC, vỏ đựng thẻ, nhận từ 10 dây, xuất hóa đơn VAT 8%.',
         'h1': 'Xưởng In Dây Đeo Thẻ Tại Hà Nội — Giao Nhanh Nội Thành & Xuất Hóa Đơn VAT 8%',
-        'subtitle': 'Cơ sở tại Số 51 Ngõ 1 Ngụy Như Kon Tum, Phường Thanh Xuân, Hà Nội (Công ty TNHH Đầu tư & Phát triển Công nghệ Đức Anh) — phục vụ doanh nghiệp, cơ quan, trường đại học và sự kiện khu vực Hà Nội & miền Bắc.',
+        'subtitle': 'Cơ sở tại Số 51 Ngõ 1 Ngụy Như Kon Tum, Phường Thanh Xuân, Hà Nội — phục vụ doanh nghiệp, cơ quan, trường đại học và sự kiện khu vực Hà Nội & miền Bắc.',
         'calc_cat': 'lanyard',
         'calc_qty': 100,
         'calc_width': '2.0',
@@ -309,16 +309,16 @@ LANDING_PAGES = [
         'pricing_title': 'Bảng giá xưởng in dây đeo thẻ tại Hà Nội',
         'highlights': [
             ('Địa chỉ văn phòng & xưởng rõ ràng tại Thanh Xuân', 'Thuận tiện giao nhận nhanh tại Thanh Xuân, Cầu Giấy, Đống Đa, Hoàn Kiếm, Hai Bà Trưng, Nam Từ Liêm, Mỹ Đình.'),
-            ('Pháp nhân Hà Nội xuất VAT & PDF chuẩn', 'Công ty TNHH Đầu tư & Phát triển Công nghệ Đức Anh (MST: 0101547663), đầy đủ hợp đồng, báo giá PDF và hóa đơn điện tử 8%.'),
+            ('Hóa đơn VAT 8% & chứng từ doanh nghiệp', 'Hỗ trợ đầy đủ hóa đơn điện tử VAT 8%, hợp đồng và xuất file PDF báo giá chính thức cho đơn VAT từ 5 triệu.'),
             ('Đầy đủ dây satin, thẻ nhựa PVC & vỏ đựng thẻ', 'Sản xuất đồng bộ tại cùng một xưởng, đảm bảo khớp màu nhận diện và giao hàng đúng hẹn.'),
             ('Giao nhanh các tỉnh miền Bắc', 'Gửi nhà xe/chuyển phát nhanh 1–2 ngày đi Hải Phòng, Bắc Ninh, Quảng Ninh, Vĩnh Phúc, Thái Nguyên, Hưng Yên.'),
         ],
         'specs': [
             'Địa chỉ cơ sở Hà Nội: Số 51, Ngõ 1, Đường Ngụy Như Kon Tum, Phường Thanh Xuân, Thành phố Hà Nội.',
-            'Pháp nhân xuất VAT: Công ty TNHH Đầu tư & Phát triển Công nghệ Đức Anh (MST: 0101547663).',
+            'Hotline / Zalo hỗ trợ: 0343 019 097 (Quốc Huy) · 0355 314 012 (Thanh Thảo).',
         ],
         'faqs': [
-            {'q': 'Doanh nghiệp ở Hà Nội cần hóa đơn đỏ VAT và báo giá gửi kế toán có hỗ trợ không?', 'a': 'Có. Bạn có thể tải trực tiếp file PDF báo giá Công ty Đức Anh ngay trên website sau khi chọn số lượng, và xưởng xuất hóa đơn VAT 8% hợp lệ theo quy định.'},
+            {'q': 'Doanh nghiệp ở Hà Nội cần hóa đơn đỏ VAT và báo giá gửi kế toán có hỗ trợ không?', 'a': 'Có. Với đơn hàng có VAT từ 5.000.000 đ trở lên, bạn có thể tải trực tiếp file PDF báo giá trên website sau khi chọn số lượng; các đơn dưới 5 triệu bạn nhắn Zalo 0343 019 097 để được tư vấn nhanh.'},
             {'q': 'Thời gian giao dây đeo thẻ tại nội thành Hà Nội là bao lâu?', 'a': 'Đơn tiêu chuẩn hoàn thiện sau 2–4 ngày làm việc; sự kiện gấp tại Hà Nội được hỗ trợ đẩy tiến độ nhanh 24–48 giờ.'},
         ],
     },
@@ -481,7 +481,7 @@ GUIDES = [
                     'Bước 2 — Chuẩn bị sẵn file logo nền trong suốt (AI/PDF/PNG): Rút ngắn thời gian lên mockup 2D xuống dưới 30 phút.',
                     'Bước 3 — Phân màu dây ngay từ đầu: BTC màu đậm, VIP màu nổi bật, Khách mời màu thương hiệu để nhân sự an ninh nhận diện trong 1 giây.',
                     'Bước 4 — Đặt đồng bộ cùng 1 xưởng: Đặt dây đeo thẻ, thẻ nhựa PVC và vỏ đựng thẻ tại cùng 1 xưởng để khớp màu nhận diện và không bị lệch ngày giao.',
-                    'Bước 5 — Xuất PDF báo giá trình duyệt ngay: Lấy ngay bảng báo giá PDF mẫu Công ty Đức Anh trên website tagluxe.store để phòng kế toán duyệt cọc trong 15 phút.',
+                    'Bước 5 — Chốt duyệt nhanh qua Zalo hoặc PDF VAT: Nhắn Zalo 0343 019 097 để lên Demo 2D tức thì (đơn có hóa đơn VAT từ 5 triệu có sẵn file báo giá PDF để kế toán duyệt cọc trong 15 phút).',
                 ],
             },
         ],

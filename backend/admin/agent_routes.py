@@ -232,6 +232,55 @@ def admin_ai_company_hunter_refresh_drafts():
     return redirect(url_for('admin.admin_ai_company') + '#leadHunterStudio')
 
 
+@admin_bp.route('/ai-company/hunter/hunt-step', methods=['POST'])
+@login_required
+def admin_ai_company_hunter_hunt_step():
+    from backend.services.lead_hunter import run_live_hunt_step
+
+    if not validate_csrf():
+        return jsonify(success=False, error='Phiên làm việc đã hết hạn. Vui lòng F5 tải lại trang.'), 400
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        data = request.form.to_dict()
+    icp = str(data.get('icp_segment') or 'all').strip()
+    try:
+        target_new = max(1, min(5, int(data.get('target_new', 1))))
+    except (TypeError, ValueError):
+        target_new = 1
+    auto_send = str(data.get('auto_send', '')).lower() in ('1', 'true', 'yes')
+    origin = request.url_root.rstrip('/') if request.url_root.startswith('https://') else 'https://tagluxe.store'
+    actor = f'agent:hunter({session.get("admin_username", "admin")})'
+    res = run_live_hunt_step(
+        icp_filter=icp,
+        target_new=target_new,
+        max_seconds=16,
+        auto_send=auto_send,
+        actor=actor,
+        site_origin=origin,
+    )
+    return jsonify(res), (200 if res.get('success') else 400)
+
+
+@admin_bp.route('/ai-company/hunter/test-email', methods=['POST'])
+@login_required
+def admin_ai_company_hunter_test_email():
+    from backend.services.agent_company import agent_send_test_email
+
+    if not validate_csrf():
+        if request.is_json:
+            return jsonify(success=False, error='Phiên làm việc đã hết hạn.'), 400
+        abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        data = request.form.to_dict()
+    to_email = str(data.get('to_email') or os.environ.get('SMTP_USER') or 'Dhuy5585@gmail.com').strip()
+    res = agent_send_test_email(to_email, actor=session.get('admin_username', 'admin'))
+    if request.is_json:
+        return jsonify(res), (200 if res.get('success') else 400)
+    flash(res.get('message') or res.get('error', 'Không gửi được email test.'), 'success' if res.get('success') else 'error')
+    return redirect(url_for('admin.admin_ai_company') + '#leadHunterStudio')
+
+
 @admin_bp.route('/ai-company/hunter/prospects/<int:prospect_id>/action', methods=['POST'])
 @login_required
 def admin_ai_company_hunter_action(prospect_id):

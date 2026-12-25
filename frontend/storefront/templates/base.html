@@ -15,7 +15,7 @@
 
     <!-- ===== SEO: TITLE & META ===== -->
     <title>{% block title %}TagLuxe - In Dây Đeo Thẻ Theo Yêu Cầu, Thẻ Nhựa PVC &amp; Bao Đựng Thẻ TP.HCM, Hà Nội{% endblock %}</title>
-    <meta name="description" content="{% block meta_desc %}Xưởng in dây đeo thẻ lụa satin theo yêu cầu, thẻ nhựa PVC 4 lớp &amp; vỏ đựng thẻ tại TP.HCM và Hà Nội. Nhận từ 10 dây, miễn phí demo 2D, tải PDF báo giá ngay, Có VAT 8%.{% endblock %}">
+    <meta name="description" content="{% block meta_desc %}Xưởng in dây đeo thẻ lụa satin theo yêu cầu, thẻ nhựa PVC 4 lớp &amp; vỏ đựng thẻ tại TP.HCM và Hà Nội. Nhận từ 10 dây, miễn phí demo 2D, tư vấn Zalo nhanh, Có VAT 8%.{% endblock %}">
     <meta name="keywords" content="in dây đeo thẻ, dây đeo thẻ theo yêu cầu, bảng giá in dây đeo thẻ, in dây đeo thẻ số lượng ít, dây đeo thẻ nhân viên, in thẻ nhựa PVC, bao đựng thẻ, vỏ đựng thẻ, in dây đeo thẻ TP.HCM, in dây đeo thẻ Hà Nội, TagLuxe">
     <meta name="author" content="TagLuxe">
     <meta name="robots" content="{% block robots_meta %}index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1{% endblock %}">
@@ -36,7 +36,7 @@
     <meta property="og:type" content="{% block og_type %}website{% endblock %}">
     <meta property="og:url" content="{% block og_full_url %}{{ site_url }}{% block og_url %}/{% endblock %}{% endblock %}">
     <meta property="og:title" content="{% block og_title %}TagLuxe - In Dây Đeo Thẻ Theo Yêu Cầu, Thẻ PVC &amp; Bao Đựng Thẻ{% endblock %}">
-    <meta property="og:description" content="{% block og_desc %}Đeo nhận diện, tỏa thương hiệu. Nhận in dây đeo thẻ từ 10 dây, miễn phí demo 2D, xuất PDF báo giá &amp; VAT 8%. Zalo: 0343 019 097.{% endblock %}">
+    <meta property="og:description" content="{% block og_desc %}Đeo nhận diện, tỏa thương hiệu. Nhận in dây đeo thẻ từ 10 dây, miễn phí demo 2D, hỗ trợ VAT 8%. Zalo: 0343 019 097.{% endblock %}">
     <meta property="og:image" content="{% block og_image %}{{ site_url }}/static/uploads/media_1786037638569.jpg{% endblock %}">
     <meta property="og:image:alt" content="{% block og_image_alt %}TagLuxe - Xưởng in dây đeo thẻ theo yêu cầu{% endblock %}">
     <meta property="og:locale" content="vi_VN">
@@ -63,7 +63,6 @@
           "@type": "Organization",
           "@id": "{{ site_url }}/#organization",
           "name": "TagLuxe",
-          "legalName": "Công ty TNHH Đầu tư và Phát triển Công nghệ Đức Anh",
           "url": "{{ site_url }}",
           "logo": "{{ site_url }}/static/uploads/media_1786037638569.jpg",
           "telephone": "+84343019097",
@@ -100,7 +99,7 @@
         {
           "@type": "LocalBusiness",
           "@id": "{{ site_url }}/#branch-hn",
-          "name": "TagLuxe Hà Nội — Công ty TNHH Đầu tư & Phát triển Công nghệ Đức Anh",
+          "name": "TagLuxe Hà Nội — Xưởng In Dây Đeo Thẻ & Thẻ PVC",
           "parentOrganization": {"@id": "{{ site_url }}/#organization"},
           "url": "{{ site_url }}/in-day-deo-the-ha-noi",
           "image": "{{ site_url }}/static/uploads/media_1786037638569.jpg",
@@ -336,7 +335,7 @@
                 <a href="/san-pham/day-deo-the"><i data-lucide="tag"></i> Dây đeo thẻ in theo yêu cầu</a>
                 <a href="/san-pham/the-nhua-pvc"><i data-lucide="credit-card"></i> Thẻ nhựa PVC in theo yêu cầu</a>
                 <a href="/san-pham/vo-dung-the"><i data-lucide="archive"></i> Vỏ đựng thẻ (Card holder) in UV</a>
-                <a href="/bao-gia"><i data-lucide="calculator"></i> Bảng tính báo giá &amp; tải PDF</a>
+                <a href="/bao-gia"><i data-lucide="calculator"></i> Bảng tính báo giá nhanh</a>
                 <a href="/tao-mockup-mien-phi"><i data-lucide="palette"></i> Công cụ tạo Mockup 2D miễn phí</a>
                 <a href="/kien-thuc"><i data-lucide="book-open"></i> Cẩm nang in dây đeo &amp; thẻ PVC</a>
                 <a href="/quy-trinh"><i data-lucide="list-checks"></i> Quy trình &amp; Duyệt mẫu</a>
@@ -356,7 +355,7 @@
         </div>
         {% endif %}
         <div class="footer-bottom">
-            <p>&copy; 2026 TagLuxe (Công ty TNHH Đầu tư &amp; Phát triển Công nghệ Đức Anh). Chuyên in dây đeo thẻ theo yêu cầu tại TP.HCM &amp; Hà Nội.
+            <p>&copy; 2026 TagLuxe. Chuyên in dây đeo thẻ theo yêu cầu tại TP.HCM &amp; Hà Nội.
                | <a href="/sitemap.xml" style="color:var(--lg-muted);">Sitemap</a>
                | <a href="/rss.xml" style="color:var(--lg-muted);">RSS</a>
                | <a href="/llms.txt" style="color:var(--lg-muted);">LLMs.txt</a>

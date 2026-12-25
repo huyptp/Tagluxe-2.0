@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 
 {% block title %}Báo Giá #{{ quote.id }} | TagLuxe{% endblock %}
-{% block meta_desc %}Bảng dự toán báo giá #{{ quote.id }} từ TagLuxe — hỗ trợ tải file PDF chính thức mẫu Công ty Đức Anh và đặt cọc sản xuất nhanh.{% endblock %}
+{% block meta_desc %}Bảng dự toán báo giá #{{ quote.id }} từ TagLuxe — tư vấn demo 2D miễn phí qua Zalo và đặt cọc sản xuất nhanh.{% endblock %}
 {% block robots_meta %}noindex, nofollow{% endblock %}
 
 {% block extra_head %}
@@ -30,7 +30,7 @@
   <div class="qs-card">
     <div class="qs-head">
       <div>
-        <span class="qs-badge">BẢNG BÁO GIÁ CHÍNH THỨC · TAGLUXE</span>
+        <span class="qs-badge">BẢNG DỰ TOÁN BÁO GIÁ · TAGLUXE</span>
         <h1>Báo giá #{{ quote.id }}</h1>
         <p style="margin:4px 0 0;color:#475569;font-size:13.5px;">
           Ngày lập: {{ quote.created_at.strftime('%d/%m/%Y %H:%M') if quote.created_at else '—' }} · Hiệu lực đơn giá: <strong>60 ngày</strong>
@@ -76,12 +76,21 @@
     </div>
 
     <div class="qs-actions">
+      {% if pdf_eligible and pdf_url %}
       <a href="{{ pdf_url }}" class="btn-lg-black" style="justify-content:center;padding:13px 16px;border-radius:14px;background:#065f46;font-size:14px;">
-        Tải file PDF báo giá mẫu Đức Anh ↓
+        Tải file PDF báo giá (VAT) ↓
       </a>
       <a href="{{ zalo_url }}" target="_blank" rel="noopener" class="btn-lg-black" style="justify-content:center;padding:13px 16px;border-radius:14px;font-size:14px;">
         Gửi logo qua Zalo duyệt Demo 2D →
       </a>
+      {% else %}
+      <a href="{{ zalo_url }}" target="_blank" rel="noopener" class="btn-lg-black" style="justify-content:center;padding:13px 16px;border-radius:14px;font-size:14px;">
+        Tư vấn Zalo Quốc Huy (0343 019 097) →
+      </a>
+      <a href="{{ zalo_url_2 or 'https://zalo.me/0355314012' }}" target="_blank" rel="noopener" class="btn-lg-glass" style="justify-content:center;padding:13px 16px;border-radius:14px;font-size:14px;">
+        Tư vấn Zalo Thanh Thảo (0355 314 012) →
+      </a>
+      {% endif %}
     </div>
 
     {% if qr_svg_markup and payment %}
@@ -98,7 +107,7 @@
     {% endif %}
 
     <div style="font-size:12.5px;color:#475569;text-align:center;">
-      Pháp nhân xuất hóa đơn VAT: <strong>Công ty TNHH Đầu tư &amp; Phát triển Công nghệ Đức Anh</strong> (MST: 0101547663) ·
+      Hỗ trợ tư vấn trực tiếp qua Zalo <strong>0343 019 097</strong> (Quốc Huy) · <strong>0355 314 012</strong> (Thanh Thảo) ·
       <a href="/bao-gia" style="color:#050506;font-weight:700;text-decoration:underline;">Tính lại số lượng khác →</a>
     </div>
   </div>

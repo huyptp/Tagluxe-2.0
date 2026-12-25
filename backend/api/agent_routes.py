@@ -1,4 +1,5 @@
 """Bearer-authenticated RPC API for TAGLUXE Autonomous Revenue Agents (Antigravity Skills & Triggers)."""
+import os
 from flask import jsonify, request
 from backend.api.routes import api_bp
 from backend.security import rate_limit
@@ -266,6 +267,51 @@ def api_agent_hunter_refresh_drafts():
     origin = request.url_root.rstrip('/') if request.url_root.startswith('https://') else 'https://tagluxe.store'
     res = agent_refresh_unsent_drafts(actor=actor, site_origin=origin)
     return _json_resp(res, 200)
+
+
+@api_bp.route('/agent/hunter/hunt', methods=['POST'])
+@rate_limit(limit=30, window_sec=60)
+def api_agent_hunter_hunt():
+    from backend.services.lead_hunter import run_live_hunt_step
+
+    if not _check_auth():
+        return _unauthorized()
+    data = request.get_json(silent=True) or {}
+    actor = str(data.get('actor') or 'agent:hunter')[:60]
+    icp = str(data.get('icp_segment') or 'all').strip()
+    try:
+        target_new = max(1, min(10, int(data.get('target_new', 1))))
+    except (TypeError, ValueError):
+        target_new = 1
+    try:
+        max_seconds = max(6, min(40, int(data.get('max_seconds', 18))))
+    except (TypeError, ValueError):
+        max_seconds = 18
+    auto_send = bool(data.get('auto_send', False))
+    origin = request.url_root.rstrip('/') if request.url_root.startswith('https://') else 'https://tagluxe.store'
+    res = run_live_hunt_step(
+        icp_filter=icp,
+        target_new=target_new,
+        max_seconds=max_seconds,
+        auto_send=auto_send,
+        actor=actor,
+        site_origin=origin,
+    )
+    return _json_resp(res, 200 if res.get('success') else 400)
+
+
+@api_bp.route('/agent/hunter/test-email', methods=['POST'])
+@rate_limit(limit=15, window_sec=60)
+def api_agent_hunter_test_email():
+    from backend.services.agent_company import agent_send_test_email
+
+    if not _check_auth():
+        return _unauthorized()
+    data = request.get_json(silent=True) or {}
+    to_email = str(data.get('to') or os.environ.get('SMTP_USER') or 'Dhuy5585@gmail.com').strip()
+    res = agent_send_test_email(to_email, actor=str(data.get('actor') or 'agent:test')[:60])
+    return _json_resp(res, 200 if res.get('success') else 400)
+
 
 
 

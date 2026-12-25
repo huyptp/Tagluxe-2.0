@@ -4,7 +4,10 @@ import os
 from backend.database import db
 from backend.models import SiteSetting
 
-SETTINGS = {'demo_images', 'campaign_banner', 'notifications', 'payments', 'followup_reminders', 'agent_company_config'}
+SETTINGS = {
+    'demo_images', 'campaign_banner', 'notifications', 'payments',
+    'followup_reminders', 'agent_company_config', '_hunter_discovery_state',
+}
 
 
 def read_setting(key):
