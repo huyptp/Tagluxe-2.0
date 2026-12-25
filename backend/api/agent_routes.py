@@ -5,6 +5,10 @@ from backend.security import rate_limit
 from backend.services.agent_company import (
     agent_convert_quote_to_order,
     agent_create_quote,
+    agent_ingest_prospects,
+    agent_list_prospects,
+    agent_opt_out_email,
+    agent_update_prospect_status,
     agent_update_quote,
     compute_revenue_briefing,
     preview_smart_quote,
@@ -180,4 +184,62 @@ def api_agent_quote_id_pdf(quote_id):
     resp.headers['Content-Disposition'] = f'attachment; filename="{filename}"'
     resp.headers['Cache-Control'] = 'private, no-store'
     return resp
+
+
+@api_bp.route('/agent/hunter/prospects', methods=['GET', 'POST'])
+@rate_limit(limit=40, window_sec=60)
+def api_agent_hunter_prospects():
+    if not _check_auth():
+        return _unauthorized()
+    if request.method == 'GET':
+        status = request.args.get('status', '').strip()
+        try:
+            limit = max(1, min(100, int(request.args.get('limit', 30))))
+        except (TypeError, ValueError):
+            limit = 30
+        return _json_resp(agent_list_prospects(status=status, limit=limit))
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, (dict, list)):
+        return _json_resp({'success': False, 'error': 'Payload phải là JSON object hoặc mảng prospects.'}, 400)
+    actor = str((data.get('actor') if isinstance(data, dict) else '') or 'agent:hunter')[:60]
+    prospects = data.get('prospects', data) if isinstance(data, dict) else data
+    origin = request.url_root.rstrip('/') if request.url_root.startswith('https://') else 'https://tagluxe.store'
+    res = agent_ingest_prospects(prospects, actor=actor, site_origin=origin)
+    return _json_resp(res, 200 if res.get('success') else 400)
+
+
+@api_bp.route('/agent/hunter/prospects/<int:prospect_id>/sent', methods=['POST'])
+@rate_limit(limit=40, window_sec=60)
+def api_agent_hunter_prospect_sent(prospect_id):
+    if not _check_auth():
+        return _unauthorized()
+    data = request.get_json(silent=True) or {}
+    actor = str(data.get('actor') or 'agent:hunter')[:60]
+    gmail_id = str(data.get('gmail_message_id') or '').strip()
+    res = agent_update_prospect_status(prospect_id, 'mark_sent', gmail_message_id=gmail_id, actor=actor)
+    return _json_resp(res, 200 if res.get('success') else 400)
+
+
+@api_bp.route('/agent/hunter/prospects/<int:prospect_id>/opt-out', methods=['POST'])
+@rate_limit(limit=40, window_sec=60)
+def api_agent_hunter_prospect_opt_out(prospect_id):
+    if not _check_auth():
+        return _unauthorized()
+    data = request.get_json(silent=True) or {}
+    actor = str(data.get('actor') or 'agent:hunter')[:60]
+    res = agent_update_prospect_status(prospect_id, 'opt_out', actor=actor)
+    return _json_resp(res, 200 if res.get('success') else 400)
+
+
+@api_bp.route('/agent/hunter/opt-out', methods=['POST'])
+@rate_limit(limit=40, window_sec=60)
+def api_agent_hunter_opt_out_email():
+    if not _check_auth():
+        return _unauthorized()
+    data = request.get_json(silent=True) or {}
+    actor = str(data.get('actor') or 'agent:hunter')[:60]
+    res = agent_opt_out_email(str(data.get('email') or ''), actor=actor)
+    return _json_resp(res, 200 if res.get('success') else 400)
+
 

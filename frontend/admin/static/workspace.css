@@ -4821,10 +4821,10 @@ body.admin-auth :focus-visible {
   color: #FFFFFF;
 }
 
-/* 4-Department Org Chart */
+/* 5-Department Org Chart */
 .admin-app .ai-org-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
   margin-bottom: 18px;
 }
@@ -4836,12 +4836,19 @@ body.admin-auth :focus-visible {
   gap: 12px;
   padding: 18px;
   margin: 0;
+  min-width: 0;
 }
 
 .admin-app .ai-agent-head {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+}
+
+.admin-app .ai-agent-head > div {
+  min-width: 0;
+  flex: 1;
 }
 
 .admin-app .ai-agent-head h3 {
@@ -4854,7 +4861,8 @@ body.admin-auth :focus-visible {
 
 .admin-app .ai-agent-head code {
   display: inline-block;
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-size: 10.5px;
   padding: 2px 6px;
   border-radius: 6px;
@@ -4884,6 +4892,11 @@ body.admin-auth :focus-visible {
   color: #92400E;
 }
 
+.admin-app .ai-agent-icon.is-hunter {
+  background: linear-gradient(135deg, #FFE4E6 0%, #FECDD3 100%);
+  color: #9F1239;
+}
+
 .admin-app .ai-agent-icon.is-sales {
   background: linear-gradient(135deg, #D1FAE5 0%, #A7F3D0 100%);
   color: #065F46;
@@ -4897,6 +4910,35 @@ body.admin-auth :focus-visible {
 .admin-app .ai-agent-icon.is-ops {
   background: linear-gradient(135deg, #EDE9FE 0%, #DDD6FE 100%);
   color: #5B21B6;
+}
+
+.admin-app .ai-hunter-mail-details {
+  max-width: 340px;
+}
+
+.admin-app .ai-hunter-mail-details summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ad-ink);
+  user-select: none;
+}
+
+.admin-app .ai-hunter-mail-box {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid var(--ad-border-inner);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  box-sizing: border-box;
+  max-width: 100%;
+  max-height: 220px;
+  overflow-y: auto;
 }
 
 .admin-app .ai-agent-desc {

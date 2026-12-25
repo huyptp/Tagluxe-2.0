@@ -1,6 +1,6 @@
 import re
 
-ALLOWED_CATEGORIES = {'lanyard', 'pvc', 'pvc_5.4x8.6', 'pvc_7x11', 'pvc_9x12', 'holder', 'vo', 'combo'}
+ALLOWED_CATEGORIES = {'lanyard', 'pvc', 'pvc_5.4x8.6', 'pvc_7x11', 'pvc_9x12', 'holder', 'vo'}
 ALLOWED_FINISHES = {'matte', 'textured', 'glossy'}
 ALLOWED_ORIENTATIONS = {'vertical', 'horizontal'}
 ALLOWED_HOLE_TYPES = {'none', 'round', 'capsule'}
@@ -198,13 +198,11 @@ def _normalize_demo_category(raw_cat: str) -> str:
     if val in ALLOWED_CATEGORIES:
         return val
     low = val.lower()
-    if 'combo' in low or ('+' in low and ('dây' in low or 'thẻ' in low or 'vỏ' in low)):
-        return 'combo'
     if 'pvc' in low or 'thẻ nhựa' in low or 'the nhua' in low:
         return 'pvc'
     if 'vỏ' in low or 'vo ' in low or 'bao đựng' in low or 'holder' in low or 'silicon' in low or 'abs' in low:
         return 'holder'
-    if 'dây' in low or 'lanyard' in low:
+    if 'dây' in low or 'lanyard' in low or 'combo' in low:
         return 'lanyard'
     return ''
 

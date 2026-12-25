@@ -344,6 +344,39 @@ def run_migrations(app, db):
                     ),
                 ]
             ),
+            (
+                "v013_add_outbound_prospects",
+                [
+                    (
+                        "outbound_prospects",
+                        None,
+                        f"""
+                        CREATE TABLE IF NOT EXISTS outbound_prospects (
+                            id {sync_task_pk},
+                            source_platform VARCHAR(40) DEFAULT 'agent_reach' NOT NULL,
+                            source_url VARCHAR(500) DEFAULT '' NOT NULL,
+                            company_or_org VARCHAR(180) NOT NULL,
+                            contact_name VARCHAR(120) DEFAULT '' NOT NULL,
+                            email VARCHAR(254) NOT NULL UNIQUE,
+                            phone VARCHAR(30) DEFAULT '' NOT NULL,
+                            icp_segment VARCHAR(40) DEFAULT 'su_kien' NOT NULL,
+                            signal_summary TEXT DEFAULT '' NOT NULL,
+                            recommended_product VARCHAR(30) DEFAULT 'lanyard' NOT NULL,
+                            estimated_qty INTEGER DEFAULT 100 NOT NULL,
+                            estimated_value INTEGER DEFAULT 0 NOT NULL,
+                            email_subject VARCHAR(255) DEFAULT '' NOT NULL,
+                            email_body TEXT DEFAULT '' NOT NULL,
+                            status VARCHAR(30) DEFAULT 'pending_approval' NOT NULL,
+                            gmail_message_id VARCHAR(120) DEFAULT '' NOT NULL,
+                            sent_at {dt_type},
+                            created_at {dt_type} DEFAULT CURRENT_TIMESTAMP NOT NULL,
+                            updated_at {dt_type} DEFAULT CURRENT_TIMESTAMP NOT NULL,
+                            created_by VARCHAR(80) DEFAULT 'agent:hunter' NOT NULL
+                        )
+                        """
+                    ),
+                ]
+            ),
         ]
 
         for version, tasks in migrations:

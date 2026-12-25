@@ -1,12 +1,12 @@
 {% extends 'base.html' %}
 
-{% block title %}{% if page_title %}{{ page_title }} | TagLuxe{% else %}TagLuxe - In Dây Đeo Thẻ Theo Yêu Cầu, Thẻ Nhựa PVC &amp; Bao Đựng Thẻ TP.HCM, Hà Nội{% endif %}{% endblock %}
-{% block meta_desc %}{% if page_description %}{{ page_description }}{% else %}Xưởng in dây đeo thẻ lụa satin theo yêu cầu, thẻ nhựa PVC 4 lớp, bao đựng thẻ &amp; Combo trọn bộ tại TP.HCM và Hà Nội. Nhận từ 10 dây, miễn phí demo 2D, tải PDF báo giá ngay, Có VAT 8%.{% endif %}{% endblock %}
+{% block title %}{% if page_title %}{{ page_title }} | TagLuxe{% else %}TagLuxe - In Dây Đeo Thẻ Theo Yêu Cầu, Thẻ Nhựa PVC &amp; Vỏ Đựng Thẻ TP.HCM, Hà Nội{% endif %}{% endblock %}
+{% block meta_desc %}{% if page_description %}{{ page_description }}{% else %}Xưởng in dây đeo thẻ lụa satin theo yêu cầu, thẻ nhựa PVC 4 lớp &amp; vỏ đựng thẻ tại TP.HCM và Hà Nội. Nhận từ 10 dây, miễn phí demo 2D, tải PDF báo giá ngay, Có VAT 8%.{% endif %}{% endblock %}
 
 {% block canonical_path %}{{ page_path }}{% endblock %}
 {% block og_url %}{{ page_path }}{% endblock %}
-{% block og_title %}{{ page_title or 'TagLuxe — In Dây Đeo Thẻ Theo Yêu Cầu, Thẻ PVC & Bao Đựng Thẻ' }}{% endblock %}
-{% block og_desc %}{{ page_description or 'Dây đeo thẻ lụa satin, thẻ nhựa PVC 4 lớp, bao đựng thẻ & Combo trọn bộ in theo yêu cầu từ 10 dây. Có VAT 8%.' }}{% endblock %}
+{% block og_title %}{{ page_title or 'TagLuxe — In Dây Đeo Thẻ Theo Yêu Cầu, Thẻ PVC & Vỏ Đựng Thẻ' }}{% endblock %}
+{% block og_desc %}{{ page_description or 'Dây đeo thẻ lụa satin, thẻ nhựa PVC 4 lớp & vỏ đựng thẻ in theo yêu cầu từ 10 dây. Có VAT 8%.' }}{% endblock %}
 {% block preload_image %}
 {% if page_section == 'home' and hero_images %}
 <link rel="preload" as="image"
@@ -561,12 +561,11 @@
                 <p class="lg-sec-sub">Đơn giá đồng bộ trực tiếp từ hệ thống xưởng TagLuxe (chưa gồm VAT 8%). Bấm <strong>Tính nhanh</strong> ở bất kỳ mốc nào để áp dụng ngay lên bảng tính &amp; xuất PDF Đức Anh.</p>
             </div>
         </div>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap:18px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap:18px;">
             {% set table_specs = [
                 ('Dây đeo thẻ Lụa Satin 2.0cm', 'lanyard', 'lanyard', 'dây', pricing_tables.get('lanyard', [])),
-                ('Combo Trọn Bộ (Dây + PVC + Bao thẻ)', 'combo', 'combo', 'bộ', pricing_tables.get('combo', [])),
                 ('Thẻ nhựa PVC 4 lớp (5.4 × 8.6cm)', 'pvc', 'pvc_5.4x8.6', 'thẻ', pricing_tables.get('pvc_5.4x8.6', [])),
-                ('Bao đựng thẻ ABS In UV theo logo', 'holder', 'holder', 'cái', pricing_tables.get('holder', []))
+                ('Vỏ / Bao đựng thẻ ABS In UV', 'holder', 'holder', 'cái', pricing_tables.get('holder', []))
             ] %}
             {% for tbl_title, calc_cat, tbl_key, unit_lbl, rows in table_specs %}
             {% if rows %}
@@ -735,15 +734,14 @@
                     <div class="lg-field">
                         <label for="cCat">Sản phẩm quan tâm</label>
                         <select id="cCat" name="product_category">
-                            <option value="combo">Combo Dây đeo thẻ + Thẻ PVC + Vỏ đựng (Tiết kiệm)</option>
                             <option value="lanyard">Dây đeo thẻ in chuyển nhiệt</option>
                             <option value="pvc">Thẻ nhựa PVC 4 lớp</option>
-                            <option value="holder">Bao / Vỏ đựng thẻ ABS &amp; Silicon</option>
+                            <option value="holder">Vỏ / Bao đựng thẻ ABS &amp; Silicon</option>
                         </select>
                     </div>
                     <div class="lg-field">
                         <label for="cQty">Số lượng dự kiến</label>
-                        <input id="cQty" name="quantity_range" type="text" placeholder="VD: 100 bộ">
+                        <input id="cQty" name="quantity_range" type="text" placeholder="VD: 100 sợi">
                     </div>
                 </div>
 
@@ -803,7 +801,7 @@ window.toggleLgFaq = function(btn) {
                 phone: (document.getElementById('cPhone') || {}).value || '',
                 email: (document.getElementById('cEmail') || {}).value || '',
                 company: (document.getElementById('cCompany') || {}).value || '',
-                product_category: (document.getElementById('cCat') || {}).value || 'combo',
+                product_category: (document.getElementById('cCat') || {}).value || 'lanyard',
                 quantity_range: (document.getElementById('cQty') || {}).value || '50',
                 notes: (document.getElementById('cNotes') || {}).value || '',
                 utm_source: attr.utm_source || '',

@@ -26,23 +26,23 @@ INDEXNOW_KEY = 'tagluxe-indexnow-2026'
 PAGES = {
     'products': (
         '/san-pham',
-        'Sản Phẩm In Dây Đeo Thẻ, Thẻ Nhựa PVC & Bao Đựng Thẻ',
-        'Khám phá dây đeo thẻ lụa satin, thẻ nhựa PVC 4 lớp, bao đựng thẻ ABS/Silicon & Combo trọn bộ in theo yêu cầu tại TagLuxe. Nhận từ 10 dây, có VAT 8%.',
+        'Sản Phẩm In Dây Đeo Thẻ, Thẻ Nhựa PVC & Vỏ Đựng Thẻ',
+        'Khám phá dây đeo thẻ lụa satin, thẻ nhựa PVC 4 lớp & vỏ đựng thẻ ABS/Silicon in theo yêu cầu tại TagLuxe. Nhận từ 10 dây, có VAT 8%.',
     ),
     'calculator': (
         '/bao-gia',
-        'Bảng Giá In Dây Đeo Thẻ, Thẻ Nhựa PVC & Combo Trọn Bộ 2026',
-        'Tra giá xưởng tức thì cho dây đeo thẻ (từ 12.000đ), thẻ nhựa PVC (từ 6.000đ), bao đựng thẻ & Combo trọn bộ. Tải ngay file PDF báo giá Công ty Đức Anh.',
+        'Bảng Giá In Dây Đeo Thẻ, Thẻ Nhựa PVC & Vỏ Đựng Thẻ 2026',
+        'Tra giá xưởng tức thì cho dây đeo thẻ (từ 12.000đ), thẻ nhựa PVC (từ 6.000đ) & vỏ đựng thẻ (từ 3.000đ). Tải ngay file PDF báo giá Công ty Đức Anh.',
     ),
     'process': (
         '/quy-trinh',
         'Quy Trình Đặt In Dây Đeo Thẻ & Duyệt Demo 2D Miễn Phí',
-        'Quy trình 4 bước đặt in dây đeo thẻ, thẻ PVC & bao đựng thẻ tại TagLuxe: gửi logo, lên demo 2D miễn phí, sản xuất 2–4 ngày, giao hàng toàn quốc.',
+        'Quy trình 4 bước đặt in dây đeo thẻ, thẻ PVC & vỏ đựng thẻ tại TagLuxe: gửi logo, lên demo 2D miễn phí, sản xuất 2–4 ngày, giao hàng toàn quốc.',
     ),
     'faq': (
         '/cau-hoi-thuong-gap',
         'Câu Hỏi Thường Gặp Khi Đặt In Dây Đeo Thẻ & Thẻ Nhân Viên',
-        'Giải đáp chi tiết số lượng tối thiểu từ 10 dây, miễn phí demo 2D, thời gian sản xuất gấp 24–48h, hóa đơn VAT 8% và bảng giá Combo tại TagLuxe.',
+        'Giải đáp chi tiết số lượng tối thiểu từ 10 dây, miễn phí demo 2D, thời gian sản xuất gấp 24–48h, bảng giá bậc xưởng và hóa đơn VAT 8% tại TagLuxe.',
     ),
     'contact': (
         '/lien-he',
@@ -334,9 +334,8 @@ def llms_txt():
         '',
         '## Sản phẩm & Bảng giá xưởng tham khảo (VNĐ)',
         '- Dây đeo thẻ lụa satin in chuyển nhiệt 2 mặt (từ 10 sợi): 12.000đ – 28.000đ/sợi',
-        '- Combo Trọn Bộ (Dây + Thẻ nhựa PVC + Bao thẻ, từ 10 bộ): 19.000đ – 48.000đ/bộ (tiết kiệm 15–22%)',
         '- Thẻ nhựa PVC 4 lớp 0.76mm (5.4×8.6 / 7×11 / 9×12 cm, từ 10 thẻ): 6.000đ – 23.500đ/thẻ',
-        '- Bao / Vỏ đựng thẻ: Silicon từ 3.000đ, ABS trơn 7.000đ, ABS in UV từ 20.000đ – 35.000đ/cái',
+        '- Vỏ / Bao đựng thẻ: Silicon từ 3.000đ, ABS trơn 7.000đ, ABS in UV từ 20.000đ – 35.000đ/cái',
         '- Thiết kế Demo 2D miễn phí trước khi sản xuất · Giao hàng toàn quốc 2–4 ngày (hỗ trợ gấp 24–48h).',
         '',
         '## Công cụ & Trang chính',

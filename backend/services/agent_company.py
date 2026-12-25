@@ -1,7 +1,8 @@
-"""TAGLUXE AI Revenue Company Engine — Hybrid Gemini API + Rule Playbook, Auto-Quote, Upsell, CSKH & Margin Ops."""
+"""TAGLUXE AI Revenue Company Engine — Hybrid Gemini API + Rule Playbook, Auto-Quote, Lead Hunter, CSKH & Margin Ops."""
 import json
 import logging
 import os
+import re
 import secrets
 import uuid
 from datetime import timedelta
@@ -14,6 +15,7 @@ from backend.models import (
     AuditLog,
     CustomerOrder,
     CustomerProfile,
+    OutboundProspect,
     PriceTier,
     Quote,
     QuoteAdminState,
@@ -53,6 +55,9 @@ DEFAULT_COMPANY_CONFIG = {
     'auto_update_status': True,
     'auto_recalc_batches': True,
     'auto_send_email': True,
+    'auto_hunt_prospects': True,
+    'require_outreach_approval': True,
+    'max_daily_outreach_emails': 15,
     'gemini_model': 'gemini-2.5-flash',
 }
 
@@ -60,15 +65,22 @@ AGENT_ROLES = {
     'ceo': {
         'name': 'CEO · Giám đốc Doanh thu',
         'short': 'CEO Doanh thu',
-        'mission': 'Giữ mục tiêu tối thượng là doanh thu, theo dõi tỷ lệ chốt đơn, duyệt ngoại lệ và điều phối toàn bộ phòng ban AI.',
-        'authority': 'Toàn quyền tổng hợp số liệu, lập mục tiêu ngày/tuần và điều phối Sale · CSKH · Xưởng.',
+        'mission': 'Giữ mục tiêu tối thượng là doanh thu, theo dõi tỷ lệ chốt đơn, duyệt ngoại lệ và điều phối toàn bộ 5 phòng ban AI.',
+        'authority': 'Toàn quyền tổng hợp số liệu, lập mục tiêu ngày/tuần và điều phối Săn khách · Sale · CSKH · Xưởng.',
         'skill': 'tagluxe-ceo-revenue',
+    },
+    'hunter': {
+        'name': 'Chuyên viên Săn Khách (Agent Reach)',
+        'short': 'Săn khách MXH',
+        'mission': 'Dùng Agent Reach quét mạng xã hội & web tìm sự kiện, doanh nghiệp, trường học đang có nhu cầu in dây đeo thẻ / thẻ PVC / vỏ thẻ, lọc email công khai và chào hàng chuẩn B2B.',
+        'authority': 'Tự thu thập khách tiềm năng công khai, chống trùng CRM, soạn email cá nhân hóa & gửi qua Gmail theo hạn mức ngày sau duyệt 1 chạm.',
+        'skill': 'tagluxe-lead-hunter',
     },
     'sales': {
         'name': 'Trưởng phòng Sale & Tạo Báo Giá',
         'short': 'Sale & Báo giá',
-        'mission': 'Chấm điểm lead nóng, tự tạo báo giá chuẩn theo bảng giá thật kèm gói Upsell Combo/SL và gửi kịch bản chốt đơn Zalo/Email.',
-        'authority': 'Tự tạo báo giá, tự gợi ý Combo Upsell, tự nâng trạng thái tư vấn & gửi email trong ngưỡng an toàn.',
+        'mission': 'Chấm điểm lead nóng, tự tạo báo giá chuẩn theo bảng giá thật kèm gợi ý bậc số lượng tiết kiệm và gửi kịch bản chốt đơn Zalo/Email.',
+        'authority': 'Tự tạo báo giá, tự gợi ý bậc số lượng tối ưu, tự nâng trạng thái tư vấn & gửi email trong ngưỡng an toàn.',
         'skill': 'tagluxe-sales-closer',
     },
     'cskh': {
@@ -129,8 +141,17 @@ def save_company_config(data: dict) -> dict:
     _int_val('max_auto_order_value', 500_000, 1_000_000_000)
     _int_val('max_auto_discount_pct', 0, 30)
     _int_val('min_gross_margin_pct', 5, 80)
+    _int_val('max_daily_outreach_emails', 1, 100)
 
-    for bkey in ('company_enabled', 'auto_create_quotes', 'auto_update_status', 'auto_recalc_batches', 'auto_send_email'):
+    for bkey in (
+        'company_enabled',
+        'auto_create_quotes',
+        'auto_update_status',
+        'auto_recalc_batches',
+        'auto_send_email',
+        'auto_hunt_prospects',
+        'require_outreach_approval',
+    ):
         if bkey in data:
             v = data.get(bkey)
             cur[bkey] = (v is True or str(v).lower() in ('1', 'true', 'on', 'yes'))
@@ -272,8 +293,6 @@ def _next_volume_tier(category_key: str, current_qty: int):
 
 def _normalize_category_key(raw: str) -> str:
     low = (raw or 'lanyard').strip().lower()
-    if 'combo' in low:
-        return 'combo'
     if 'pvc' in low or 'thẻ nhựa' in low or 'the nhua' in low:
         return 'pvc'
     if 'holder' in low or 'vỏ' in low or 'vo' in low or 'bao' in low:
@@ -446,22 +465,8 @@ def preview_smart_quote(params: dict) -> dict:
     est_profit = revenue_ex_vat - est_cost_total
     est_margin_pct = round((est_profit / revenue_ex_vat) * 100, 1) if revenue_ex_vat > 0 else 0.0
 
-    # Revenue-Lifting Upsells
+    # Volume tier upsell
     upsells = []
-    if cat_key in ('lanyard', 'holder', 'pvc'):
-        combo_p = calculate_product_price(category='combo', quantity=qty, width=width, include_vat=include_vat)
-        if combo_p.get('total_price', 0) > final_total:
-            extra_rev = combo_p['total_price'] - final_total
-            upsells.append({
-                'kind': 'combo_upsell',
-                'title': f'Gói Combo đồng bộ ({qty} bộ dây + thẻ/bao)',
-                'quantity': qty,
-                'unit_price': combo_p['unit_price'],
-                'total_price': combo_p['total_price'],
-                'revenue_lift': extra_rev,
-                'pitch': f'Đồng bộ cả bộ sự kiện, tăng trải nghiệm chuyên nghiệp (tăng doanh thu +{_fmt_vnd(extra_rev)})',
-            })
-
     next_tier = _next_volume_tier(cat_key, qty)
     if next_tier and next_tier.min_qty <= int(qty * 2.2) + 20:
         up_qty = int(next_tier.min_qty)
@@ -1035,6 +1040,21 @@ def compute_revenue_briefing() -> dict:
     from backend.services.telemetry import get_traffic_funnel_summary
     traffic_funnel = get_traffic_funnel_summary(days=7)
 
+    # 6. Outbound Lead Hunter (Agent Reach + Email Outreach)
+    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    hunter_total = OutboundProspect.query.count()
+    hunter_pending = OutboundProspect.query.filter_by(status='pending_approval').count()
+    hunter_approved = OutboundProspect.query.filter_by(status='approved').count()
+    hunter_sent_total = OutboundProspect.query.filter(OutboundProspect.status.in_(('sent', 'replied'))).count()
+    hunter_replied = OutboundProspect.query.filter_by(status='replied').count()
+    hunter_opted_out = OutboundProspect.query.filter_by(status='opted_out').count()
+    hunter_sent_today = OutboundProspect.query.filter(
+        OutboundProspect.sent_at.isnot(None),
+        OutboundProspect.sent_at >= today_start,
+    ).count()
+    recent_prospects = OutboundProspect.query.order_by(OutboundProspect.created_at.desc()).limit(25).all()
+    daily_limit = max(1, int(cfg.get('max_daily_outreach_emails', 15)))
+
     return {
         'generated_at': now.strftime('%d/%m/%Y %H:%M:%S'),
         'month': ym_str,
@@ -1058,6 +1078,18 @@ def compute_revenue_briefing() -> dict:
             'pending_approvals_count': pending_approvals_count,
         },
         'traffic_funnel': traffic_funnel,
+        'outbound_hunter': {
+            'total_prospects': hunter_total,
+            'pending_approval': hunter_pending,
+            'approved_ready': hunter_approved,
+            'sent_today': hunter_sent_today,
+            'sent_total': hunter_sent_total,
+            'replied_total': hunter_replied,
+            'opted_out_total': hunter_opted_out,
+            'daily_limit': daily_limit,
+            'remaining_today': max(0, daily_limit - hunter_sent_today),
+            'recent_prospects': [p.to_dict() for p in recent_prospects],
+        },
         'hot_leads': scored_leads[:12],
         'closed_unconverted_quotes': closed_unconverted_quotes[:10],
         'due_followups': due_followups,
@@ -1468,6 +1500,11 @@ def resolve_agent_action(action_id: int, decision: str, actor: str = 'admin') ->
         rec.status = 'rejected'
         rec.resolved_at = now
         rec.resolved_by = actor
+        if rec.action_type == 'outbound_email' and rec.target_id.isdigit():
+            prospect = db.session.get(OutboundProspect, int(rec.target_id))
+            if prospect and prospect.status == 'pending_approval':
+                prospect.status = 'rejected'
+                prospect.updated_at = now
         db.session.commit()
         return {'success': True, 'status': 'rejected', 'message': f'Đã từ chối đề xuất #{action_id}.'}
 
@@ -1493,8 +1530,470 @@ def resolve_agent_action(action_id: int, decision: str, actor: str = 'admin') ->
         db.session.commit()
         return {'success': True, 'status': 'approved', 'message': f'Đã duyệt chăm sóc lead VIP #{rec.target_id}.'}
 
+    if rec.action_type == 'outbound_email' and rec.target_id.isdigit():
+        prospect = db.session.get(OutboundProspect, int(rec.target_id))
+        if prospect and prospect.status == 'pending_approval':
+            prospect.status = 'approved'
+            prospect.updated_at = now
+        rec.status = 'approved'
+        rec.resolved_at = now
+        rec.resolved_by = actor
+        db.session.commit()
+        target_email = prospect.email if prospect else rec.target_id
+        return {'success': True, 'status': 'approved', 'message': f'Đã duyệt gửi email chào hàng tới {target_email} (sẵn sàng gửi qua Gmail).'}
+
     rec.status = 'approved'
     rec.resolved_at = now
     rec.resolved_by = actor
     db.session.commit()
     return {'success': True, 'status': 'approved', 'message': f'Đã duyệt đề xuất #{action_id}.'}
+
+
+# ---------------------------------------------------------------------------
+# Employee #5: Social Lead Hunter (Agent Reach -> Dedup -> B2B Email Outreach)
+# ---------------------------------------------------------------------------
+
+_OUTREACH_EMAIL_RE = re.compile(r'^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$')
+_BLOCKED_LOCAL_PREFIXES = (
+    'noreply', 'no-reply', 'donotreply', 'do-not-reply',
+    'mailer-daemon', 'postmaster', 'bounce', 'notifications',
+)
+_ALLOWED_PLATFORMS = {
+    'facebook', 'linkedin', 'instagram', 'twitter', 'tiktok',
+    'youtube', 'reddit', 'github', 'web', 'agent_reach', 'manual',
+}
+_ICP_LABELS = {
+    'su_kien': 'Sự kiện / Hội thảo',
+    'doanh_nghiep': 'Doanh nghiệp / Văn phòng',
+    'truong_hoc': 'Trường học / Đại học',
+    'benh_vien': 'Bệnh viện / Phòng khám',
+    'clb_fandom': 'CLB / Cộng đồng',
+}
+_HUNTER_PRODUCT_NAMES = {
+    'lanyard': 'Dây đeo thẻ lụa satin in chuyển nhiệt 2 mặt',
+    'pvc': 'Thẻ nhựa PVC 4 lớp chuẩn ISO 7810',
+    'holder': 'Vỏ / Bao đựng thẻ ABS in UV logo',
+}
+_OPTOUT_FOOTER = (
+    'Lưu ý: Nếu đơn vị hiện chưa có nhu cầu, anh/chị chỉ cần phản hồi "Không nhận tin" — '
+    'TAGLUXE sẽ ngừng liên hệ ngay lập tức.'
+)
+
+
+def _validate_outreach_email(raw_email: str) -> str:
+    email = str(raw_email or '').strip().lower()
+    if not email or len(email) > 254 or not _OUTREACH_EMAIL_RE.match(email):
+        return ''
+    local_part = email.split('@', 1)[0]
+    if any(local_part == p or local_part.startswith(p + '+') or local_part.startswith(p + '.') for p in _BLOCKED_LOCAL_PREFIXES):
+        return ''
+    return email
+
+
+def _normalize_hunter_product(raw_cat: str) -> str:
+    val = str(raw_cat or '').strip().lower()
+    if val in ('pvc', 'the', 'thẻ', 'the_nhua', 'card'):
+        return 'pvc'
+    if val in ('holder', 'vo', 'vỏ', 'bao', 'card_holder'):
+        return 'holder'
+    return 'lanyard'
+
+
+def build_outreach_email(prospect: dict, cfg: dict = None, site_origin: str = 'https://tagluxe.store') -> dict:
+    """Drafts a concise, respectful Vietnamese B2B cold outreach email tied to real TAGLUXE pricing & UTM links."""
+    cfg = cfg or get_company_config()
+    origin = (site_origin or 'https://tagluxe.store').rstrip('/')
+    company = str(prospect.get('company_or_org') or 'Quý Đơn Vị').strip()[:180]
+    contact = str(prospect.get('contact_name') or '').strip()[:120]
+    icp = str(prospect.get('icp_segment') or 'su_kien').strip().lower()
+    if icp not in _ICP_LABELS:
+        icp = 'su_kien'
+    cat = _normalize_hunter_product(prospect.get('recommended_product'))
+    try:
+        qty = max(10, min(100_000, int(prospect.get('estimated_qty') or 100)))
+    except (TypeError, ValueError):
+        qty = 100
+    signal = str(prospect.get('signal_summary') or '').strip()[:400]
+
+    pricing = calculate_product_price(category=cat, quantity=qty, width='2.0', include_vat=False)
+    unit_price = int(pricing.get('unit_price') or 0)
+    total_price = int(pricing.get('total_price') or (unit_price * qty))
+    prod_name = _HUNTER_PRODUCT_NAMES[cat]
+
+    mockup_url = f'{origin}/tao-mockup-mien-phi?utm_source=email_outreach&utm_medium=agent_reach&utm_campaign={icp}'
+    quote_url = f'{origin}/bao-gia?cat={cat}&qty={qty}&utm_source=email_outreach&utm_medium=agent_reach&utm_campaign={icp}'
+
+    greeting = f'Kính gửi {contact} — {company},' if contact else f'Kính gửi Anh/Chị phụ trách tại {company},'
+    context_line = (
+        f'Em theo dõi thông tin hoạt động của đơn vị ({signal}) và xin phép gửi lời chào từ xưởng in TAGLUXE.'
+        if signal
+        else f'Em xin phép gửi lời chào từ xưởng in TAGLUXE — đơn vị sản xuất trực tiếp dây đeo thẻ, thẻ nhựa PVC và vỏ đựng thẻ cho doanh nghiệp & sự kiện.'
+    )
+
+    if icp == 'su_kien':
+        subject = f'[{company}] Gợi ý {prod_name} in logo gấp 2–4 ngày — TAGLUXE'
+        hook = 'Với các chương trình hội thảo / sự kiện có đông khách mời và BTC, TAGLUXE hỗ trợ dựng mockup 2D miễn phí trong 30 phút và in gấp giao tận nơi trong 2–4 ngày.'
+    elif icp == 'truong_hoc':
+        subject = f'[{company}] Báo giá xưởng {prod_name} cho sinh viên / sự kiện trường — TAGLUXE'
+        hook = 'Xưởng TAGLUXE nhận in từ 10 cái đến hàng nghìn cái, màu sắc chuẩn nhận diện trường/CLB và xuất đủ hóa đơn VAT 8%.'
+    elif icp == 'benh_vien':
+        subject = f'[{company}] Giải pháp {prod_name} bền màu, xuất VAT 8% — TAGLUXE'
+        hook = 'Dây lụa satin mịn không xù lông & thẻ nhựa PVC 4 lớp chống nước 100%, phù hợp môi trường bệnh viện/phòng khám.'
+    else:
+        subject = f'[{company}] Xưởng in trực tiếp {prod_name} (từ {_fmt_vnd(unit_price)}/cái) — TAGLUXE'
+        hook = 'Xưởng sản xuất trực tiếp không qua trung gian, nhận in từ 10 cái, thiết kế demo 2D miễn phí và xuất đầy đủ hóa đơn VAT 8%.'
+
+    body = (
+        f'{greeting}\n\n'
+        f'{context_line}\n'
+        f'{hook}\n\n'
+        f'• Sản phẩm đề xuất: {prod_name}\n'
+        f'• Mức giá tham khảo tại mốc {qty} cái: chỉ {_fmt_vnd(unit_price)}/cái (tạm tính {_fmt_vnd(total_price)} chưa VAT)\n'
+        f'• Công cụ tự thử logo 2D miễn phí: {mockup_url}\n'
+        f'• Tra cứu bảng giá nhanh theo số lượng: {quote_url}\n\n'
+        f'Nếu Anh/Chị cần nhận file PDF báo giá chính thức (có VAT 8%) hoặc bản thiết kế mockup đính kèm logo của {company}, '
+        f'Anh/Chị chỉ cần phản hồi email này hoặc nhắn Zalo 0394.467.856 để xưởng lên mẫu ngay hôm nay.\n\n'
+        f'Trân trọng,\n'
+        f'Đội ngũ tư vấn B2B — TAGLUXE\n'
+        f'Website: {origin} | Zalo/Hotline: 0394.467.856\n\n'
+        f'{_OPTOUT_FOOTER}'
+    )
+
+    ai_engine = 'rule'
+    ai_text, engine_used = _call_gemini_text(
+        system_prompt=(
+            'Bạn là chuyên viên phát triển khách hàng B2B của xưởng in TAGLUXE (chỉ kinh doanh 3 dòng sản phẩm: '
+            'Dây đeo thẻ lụa satin, Thẻ nhựa PVC 4 lớp, Vỏ đựng thẻ ABS; KHÔNG nhắc tới Combo). '
+            'Viết 1 email chào hàng tiếng Việt ngắn gọn (< 150 chữ), lịch sự, không spam, có 1 dòng CTA tự nhiên, '
+            'giữ nguyên 2 link UTM và giữ dòng từ chối nhận tin ở cuối. Trả về đúng định dạng:\n'
+            'SUBJECT: <tiêu đề>\nBODY:\n<nội dung>'
+        ),
+        user_prompt=(
+            f'Đơn vị: {company}\nNgười nhận: {contact or "Phòng phụ trách"}\nPhân khúc: {_ICP_LABELS[icp]}\n'
+            f'Tín hiệu MXH/Web: {signal or "Hoạt động tổ chức/nhân sự"}\n'
+            f'Sản phẩm đề xuất: {prod_name} × {qty} cái (~{_fmt_vnd(unit_price)}/cái)\n'
+            f'Link Mockup: {mockup_url}\nLink Báo giá: {quote_url}\n'
+            f'Footer bắt buộc: {_OPTOUT_FOOTER}'
+        ),
+        cfg=cfg,
+    )
+    if ai_text and 'SUBJECT:' in ai_text and 'BODY:' in ai_text:
+        try:
+            subj_part, body_part = ai_text.split('BODY:', 1)
+            parsed_subj = subj_part.replace('SUBJECT:', '').strip().splitlines()[0].strip()[:240]
+            parsed_body = body_part.strip()
+            if parsed_subj and len(parsed_body) >= 60:
+                if 'Không nhận tin' not in parsed_body:
+                    parsed_body = f'{parsed_body}\n\n{_OPTOUT_FOOTER}'
+                subject = parsed_subj
+                body = parsed_body
+                ai_engine = engine_used
+        except Exception:
+            pass
+
+    return {
+        'subject': subject[:255],
+        'body': body,
+        'recommended_product': cat,
+        'estimated_qty': qty,
+        'unit_price': unit_price,
+        'estimated_value': total_price,
+        'ai_engine': ai_engine,
+    }
+
+
+def _today_outreach_sent_count() -> int:
+    now = vietnam_now()
+    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    return OutboundProspect.query.filter(
+        OutboundProspect.sent_at.isnot(None),
+        OutboundProspect.sent_at >= today_start,
+    ).count()
+
+
+def agent_ingest_prospects(prospects: list, actor: str = 'agent:hunter', site_origin: str = 'https://tagluxe.store') -> dict:
+    """Ingests public B2B leads discovered by Agent Reach, deduplicates against CRM/Quotes, drafts outreach emails & applies guardrails."""
+    cfg = get_company_config()
+    if not cfg['company_enabled'] or not cfg.get('auto_hunt_prospects', True):
+        return {'success': False, 'error': 'Phòng Săn Khách (Lead Hunter) đang tạm tắt trong cấu hình.'}
+
+    if isinstance(prospects, dict):
+        prospects = [prospects]
+    if not isinstance(prospects, list) or not prospects:
+        return {'success': False, 'error': 'Danh sách khách tiềm năng trống.'}
+
+    now = vietnam_now()
+    daily_limit = max(1, int(cfg.get('max_daily_outreach_emails', 15)))
+    require_approval = bool(cfg.get('require_outreach_approval', True))
+
+    # Preload existing emails in CRM / Quotes / OutboundProspects for strict dedup
+    existing_prospect_emails = {
+        (r[0] or '').strip().lower()
+        for r in db.session.query(OutboundProspect.email).all()
+        if r[0]
+    }
+    existing_crm_emails = {
+        (r[0] or '').strip().lower()
+        for r in db.session.query(CustomerProfile.email).filter(CustomerProfile.email != '').all()
+        if r[0]
+    }
+    existing_quote_emails = {
+        (r[0] or '').strip().lower()
+        for r in db.session.query(Quote.email).filter(Quote.email != '').all()
+        if r[0]
+    }
+    seen_in_batch = set()
+
+    sent_or_approved_today = _today_outreach_sent_count() + OutboundProspect.query.filter_by(status='approved').count()
+
+    created_items = []
+    skipped_duplicates = []
+    skipped_invalid = []
+
+    for raw in prospects[:50]:
+        if not isinstance(raw, dict):
+            skipped_invalid.append({'reason': 'Định dạng không hợp lệ'})
+            continue
+
+        email = _validate_outreach_email(raw.get('email', ''))
+        company = str(raw.get('company_or_org') or raw.get('company') or '').strip()[:180]
+        if not email:
+            skipped_invalid.append({'company': company, 'email': str(raw.get('email') or ''), 'reason': 'Email không hợp lệ hoặc là địa chỉ noreply'})
+            continue
+        if len(company) < 2:
+            skipped_invalid.append({'email': email, 'reason': 'Thiếu tên công ty / tổ chức'})
+            continue
+
+        if email in seen_in_batch or email in existing_prospect_emails or email in existing_crm_emails or email in existing_quote_emails:
+            skipped_duplicates.append({'email': email, 'company_or_org': company})
+            continue
+        seen_in_batch.add(email)
+
+        platform = str(raw.get('source_platform') or 'agent_reach').strip().lower()[:40]
+        if platform not in _ALLOWED_PLATFORMS:
+            platform = 'agent_reach'
+        icp = str(raw.get('icp_segment') or 'su_kien').strip().lower()[:40]
+        if icp not in _ICP_LABELS:
+            icp = 'su_kien'
+        cat = _normalize_hunter_product(raw.get('recommended_product'))
+        try:
+            qty = max(10, min(100_000, int(raw.get('estimated_qty') or 100)))
+        except (TypeError, ValueError):
+            qty = 100
+
+        draft = build_outreach_email(
+            {
+                'company_or_org': company,
+                'contact_name': raw.get('contact_name', ''),
+                'icp_segment': icp,
+                'signal_summary': raw.get('signal_summary', ''),
+                'recommended_product': cat,
+                'estimated_qty': qty,
+            },
+            cfg=cfg,
+            site_origin=site_origin,
+        )
+
+        custom_subj = str(raw.get('email_subject') or '').strip()[:255]
+        custom_body = str(raw.get('email_body') or '').strip()
+        final_subject = custom_subj or draft['subject']
+        final_body = custom_body or draft['body']
+        if 'Không nhận tin' not in final_body:
+            final_body = f'{final_body}\n\n{_OPTOUT_FOOTER}'
+
+        # Guardrail: require approval by default or if daily outreach cap is already reached
+        over_cap = sent_or_approved_today >= daily_limit
+        initial_status = 'pending_approval' if (require_approval or over_cap) else 'approved'
+        if initial_status == 'approved':
+            sent_or_approved_today += 1
+
+        rec = OutboundProspect(
+            source_platform=platform,
+            source_url=str(raw.get('source_url') or '').strip()[:500],
+            company_or_org=company,
+            contact_name=str(raw.get('contact_name') or '').strip()[:120],
+            email=email,
+            phone=str(raw.get('phone') or '').strip()[:30],
+            icp_segment=icp,
+            signal_summary=str(raw.get('signal_summary') or '').strip()[:1000],
+            recommended_product=draft['recommended_product'],
+            estimated_qty=draft['estimated_qty'],
+            estimated_value=draft['estimated_value'],
+            email_subject=final_subject,
+            email_body=final_body,
+            status=initial_status,
+            created_at=now,
+            updated_at=now,
+            created_by=actor[:80],
+        )
+        db.session.add(rec)
+        db.session.flush()
+
+        reasons = []
+        if require_approval:
+            reasons.append('Bật chế độ chủ shop duyệt 1 chạm trước khi gửi email chào hàng.')
+        if over_cap:
+            reasons.append(f'Đã chạm hạn mức gửi trong ngày ({daily_limit} email/ngày).')
+
+        _log_agent_action(
+            agent_role='hunter',
+            action_type='outbound_email',
+            target_type='outbound_prospect',
+            target_id=str(rec.id),
+            status='pending_approval' if initial_status == 'pending_approval' else 'executed',
+            estimated_revenue=rec.estimated_value,
+            summary=f'Săn khách [{platform}] {company} ({email}) · gợi ý {qty} {cat} (~{_fmt_vnd(rec.estimated_value)})',
+            payload={
+                'prospect_id': rec.id,
+                'email': email,
+                'company_or_org': company,
+                'source_platform': platform,
+                'email_subject': final_subject,
+                'reasons': reasons,
+            },
+            ai_engine=draft['ai_engine'],
+            resolved_by='' if initial_status == 'pending_approval' else actor,
+        )
+        created_items.append(rec.to_dict())
+
+    db.session.commit()
+    return {
+        'success': True,
+        'created_count': len(created_items),
+        'skipped_duplicates_count': len(skipped_duplicates),
+        'skipped_invalid_count': len(skipped_invalid),
+        'prospects': created_items,
+        'skipped_duplicates': skipped_duplicates,
+        'skipped_invalid': skipped_invalid,
+        'daily_limit': daily_limit,
+        'sent_today': _today_outreach_sent_count(),
+    }
+
+
+def agent_list_prospects(status: str = '', limit: int = 30) -> dict:
+    """Lists outbound prospects filtered by status along with daily send quota."""
+    cfg = get_company_config()
+    daily_limit = max(1, int(cfg.get('max_daily_outreach_emails', 15)))
+    sent_today = _today_outreach_sent_count()
+    q = OutboundProspect.query
+    st = str(status or '').strip().lower()
+    if st in ('pending_approval', 'approved', 'sent', 'replied', 'opted_out', 'rejected'):
+        q = q.filter_by(status=st)
+    limit = max(1, min(100, int(limit or 30)))
+    rows = q.order_by(OutboundProspect.created_at.desc()).limit(limit).all()
+    return {
+        'success': True,
+        'daily_limit': daily_limit,
+        'sent_today': sent_today,
+        'remaining_today': max(0, daily_limit - sent_today),
+        'count': len(rows),
+        'prospects': [r.to_dict() for r in rows],
+    }
+
+
+def agent_update_prospect_status(
+    prospect_id: int,
+    action: str,
+    gmail_message_id: str = '',
+    actor: str = 'admin',
+) -> dict:
+    """Updates an OutboundProspect lifecycle state (approve, reject, mark_sent, replied, opt_out) with guardrails."""
+    rec = db.session.get(OutboundProspect, prospect_id)
+    if not rec:
+        return {'success': False, 'error': 'Không tìm thấy khách tiềm năng này.'}
+
+    now = vietnam_now()
+    cfg = get_company_config()
+    daily_limit = max(1, int(cfg.get('max_daily_outreach_emails', 15)))
+    act = str(action or '').strip().lower()
+
+    if rec.status == 'opted_out' and act in ('approve', 'mark_sent'):
+        return {'success': False, 'error': f'Email {rec.email} đã từ chối nhận tin (opted_out) — tuyệt đối không gửi lại.'}
+
+    if act == 'approve':
+        rec.status = 'approved'
+        rec.updated_at = now
+        for log in AgentActionLog.query.filter_by(action_type='outbound_email', target_id=str(rec.id), status='pending_approval').all():
+            log.status = 'approved'
+            log.resolved_at = now
+            log.resolved_by = actor
+        db.session.commit()
+        return {'success': True, 'prospect': rec.to_dict(), 'message': f'Đã duyệt email chào hàng cho {rec.company_or_org} ({rec.email}).'}
+
+    if act == 'reject':
+        rec.status = 'rejected'
+        rec.updated_at = now
+        for log in AgentActionLog.query.filter_by(action_type='outbound_email', target_id=str(rec.id), status='pending_approval').all():
+            log.status = 'rejected'
+            log.resolved_at = now
+            log.resolved_by = actor
+        db.session.commit()
+        return {'success': True, 'prospect': rec.to_dict(), 'message': f'Đã từ chối gửi email cho {rec.company_or_org}.'}
+
+    if act == 'mark_sent':
+        if rec.status == 'rejected':
+            return {'success': False, 'error': 'Khách tiềm năng này đã bị từ chối duyệt.'}
+        sent_today = _today_outreach_sent_count()
+        if sent_today >= daily_limit and rec.status != 'sent':
+            return {'success': False, 'error': f'Đã đạt hạn mức gửi tối đa {daily_limit} email chào hàng hôm nay.'}
+        rec.status = 'sent'
+        rec.sent_at = now
+        rec.updated_at = now
+        if gmail_message_id:
+            rec.gmail_message_id = str(gmail_message_id).strip()[:120]
+        _log_agent_action(
+            agent_role='hunter',
+            action_type='outbound_email_sent',
+            target_type='outbound_prospect',
+            target_id=str(rec.id),
+            status='executed',
+            estimated_revenue=rec.estimated_value,
+            summary=f'Đã gửi email chào hàng tới {rec.company_or_org} ({rec.email})',
+            payload={'prospect_id': rec.id, 'email': rec.email, 'gmail_message_id': rec.gmail_message_id},
+            ai_engine='antigravity',
+            resolved_by=actor,
+        )
+        db.session.commit()
+        return {'success': True, 'prospect': rec.to_dict(), 'message': f'Đã ghi nhận gửi email thành công tới {rec.email}.'}
+
+    if act == 'replied':
+        rec.status = 'replied'
+        rec.updated_at = now
+        db.session.commit()
+        return {'success': True, 'prospect': rec.to_dict(), 'message': f'Tuyệt vời! Đã đánh dấu {rec.company_or_org} đã phản hồi email.'}
+
+    if act == 'opt_out':
+        rec.status = 'opted_out'
+        rec.updated_at = now
+        for log in AgentActionLog.query.filter_by(action_type='outbound_email', target_id=str(rec.id), status='pending_approval').all():
+            log.status = 'rejected'
+            log.resolved_at = now
+            log.resolved_by = actor
+        db.session.commit()
+        return {'success': True, 'prospect': rec.to_dict(), 'message': f'Đã đưa {rec.email} vào danh sách chặn gửi vĩnh viễn.'}
+
+    return {'success': False, 'error': 'Thao tác không hợp lệ.'}
+
+
+def agent_opt_out_email(email: str, actor: str = 'agent:hunter') -> dict:
+    """Permanently opts out an email address (even if not previously ingested)."""
+    clean = _validate_outreach_email(email)
+    if not clean:
+        return {'success': False, 'error': 'Địa chỉ email không hợp lệ.'}
+    now = vietnam_now()
+    rec = OutboundProspect.query.filter_by(email=clean).first()
+    if rec:
+        return agent_update_prospect_status(rec.id, 'opt_out', actor=actor)
+    rec = OutboundProspect(
+        source_platform='manual',
+        company_or_org='Danh sách từ chối nhận tin',
+        email=clean,
+        status='opted_out',
+        created_at=now,
+        updated_at=now,
+        created_by=actor[:80],
+    )
+    db.session.add(rec)
+    db.session.commit()
+    return {'success': True, 'prospect': rec.to_dict(), 'message': f'Đã lưu {clean} vào danh sách không gửi email.'}
+

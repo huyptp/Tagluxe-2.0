@@ -872,76 +872,6 @@ def calculate_holder_price(quantity, orientation='vertical', holder_type=None, p
         'total_price': total_price
     }
 
-def calculate_combo_price(quantity, width='2.0', accessories=None):
-    """
-    Combo trọn bộ: Dây đeo thẻ + Thẻ nhựa PVC + Vỏ đựng thẻ ABS.
-    """
-    if accessories is None:
-        accessories = []
-    try:
-        qty = max(10, int(quantity))
-    except (ValueError, TypeError):
-        qty = 10
-
-    # 1. Look up tier in Database if active
-    db_base = get_tier_price_from_db('combo', qty)
-    if db_base is not None:
-        base_unit = db_base
-    elif qty < 30:
-        base_unit = 48000
-    elif qty < 50:
-        base_unit = 40000
-    elif qty < 100:
-        base_unit = 33000
-    elif qty < 300:
-        base_unit = 27000
-    elif qty < 500:
-        base_unit = 23000
-    else:
-        base_unit = 19000
-
-    width_str = str(width)
-    if '1.5' in width_str:
-        width_adj = -1000
-        w_label = 'Dây 1.5cm'
-    elif '2.5' in width_str:
-        width_adj = 2000
-        w_label = 'Dây 2.5cm'
-    else:
-        width_adj = 0
-        w_label = 'Dây 2.0cm'
-
-    acc_defs = [
-        ('breakaway', 'Khóa an toàn', 2500),
-        ('quick_release', 'Khóa tháo rời', 3000)
-    ]
-    selected_acc = []
-    acc_cost = 0
-    if isinstance(accessories, str):
-        accessories = [a.strip() for a in accessories.split(',') if a.strip()]
-
-    for a in accessories:
-        a_clean = str(a).strip().lower()
-        for k, l, c in acc_defs:
-            if k in a_clean or l.lower() in a_clean:
-                if l not in selected_acc:
-                    selected_acc.append(l)
-                    acc_cost += c
-                break
-
-    unit_price = base_unit + width_adj + acc_cost
-    total_price = unit_price * qty
-
-    return {
-        'category': 'Combo trọn bộ (Dây + Thẻ + Vỏ)',
-        'quantity': qty,
-        'width': w_label,
-        'accessories': selected_acc,
-        'specs': f"{w_label} + Thẻ PVC 2 mặt + Vỏ thẻ ABS",
-        'unit_price': unit_price,
-        'total_price': total_price
-    }
-
 def calculate_product_price(category='lanyard', quantity=10, **kwargs):
     cat = (category or 'lanyard').strip().lower()
     include_vat = bool(kwargs.get('include_vat', False) or kwargs.get('vat', False))
@@ -964,8 +894,6 @@ def calculate_product_price(category='lanyard', quantity=10, **kwargs):
             printed_logo=p_logo,
             size=kwargs.get('size') or kwargs.get('width')
         )
-    elif 'combo' in cat:
-        result = calculate_combo_price(quantity, kwargs.get('width', '2.0'), kwargs.get('accessories', []))
     else:
         result = calculate_lanyard_price(quantity, kwargs.get('width', '2.0'), kwargs.get('accessories', []))
 
@@ -985,7 +913,7 @@ def calculate_product_price(category='lanyard', quantity=10, **kwargs):
 
 
 def compute_upsell_hints(category='lanyard', quantity=10, current_pricing=None, **kwargs):
-    """Computes live DB-driven next-tier cliff savings & Combo upgrade hints to lift storefront AOV."""
+    """Computes live DB-driven next-tier cliff savings hints for lanyard, PVC card, and card holder."""
     from backend.models import PriceTier
 
     cat = (category or 'lanyard').strip().lower()
@@ -993,13 +921,10 @@ def compute_upsell_hints(category='lanyard', quantity=10, current_pricing=None, 
     cur = current_pricing or calculate_product_price(category=cat, quantity=qty, **kwargs)
     cur_unit = int(cur.get('unit_price') or 0)
     cur_total = int(cur.get('total_price') or 0)
-    include_vat = bool(kwargs.get('include_vat', False) or kwargs.get('vat', False))
 
-    # Map category to exact PriceTier key
+    # Map category to exact PriceTier key (strictly lanyard, pvc, holder)
     tier_cat = None
-    if 'combo' in cat:
-        tier_cat = 'combo'
-    elif 'pvc' in cat or 'the' in cat:
+    if 'pvc' in cat or 'the' in cat:
         sz = str(kwargs.get('size') or kwargs.get('width') or '5.4x8.6').strip().lower()
         if '9' in sz and '12' in sz:
             tier_cat = 'pvc_9x12'
@@ -1050,40 +975,8 @@ def compute_upsell_hints(category='lanyard', quantity=10, current_pricing=None, 
                     'label': label,
                 }
 
-    combo_upgrade = None
-    if 'combo' not in cat:
-        c_qty = max(10, qty)
-        combo_res = calculate_product_price(
-            category='combo',
-            quantity=c_qty,
-            width=kwargs.get('width', '2.0'),
-            include_vat=include_vat,
-        )
-        # Standalone reference = lanyard + pvc 5.4x8.6 + plain/UV holder
-        l_ref = calculate_product_price(category='lanyard', quantity=c_qty, width=kwargs.get('width', '2.0'), include_vat=include_vat)
-        p_ref = calculate_product_price(category='pvc', quantity=c_qty, size='5.4x8.6', include_vat=include_vat)
-        h_ref = calculate_product_price(category='holder', quantity=c_qty, holder_type='plain', include_vat=include_vat)
-        standalone_total = int(l_ref['total_price']) + int(p_ref['total_price']) + int(h_ref['total_price'])
-        combo_total = int(combo_res['total_price'])
-        savings_vs_sep = max(0, standalone_total - combo_total)
-        extra_per_unit = max(0, int(combo_res['unit_price']) - cur_unit)
-        combo_upgrade = {
-            'available': True,
-            'quantity': c_qty,
-            'combo_unit_price': int(combo_res['unit_price']),
-            'combo_total_price': combo_total,
-            'standalone_equivalent_total': standalone_total,
-            'savings_vs_separate': savings_vs_sep,
-            'extra_per_unit': extra_per_unit,
-            'label': (
-                f'Nâng lên Combo Trọn Bộ (Dây + Thẻ PVC + Bao thẻ) chỉ {int(combo_res["unit_price"]):,}đ/bộ'
-                + (f' — tiết kiệm {savings_vs_sep:,}đ so với mua lẻ!' if savings_vs_sep > 0 else ' — đồng bộ nhận diện sự kiện!')
-            ).replace(',', '.'),
-        }
-
     return {
         'next_tier': next_tier_hint,
-        'combo_upgrade': combo_upgrade,
     }
 
 
@@ -1106,7 +999,6 @@ def get_public_pricing_tables():
 
     tables = {
         'lanyard': _rows('lanyard'),
-        'combo': _rows('combo'),
         'pvc_5.4x8.6': _rows('pvc_5.4x8.6') or _rows('pvc'),
         'pvc_7x11': _rows('pvc_7x11'),
         'pvc_9x12': _rows('pvc_9x12'),
@@ -1123,7 +1015,6 @@ def get_public_pricing_tables():
 
     tables['bounds'] = {
         'lanyard': _bounds(tables['lanyard']),
-        'combo': _bounds(tables['combo']),
         'pvc': _bounds(tables['pvc_5.4x8.6'] + tables['pvc_7x11'] + tables['pvc_9x12']),
         'holder': _bounds(tables['holder'], extra_low=3000),
     }

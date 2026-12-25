@@ -132,7 +132,7 @@
           {% for row in price_rows %}
           <tr>
             <td><strong>{{ row.range_label }}</strong></td>
-            <td class="price">{{ '{:,.0f}'.format(row.unit_price).replace(',', '.') }} đ / {{ 'bộ' if lp.pricing_key == 'combo' else 'cái' }}</td>
+            <td class="price">{{ '{:,.0f}'.format(row.unit_price).replace(',', '.') }} đ / {{ 'sợi' if lp.calc_cat == 'lanyard' else ('thẻ' if lp.calc_cat == 'pvc' else 'cái') }}</td>
             <td>{{ '{:,.0f}'.format(row.unit_price * row.min_qty).replace(',', '.') }} đ</td>
             <td>
               <a href="/bao-gia?cat={{ lp.calc_cat }}&qty={{ row.min_qty }}&width={{ lp.calc_width }}" style="font-weight:700;color:#065f46;text-decoration:underline;">

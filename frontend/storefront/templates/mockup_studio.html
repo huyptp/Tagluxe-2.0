@@ -103,7 +103,7 @@
         <button type="button" id="btnDownloadMockup" class="btn-lg-black" style="justify-content:center;padding:13px 16px;border-radius:14px;font-size:14px;">
           Tải ảnh Mockup 2D (.PNG) ↓
         </button>
-        <a id="btnOrderMockup" href="/bao-gia?cat=combo&qty=100&width=2.0" class="btn-lg-black" style="justify-content:center;padding:13px 16px;border-radius:14px;background:#065f46;font-size:14px;">
+        <a id="btnOrderMockup" href="/bao-gia?cat=lanyard&qty=100&width=2.0" class="btn-lg-black" style="justify-content:center;padding:13px 16px;border-radius:14px;background:#065f46;font-size:14px;">
           Báo giá &amp; đặt in mẫu này →
         </a>
       </div>
@@ -130,9 +130,9 @@
     var w = document.getElementById('mkWidth').value || '2.0';
     var q = Math.max(10, parseInt(document.getElementById('mkQtyPreset').value || '100', 10) || 100);
     var link = document.getElementById('btnOrderMockup');
-    if (link) link.href = '/bao-gia?cat=combo&qty=' + q + '&width=' + encodeURIComponent(w);
+    if (link) link.href = '/bao-gia?cat=lanyard&qty=' + q + '&width=' + encodeURIComponent(w);
     var badge = document.getElementById('mkSpecBadge');
-    if (badge) badge.textContent = 'Bản ' + w + ' cm · Combo ' + q + ' bộ (Dây + Thẻ PVC)';
+    if (badge) badge.textContent = 'Bản ' + w + ' cm · Dây đeo ' + q + ' sợi (kèm demo thẻ PVC)';
   }
 
   function drawStrapText(text, x1, y1, x2, y2, strapW, fg) {

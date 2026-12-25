@@ -593,3 +593,51 @@ class DailyTrafficMetric(db.Model):
     updated_at = db.Column(db.DateTime, nullable=False, default=vietnam_now)
 
 
+class OutboundProspect(db.Model):
+    """B2B outbound prospects discovered via Agent Reach (social/web) for approved email outreach."""
+    __tablename__ = 'outbound_prospects'
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    source_platform = db.Column(db.String(40), nullable=False, default='agent_reach', index=True)
+    source_url = db.Column(db.String(500), nullable=False, default='')
+    company_or_org = db.Column(db.String(180), nullable=False)
+    contact_name = db.Column(db.String(120), nullable=False, default='')
+    email = db.Column(db.String(254), nullable=False, unique=True, index=True)
+    phone = db.Column(db.String(30), nullable=False, default='')
+    icp_segment = db.Column(db.String(40), nullable=False, default='su_kien', index=True)
+    signal_summary = db.Column(db.Text, nullable=False, default='')
+    recommended_product = db.Column(db.String(30), nullable=False, default='lanyard')
+    estimated_qty = db.Column(db.Integer, nullable=False, default=100)
+    estimated_value = db.Column(db.Integer, nullable=False, default=0)
+    email_subject = db.Column(db.String(255), nullable=False, default='')
+    email_body = db.Column(db.Text, nullable=False, default='')
+    status = db.Column(db.String(30), nullable=False, default='pending_approval', index=True)
+    gmail_message_id = db.Column(db.String(120), nullable=False, default='')
+    sent_at = db.Column(db.DateTime, nullable=True, index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=vietnam_now, index=True)
+    updated_at = db.Column(db.DateTime, nullable=False, default=vietnam_now)
+    created_by = db.Column(db.String(80), nullable=False, default='agent:hunter')
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'source_platform': self.source_platform,
+            'source_url': self.source_url,
+            'company_or_org': self.company_or_org,
+            'contact_name': self.contact_name,
+            'email': self.email,
+            'phone': self.phone,
+            'icp_segment': self.icp_segment,
+            'signal_summary': self.signal_summary,
+            'recommended_product': self.recommended_product,
+            'estimated_qty': int(self.estimated_qty or 0),
+            'estimated_value': int(self.estimated_value or 0),
+            'email_subject': self.email_subject,
+            'email_body': self.email_body,
+            'status': self.status,
+            'gmail_message_id': self.gmail_message_id,
+            'sent_at': self.sent_at.strftime('%d/%m/%Y %H:%M') if self.sent_at else '',
+            'created_at': self.created_at.strftime('%d/%m/%Y %H:%M') if self.created_at else '',
+            'updated_at': self.updated_at.strftime('%d/%m/%Y %H:%M') if self.updated_at else '',
+            'created_by': self.created_by,
+        }

@@ -564,6 +564,7 @@
             grid-template-columns: 1fr 1fr;
             gap: 12px;
             margin-bottom: 12px;
+            align-items: end;
         }
 
         .calc-field label {
@@ -1110,9 +1111,6 @@
                 <button type="button" class="cat-tab-btn active" id="tabBtn_lanyard" onclick="switchCategory('lanyard')">
                     <span>Dây Đeo Thẻ</span>
                 </button>
-                <button type="button" class="cat-tab-btn" id="tabBtn_combo" onclick="switchCategory('combo')">
-                    <span>Combo Trọn Bộ <small style="font-size:0.72em;padding:1px 6px;border-radius:999px;background:#059669;color:#fff;margin-left:4px;">Tiết kiệm</small></span>
-                </button>
                 <button type="button" class="cat-tab-btn" id="tabBtn_pvc" onclick="switchCategory('pvc')">
                     <span>Thẻ Nhựa PVC</span>
                 </button>
@@ -1393,39 +1391,6 @@
                     </div>
                 </div>
 
-                <!-- PANEL 4: COMBO TRỌN BỘ (DÂY + THẺ PVC + VỎ ĐỰNG THẺ) -->
-                <div id="panel_combo" class="cat-panel" style="display:none;">
-                    <div class="calc-step-block">
-                        <div class="step-heading">
-                            <div class="step-num-pill">2</div>
-                            <h3>Chọn Bản Rộng Dây Trong Bộ Combo</h3>
-                            <span class="step-heading-hint">Đã gồm Dây satin 2 mặt + Thẻ PVC + Bao thẻ</span>
-                        </div>
-                        <div class="options-grid-3">
-                            <label class="opt-card" id="comboWidth_15" onclick="setComboWidth('1.5')">
-                                <span class="opt-title">Bản 1.5 cm</span>
-                                <span class="opt-sub">Nhẹ nhàng, gọn gàng</span>
-                                <span class="opt-diff">- 1.000 đ / bộ</span>
-                            </label>
-                            <label class="opt-card selected" id="comboWidth_20" onclick="setComboWidth('2.0')">
-                                <div class="opt-badge-tag">Phổ Biến</div>
-                                <span class="opt-title">Bản 2.0 cm</span>
-                                <span class="opt-sub">Chuẩn công ty &amp; sự kiện</span>
-                                <span class="opt-diff">Giá gốc Combo</span>
-                            </label>
-                            <label class="opt-card" id="comboWidth_25" onclick="setComboWidth('2.5')">
-                                <span class="opt-title">Bản 2.5 cm</span>
-                                <span class="opt-sub">Rộng nổi bật logo lớn</span>
-                                <span class="opt-diff">+ 2.500 đ / bộ</span>
-                            </label>
-                        </div>
-                    </div>
-                    <div style="padding:13px 15px;border-radius:12px;background:rgba(5,150,105,0.08);border:1px solid rgba(5,150,105,0.24);font-size:0.84rem;color:#065f46;margin-bottom:18px;line-height:1.5;">
-                        <strong>Combo trọn bộ bao gồm:</strong> (1) Dây đeo thẻ lụa satin in 2 mặt full màu + móc kim loại · (2) Thẻ nhựa PVC 4 lớp chuẩn ATM · (3) Bao đựng thẻ đồng bộ — tiết kiệm <strong>15–22%</strong> so với đặt lẻ từng món.
-                    </div>
-                </div>
-
-
                 <!-- BƯỚC 4/5: THÔNG TIN KHÁCH HÀNG & HÓA ĐƠN -->
                 <div class="calc-step-block">
                     <div class="step-heading">
@@ -1474,15 +1439,15 @@
                         </div>
                     </div>
 
-                    <div class="contact-grid-2" style="margin-top:10px;">
+                    <div id="vatCompanyFields" class="contact-grid-2" style="display:none; margin-top:10px;">
                         <div class="calc-field">
-                            <label for="cCompany">Công ty / Tổ chức (in lên file PDF báo giá)</label>
+                            <label for="cCompany">Tên công ty / Đơn vị (xuất VAT)</label>
                             <div class="calc-input-box">
-                                <input type="text" id="cCompany" class="calc-txt-input" placeholder="VD: Công ty TNHH Thời Trang KIAS (tùy chọn)">
+                                <input type="text" id="cCompany" class="calc-txt-input" placeholder="VD: Công ty TNHH Thời Trang KIAS">
                             </div>
                         </div>
                         <div class="calc-field">
-                            <label for="cEmail">Email nhận bản báo giá PDF (tùy chọn)</label>
+                            <label for="cEmail">Email nhận báo giá &amp; VAT</label>
                             <div class="calc-input-box">
                                 <input type="email" id="cEmail" class="calc-txt-input" placeholder="VD: procurement@congty.vn">
                             </div>
@@ -1490,7 +1455,7 @@
                     </div>
 
                     <div class="calc-field" style="margin-top:10px;">
-                        <label for="cAddress">Địa chỉ giao hàng (hiển thị trên PDF báo giá · tùy chọn)</label>
+                        <label for="cAddress">Địa chỉ giao hàng (tùy chọn)</label>
                         <div class="calc-input-box">
                             <input type="text" id="cAddress" class="calc-txt-input" placeholder="VD: 28A Phố Huế, Hoàn Kiếm, Hà Nội hoặc Quận 1, TP.HCM">
                         </div>
@@ -1594,15 +1559,11 @@
                         <div class="total-discount-tag" id="ticketDiscount">Đã áp dụng đơn giá bậc xưởng theo số lượng</div>
                     </div>
 
-                    <!-- Dynamic Revenue-Lifting Upsell Box (Next Tier Cliff + Combo Upgrade) -->
-                    <div id="ticketUpsellWrap" style="display:none; margin-bottom:14px; display:flex; flex-direction:column; gap:8px;">
+                    <!-- Dynamic Volume Tier Savings Hint -->
+                    <div id="ticketUpsellWrap" style="display:none; margin-bottom:14px; flex-direction:column; gap:8px;">
                         <div id="upsellNextTierCard" style="display:none; padding:10px 12px; border-radius:11px; background:#fffbeb; border:1px solid #fcd34d; font-size:0.8rem; color:#78350f; line-height:1.45;">
                             <div id="upsellNextTierText" style="margin-bottom:6px; font-weight:600;"></div>
                             <button type="button" id="upsellNextTierBtn" style="padding:5px 10px; border-radius:8px; border:1px solid #d97706; background:#ffffff; color:#92400e; font-size:0.76rem; font-weight:700; cursor:pointer;">Áp dụng mốc này →</button>
-                        </div>
-                        <div id="upsellComboCard" style="display:none; padding:10px 12px; border-radius:11px; background:#ecfdf5; border:1px solid #6ee7b7; font-size:0.8rem; color:#065f46; line-height:1.45;">
-                            <div id="upsellComboText" style="margin-bottom:6px; font-weight:600;"></div>
-                            <button type="button" id="upsellComboBtn" style="padding:5px 10px; border-radius:8px; border:1px solid #059669; background:#059669; color:#ffffff; font-size:0.76rem; font-weight:700; cursor:pointer;">Chuyển sang Combo Trọn Bộ →</button>
                         </div>
                     </div>
 
@@ -1710,7 +1671,7 @@
 <script>
 (function() {
     const state = {
-        category: 'lanyard', // lanyard | pvc | holder | combo
+        category: 'lanyard', // lanyard | pvc | holder
         qty: 50,
         // VAT state
         includeVat: false,
@@ -1923,14 +1884,6 @@
                     title: 'Vỏ đựng thẻ 7k in UV theo nhận diện — Demo 3D'
                 }
             }
-        },
-        combo: {
-            default: {
-                img: '/static/images/demo/demo_combo_tron_bo.jpg',
-                pill: 'Combo Trọn Bộ (Dây + Thẻ + Vỏ)',
-                caption: 'Trọn bộ đồng bộ nhận diện: Dây lụa satin + Thẻ PVC 2 mặt + Vỏ thẻ ABS',
-                title: 'Combo trọn bộ: Dây đeo + Thẻ nhựa PVC + Vỏ thẻ ABS — Demo 3D'
-            }
         }
     };
 
@@ -1968,7 +1921,7 @@
         const tagMini = document.getElementById('calcPreviewTagMini');
 
         // 1. PHẦN THẺ NHỰA PVC VÀ VỎ THẺ: CHỈ 1 ẢNH DUY NHẤT (Ẩn tabs, ẩn grid phụ kiện)
-        if (cat === 'pvc' || cat === 'holder' || cat === 'combo') {
+        if (cat === 'pvc' || cat === 'holder') {
             if (tabsEl) tabsEl.style.display = 'none';
             if (gridWrap) gridWrap.style.display = 'none';
             if (singleWrap) singleWrap.style.display = 'block';
@@ -2028,8 +1981,6 @@
                         title: 'Vỏ nhựa ABS in UV theo nhận diện — Demo 3D'
                     };
                 }
-            } else if (cat === 'combo') {
-                pData = PREVIEW_CATALOG.combo.default;
             }
 
             if (!pData) return;
@@ -2223,6 +2174,8 @@
         state.includeVat = !state.includeVat;
         const card = document.getElementById('vatToggleCard');
         if (card) card.classList.toggle('selected', state.includeVat);
+        const vatFields = document.getElementById('vatCompanyFields');
+        if (vatFields) vatFields.style.display = state.includeVat ? '' : 'none';
         fetchPrice();
     };
 
@@ -2274,7 +2227,6 @@
         const cat = state.category;
         const prodNames = {
             lanyard: 'Dây đeo thẻ in chuyển nhiệt cao cấp',
-            combo: 'Combo Trọn Bộ (Dây + Thẻ PVC + Bao thẻ)',
             pvc: 'Thẻ nhựa PVC in theo yêu cầu',
             holder: 'Vỏ / Bao đựng thẻ (Card holder) in theo yêu cầu'
         };
@@ -2286,7 +2238,7 @@
         if (prodEl) prodEl.textContent = prodNames[cat] || 'Sản phẩm đặt in';
 
         const qtyEl = document.getElementById('ticketQty');
-        const unitSuffix = (cat === 'lanyard' ? 'sợi' : (cat === 'combo' ? 'bộ' : (cat === 'pvc' ? 'thẻ' : 'cái')));
+        const unitSuffix = (cat === 'lanyard' ? 'sợi' : (cat === 'pvc' ? 'thẻ' : 'cái'));
         if (qtyEl) qtyEl.textContent = `${data.quantity} ${unitSuffix}`;
 
         const specsEl = document.getElementById('ticketSpecs');
@@ -2343,14 +2295,11 @@
         const totalText = data.is_custom_size ? 'Báo giá qua Zalo' : formatVND(data.total_price);
         if (totalEl) totalEl.textContent = totalText;
 
-        // Render dynamic revenue-lifting Upsell hints (Next Tier Cliff + Combo Upgrade)
+        // Render dynamic volume tier savings hint
         const upWrap = document.getElementById('ticketUpsellWrap');
         const ntCard = document.getElementById('upsellNextTierCard');
         const ntText = document.getElementById('upsellNextTierText');
         const ntBtn = document.getElementById('upsellNextTierBtn');
-        const cbCard = document.getElementById('upsellComboCard');
-        const cbText = document.getElementById('upsellComboText');
-        const cbBtn = document.getElementById('upsellComboBtn');
         const hints = data.upsell_hints || {};
         let anyHint = false;
         if (ntCard && ntText && ntBtn) {
@@ -2366,20 +2315,6 @@
                 anyHint = true;
             } else {
                 ntCard.style.display = 'none';
-            }
-        }
-        if (cbCard && cbText && cbBtn) {
-            if (!data.is_custom_size && cat !== 'combo' && hints.combo_upgrade && hints.combo_upgrade.available) {
-                const cu = hints.combo_upgrade;
-                cbText.textContent = cu.label;
-                cbBtn.onclick = function() {
-                    if (typeof window.tlxTrack === 'function') window.tlxTrack('upsell_click', { label: 'combo_upgrade', value: cu.combo_total_price });
-                    window.switchCategory('combo');
-                };
-                cbCard.style.display = 'block';
-                anyHint = true;
-            } else {
-                cbCard.style.display = 'none';
             }
         }
         if (upWrap) upWrap.style.display = anyHint ? 'flex' : 'none';
@@ -2461,10 +2396,11 @@
     }
 
     window.switchCategory = function(cat) {
+        if (!['lanyard', 'pvc', 'holder'].includes(cat)) cat = 'lanyard';
         state.category = cat;
 
         const contactNum = document.getElementById('stepContactNum');
-        if (contactNum) contactNum.textContent = (cat === 'pvc') ? '5' : (cat === 'combo' ? '3' : '4');
+        if (contactNum) contactNum.textContent = (cat === 'pvc') ? '5' : '4';
 
         const printBenefit = document.getElementById('ticketPrintBenefit');
         if (printBenefit) {
@@ -2472,7 +2408,6 @@
             if (sp) {
                 if (cat === 'holder') sp.textContent = 'In UV sắc nét theo thiết kế hoặc vỏ trơn/silicon bền đẹp';
                 else if (cat === 'pvc') sp.textContent = 'Nhựa PVC 4 lớp chuẩn ATM, in 2 mặt chống nước';
-                else if (cat === 'combo') sp.textContent = 'Trọn bộ Dây lụa satin + Thẻ PVC 4 lớp + Bao đựng thẻ đồng bộ';
                 else sp.textContent = 'In chuyển nhiệt cao cấp, sắc nét bền màu';
             }
         }
@@ -2490,13 +2425,11 @@
         // Update step titles & units
         const titles = {
             lanyard: 'Số Lượng Dây Cần In',
-            combo: 'Số Lượng Bộ Combo Cần In',
             pvc: 'Số Lượng Thẻ PVC Cần In',
             holder: 'Số Lượng Vỏ / Bao Đựng Thẻ'
         };
         const units = {
             lanyard: 'sợi dây',
-            combo: 'bộ combo',
             pvc: 'thẻ',
             holder: 'cái'
         };
@@ -2505,13 +2438,11 @@
 
         const prodNames = {
             lanyard: 'Dây đeo thẻ in chuyển nhiệt cao cấp',
-            combo: 'Combo Trọn Bộ (Dây + Thẻ PVC + Bao thẻ)',
             pvc: 'Thẻ nhựa PVC in theo yêu cầu',
             holder: 'Vỏ / Bao đựng thẻ (Card holder) in theo yêu cầu'
         };
         const catBadges = {
             lanyard: 'Dây Đeo Thẻ',
-            combo: 'Combo Trọn Bộ',
             pvc: 'Thẻ Nhựa PVC',
             holder: 'Vỏ / Bao Thẻ'
         };
@@ -2523,7 +2454,7 @@
         // Cập nhật số lượng tối thiểu linh hoạt theo sản phẩm (Vỏ thẻ: nhận in từ 20c)
         const minQty = getMinQty();
         const hintEl = document.getElementById('stepQtyHint');
-        if (hintEl) hintEl.textContent = cat === 'holder' ? 'Nhận in từ: 20 cái' : (cat === 'combo' ? 'Tối thiểu: 10 bộ' : 'Tối thiểu: 10 cái');
+        if (hintEl) hintEl.textContent = cat === 'holder' ? 'Nhận in từ: 20 cái' : 'Tối thiểu: 10 cái';
         const minTick = document.getElementById('sliderMinTick');
         if (minTick) minTick.textContent = minQty;
 
@@ -2698,7 +2629,7 @@
 
         // CẬP NHẬT TỨC THÌ 0ms TRÊN BẢNG DỰ TOÁN (TICKET)
         const qtyEl = document.getElementById('ticketQty');
-        const unitSuffix = (state.category === 'lanyard' ? 'sợi' : (state.category === 'combo' ? 'bộ' : (state.category === 'pvc' ? 'thẻ' : 'cái')));
+        const unitSuffix = (state.category === 'lanyard' ? 'sợi' : (state.category === 'pvc' ? 'thẻ' : 'cái'));
         if (qtyEl) qtyEl.textContent = `${state.qty} ${unitSuffix}`;
 
         const shipPerk = document.getElementById('ticketShippingPerk');
@@ -2720,21 +2651,12 @@
         fetchPrice();
     }
 
-    // Combo controls & Shareable quote URL
-    window.setComboWidth = function(w) {
-        state.lanyardWidth = w;
-        document.querySelectorAll('#panel_combo .options-grid-3 .opt-card').forEach(c => c.classList.remove('selected'));
-        const card = document.getElementById('comboWidth_' + w.replace('.', ''));
-        if (card) card.classList.add('selected');
-        updateProductPreview();
-        fetchPrice();
-    };
-
+    // Shareable quote URL
     window.copyCurrentQuoteLink = function() {
         const params = new URLSearchParams();
         params.set('cat', state.category);
         params.set('qty', String(state.qty));
-        if (state.category === 'lanyard' || state.category === 'combo') params.set('width', state.lanyardWidth);
+        if (state.category === 'lanyard') params.set('width', state.lanyardWidth);
         if (state.category === 'pvc') params.set('size', state.pvcSize);
         if (state.includeVat) params.set('vat', '1');
         const shareUrl = window.location.origin + '/bao-gia?' + params.toString();
@@ -2886,8 +2808,8 @@
 
         const name = (nameInput ? nameInput.value : '').trim();
         const rawPhone = (phoneInput ? phoneInput.value : '').trim();
-        const company = (companyInput ? companyInput.value : '').trim();
-        const email = (emailInput ? emailInput.value : '').trim();
+        const company = (state.includeVat && companyInput ? companyInput.value : '').trim();
+        const email = (state.includeVat && emailInput ? emailInput.value : '').trim();
         const deliveryAddress = (addressInput ? addressInput.value : '').trim();
         const notes = (notesInput ? notesInput.value : '').trim();
 
@@ -3215,7 +3137,7 @@
         try {
             const urlParams = new URLSearchParams(window.location.search);
             const qCat = (urlParams.get('cat') || '').toLowerCase();
-            if (qCat && ['lanyard', 'combo', 'pvc', 'holder'].includes(qCat)) {
+            if (qCat && ['lanyard', 'pvc', 'holder'].includes(qCat)) {
                 window.switchCategory(qCat);
             }
             const qQty = parseInt(urlParams.get('qty') || '', 10);
@@ -3225,8 +3147,7 @@
             const qWidth = urlParams.get('width') || urlParams.get('w');
             if (qWidth && ['1.5', '2.0', '2.5'].includes(qWidth)) {
                 state.lanyardWidth = qWidth;
-                if (state.category === 'combo') window.setComboWidth(qWidth);
-                else if (state.category === 'lanyard') window.setLanyardWidth(qWidth);
+                if (state.category === 'lanyard') window.setLanyardWidth(qWidth);
             }
             const qSize = urlParams.get('size');
             if (qSize && state.category === 'pvc' && ['5.4x8.6', '7x11', '9x12', 'custom'].includes(qSize)) {

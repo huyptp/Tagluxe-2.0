@@ -6,6 +6,8 @@ from backend.admin.routes import admin_bp, login_required, record_audit, validat
 from backend.services.agent_company import (
     AGENT_ROLES,
     agent_create_quote,
+    agent_ingest_prospects,
+    agent_update_prospect_status,
     compute_revenue_briefing,
     get_company_config,
     get_or_create_agent_token,
@@ -53,19 +55,22 @@ def admin_ai_company_config():
         'max_auto_order_value': request.form.get('max_auto_order_value'),
         'max_auto_discount_pct': request.form.get('max_auto_discount_pct'),
         'min_gross_margin_pct': request.form.get('min_gross_margin_pct'),
+        'max_daily_outreach_emails': request.form.get('max_daily_outreach_emails'),
         'gemini_model': request.form.get('gemini_model', 'gemini-2.5-flash'),
         'company_enabled': request.form.get('company_enabled') == '1',
         'auto_create_quotes': request.form.get('auto_create_quotes') == '1',
         'auto_update_status': request.form.get('auto_update_status') == '1',
         'auto_recalc_batches': request.form.get('auto_recalc_batches') == '1',
         'auto_send_email': request.form.get('auto_send_email') == '1',
+        'auto_hunt_prospects': request.form.get('auto_hunt_prospects') == '1',
+        'require_outreach_approval': request.form.get('require_outreach_approval') == '1',
     }
     cfg = save_company_config(form_data)
     record_audit(
         'update_ai_company_config',
         'setting',
         'agent_company_config',
-        f'Cập nhật mục tiêu {cfg["monthly_revenue_target"]:,} đ · ngưỡng tự động {cfg["max_auto_order_value"]:,} đ',
+        f'Cập nhật mục tiêu {cfg["monthly_revenue_target"]:,} đ · ngưỡng tự động {cfg["max_auto_order_value"]:,} đ · hạn mức chào hàng {cfg["max_daily_outreach_emails"]}/ngày',
     )
     flash('Đã lưu cấu hình mục tiêu doanh thu và giới hạn an toàn cho Công ty AI.', 'success')
     return redirect(url_for('admin.admin_ai_company'))
@@ -171,6 +176,55 @@ def admin_ai_company_resolve(action_id):
     return redirect(url_for('admin.admin_ai_company'))
 
 
+@admin_bp.route('/ai-company/hunter/prospect', methods=['POST'])
+@login_required
+def admin_ai_company_hunter_add():
+    if not validate_csrf():
+        abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
+
+    payload = {
+        'source_platform': request.form.get('source_platform', 'agent_reach'),
+        'source_url': request.form.get('source_url', ''),
+        'company_or_org': request.form.get('company_or_org', ''),
+        'contact_name': request.form.get('contact_name', ''),
+        'email': request.form.get('email', ''),
+        'phone': request.form.get('phone', ''),
+        'icp_segment': request.form.get('icp_segment', 'su_kien'),
+        'recommended_product': request.form.get('recommended_product', 'lanyard'),
+        'estimated_qty': request.form.get('estimated_qty', '100'),
+        'signal_summary': request.form.get('signal_summary', ''),
+    }
+    actor = f'agent:hunter({session.get("admin_username", "admin")})'
+    origin = request.url_root.rstrip('/') if request.url_root.startswith('https://') else 'https://tagluxe.store'
+    res = agent_ingest_prospects([payload], actor=actor, site_origin=origin)
+    if not res.get('success'):
+        flash(res.get('error', 'Không thể thêm khách tiềm năng.'), 'error')
+    elif res.get('created_count'):
+        flash('Đã thêm khách tiềm năng & soạn sẵn email chào hàng B2B kèm link Mockup/Báo giá!', 'success')
+    elif res.get('skipped_duplicates_count'):
+        flash('Email này đã tồn tại trong danh sách săn khách hoặc CRM khách hàng nên hệ thống tự bỏ qua để tránh gửi trùng.', 'error')
+    else:
+        reason = (res.get('skipped_invalid') or [{}])[0].get('reason', 'Thông tin email hoặc tên đơn vị chưa hợp lệ.')
+        flash(reason, 'error')
+    return redirect(url_for('admin.admin_ai_company') + '#leadHunterStudio')
+
+
+@admin_bp.route('/ai-company/hunter/prospects/<int:prospect_id>/action', methods=['POST'])
+@login_required
+def admin_ai_company_hunter_action(prospect_id):
+    if not validate_csrf():
+        abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
+
+    act = (request.form.get('action') or '').strip()
+    actor = session.get('admin_username', 'admin')
+    res = agent_update_prospect_status(prospect_id, act, actor=actor)
+    if res.get('success'):
+        flash(res.get('message', 'Đã cập nhật trạng thái khách tiềm năng.'), 'success')
+    else:
+        flash(res.get('error', 'Không thể cập nhật trạng thái.'), 'error')
+    return redirect(url_for('admin.admin_ai_company') + '#leadHunterStudio')
+
+
 @admin_bp.route('/ai-company/quote-pdf', methods=['POST'])
 @login_required
 def admin_ai_company_quote_pdf():
@@ -202,8 +256,7 @@ def admin_ai_company_quote_pdf():
 
     cat_names = {
         'lanyard': 'Dây đeo thẻ',
-        'combo': 'Combo dây đeo + thẻ/bao',
-        'holder': 'Bao đựng thẻ ABS',
+        'holder': 'Vỏ / Bao đựng thẻ',
         'pvc': 'Thẻ nhựa PVC',
     }
     if custom_unit > 0:
@@ -232,7 +285,7 @@ def admin_ai_company_quote_pdf():
         'discount_pct': discount_pct,
         'items': [{
             'name': item_name,
-            'unit': 'Bộ' if cat == 'combo' else 'Cái',
+            'unit': 'Cái',
             'quantity': qty,
             'unit_price': unit_price,
             'total_price': line_total,
