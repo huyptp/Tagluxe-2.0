@@ -383,6 +383,18 @@
               <div class="ai-hunter-mail-box" id="hunterMail_{{ pr.id }}">Tiêu đề: {{ pr.email_subject }}
 
 {{ pr.email_body }}</div>
+              {% if pr.sample_images %}
+              <div style="margin-top:8px">
+                <div class="muted" style="font-size:11px;font-weight:700;margin-bottom:4px">Ảnh sản phẩm thực tế đính kèm ({{ pr.sample_images|length }} ảnh):</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  {% for img in pr.sample_images %}
+                  <a href="{{ img.url }}" target="_blank" rel="noopener noreferrer" title="{{ img.label }}">
+                    <img src="/static/uploads/{{ img.filename }}" alt="{{ img.label }}" loading="lazy" style="width:54px;height:54px;object-fit:cover;border-radius:8px;border:1px solid rgba(15,23,42,0.14)">
+                  </a>
+                  {% endfor %}
+                </div>
+              </div>
+              {% endif %}
               <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
                 <button type="button" class="btn btn-secondary btn-sm" onclick="copyTextEl('hunterMail_{{ pr.id }}')">Chép toàn bộ email</button>
                 <a class="btn btn-secondary btn-sm" href="{{ gmail_compose_url }}" target="_blank" rel="noopener noreferrer">Mở Gmail soạn sẵn ↗</a>
@@ -390,19 +402,17 @@
             </details>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
               {% if pr.status == 'pending_approval' %}
-                {% if mail_tx.configured %}
-                <form method="POST" action="{{ url_for('admin.admin_ai_company_hunter_action', prospect_id=pr.id) }}" style="margin:0">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                  <input type="hidden" name="action" value="approve_and_send">
-                  <button type="submit" class="btn btn-primary btn-sm">✈ Duyệt &amp; Gửi ngay</button>
-                </form>
-                {% else %}
                 <form method="POST" action="{{ url_for('admin.admin_ai_company_hunter_action', prospect_id=pr.id) }}" style="margin:0">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                   <input type="hidden" name="action" value="approve">
-                  <button type="submit" class="btn btn-primary btn-sm">✓ Duyệt bản nháp</button>
+                  <button type="submit" class="btn btn-primary btn-sm">✓ Duyệt (Gửi qua Antigravity)</button>
                 </form>
-                <a class="btn btn-secondary btn-sm" href="{{ gmail_compose_url }}" target="_blank" rel="noopener noreferrer">Mở Gmail ↗</a>
+                {% if mail_tx.configured and mail_tx.provider != 'smtp' %}
+                <form method="POST" action="{{ url_for('admin.admin_ai_company_hunter_action', prospect_id=pr.id) }}" style="margin:0">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="action" value="approve_and_send">
+                  <button type="submit" class="btn btn-secondary btn-sm">✈ Duyệt &amp; Gửi web</button>
+                </form>
                 {% endif %}
                 <form method="POST" action="{{ url_for('admin.admin_ai_company_hunter_action', prospect_id=pr.id) }}" style="margin:0">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -410,7 +420,7 @@
                   <button type="submit" class="btn btn-danger btn-sm">✕ Bỏ</button>
                 </form>
               {% elif pr.status == 'approved' %}
-                {% if mail_tx.configured %}
+                {% if mail_tx.configured and mail_tx.provider != 'smtp' %}
                 <form method="POST" action="{{ url_for('admin.admin_ai_company_hunter_action', prospect_id=pr.id) }}" style="margin:0">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                   <input type="hidden" name="action" value="send_now">

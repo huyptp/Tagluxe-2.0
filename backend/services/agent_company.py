@@ -1159,7 +1159,7 @@ def compute_revenue_briefing() -> dict:
             'last_hunt_at': hunt_meta.get('last_hunt_at', ''),
             'last_hunt_summary': hunt_meta.get('last_hunt_summary', ''),
             'total_hunts': int(hunt_meta.get('total_hunts') or 0),
-            'recent_prospects': [p.to_dict() for p in recent_prospects],
+            'recent_prospects': [_serialize_prospect(p) for p in recent_prospects],
         },
         'hot_leads': scored_leads[:12],
         'closed_unconverted_quotes': closed_unconverted_quotes[:10],
@@ -1669,9 +1669,25 @@ _HUNTER_PRODUCT_NAMES = {
     'pvc': 'Thẻ nhựa PVC 4 lớp chuẩn ISO 7810',
     'holder': 'Vỏ / Bao đựng thẻ ABS in UV logo',
 }
+_HUNTER_SAMPLE_IMAGES = {
+    'lanyard': [
+        ('media_1789714507972.jpg', 'Mẫu dây đeo thẻ lụa satin & yoyo thực tế'),
+        ('media_1789714507975.jpg', 'Mẫu dây đeo thẻ doanh nghiệp in 2 mặt'),
+        ('media_1789714507982.jpg', 'Mẫu dây đeo thẻ sự kiện / trường học'),
+    ],
+    'pvc': [
+        ('media_1789319927667.jpg', 'Mẫu thẻ nhựa PVC 4 lớp sự kiện'),
+        ('media_1789319983784.jpg', 'Mẫu thẻ nhựa PVC in 2 mặt sắc nét'),
+        ('media_1789287481503.jpg', 'Mẫu thẻ nhựa PVC nhân viên chuẩn ATM'),
+    ],
+    'holder': [
+        ('media_1789317114085.jpg', 'Mẫu vỏ đựng thẻ ABS đứng in UV'),
+        ('media_1789287073763.jpg', 'Mẫu vỏ đựng thẻ ABS ngang in UV'),
+        ('media_1789320043265.jpg', 'Mẫu vỏ đựng thẻ thực tế tại xưởng'),
+    ],
+}
 _OPTOUT_FOOTER = (
-    'Lưu ý: Nếu đơn vị hiện chưa có nhu cầu, anh/chị chỉ cần phản hồi "Không nhận tin" — '
-    'TAGLUXE sẽ ngừng liên hệ ngay lập tức.'
+    'Nếu đơn vị hiện chưa có nhu cầu, Anh/Chị chỉ cần phản hồi "Không nhận tin" để bên em ngừng liên hệ.'
 )
 
 
@@ -1694,8 +1710,33 @@ def _normalize_hunter_product(raw_cat: str) -> str:
     return 'lanyard'
 
 
+def get_outreach_sample_images(raw_cat: str, site_origin: str = 'https://tagluxe.store') -> list:
+    """Returns 3 curated real workshop product sample photos for the given product category."""
+    cat = _normalize_hunter_product(raw_cat)
+    origin = (site_origin or 'https://tagluxe.store').rstrip('/')
+    uploads_dir = os.path.abspath(
+        os.path.join(os.path.dirname(__file__), '..', '..', 'frontend', 'storefront', 'static', 'uploads')
+    )
+    items = []
+    for filename, label in _HUNTER_SAMPLE_IMAGES.get(cat, _HUNTER_SAMPLE_IMAGES['lanyard']):
+        local_path = os.path.join(uploads_dir, filename)
+        items.append({
+            'filename': filename,
+            'label': label,
+            'local_path': local_path if os.path.isfile(local_path) else '',
+            'url': f'{origin}/static/uploads/{filename}',
+        })
+    return items
+
+
+def _serialize_prospect(rec: OutboundProspect, site_origin: str = 'https://tagluxe.store') -> dict:
+    d = rec.to_dict()
+    d['sample_images'] = get_outreach_sample_images(rec.recommended_product, site_origin=site_origin)
+    return d
+
+
 def build_outreach_email(prospect: dict, cfg: dict = None, site_origin: str = 'https://tagluxe.store') -> dict:
-    """Drafts a concise, respectful Vietnamese B2B cold outreach email tied to real TAGLUXE pricing, real hotline & UTM links."""
+    """Drafts a short, polite Vietnamese B2B price-introduction email with attached workshop product photos (NO Demo 2D tool links)."""
     cfg = cfg or get_company_config()
     origin = (site_origin or 'https://tagluxe.store').rstrip('/')
     hotline = (cfg.get('hotline_phone') or '0343 019 097').strip()
@@ -1714,74 +1755,54 @@ def build_outreach_email(prospect: dict, cfg: dict = None, site_origin: str = 'h
         qty = max(10, min(100_000, int(prospect.get('estimated_qty') or 100)))
     except (TypeError, ValueError):
         qty = 100
-    signal = str(prospect.get('signal_summary') or '').strip()[:400]
-    signal = re.sub(r'\s*\([^)]*agent\s*reach[^)]*\)', '', signal, flags=re.IGNORECASE).strip()
 
     pricing = calculate_product_price(category=cat, quantity=qty, width='2.0', include_vat=False)
     unit_price = int(pricing.get('unit_price') or 0)
     total_price = int(pricing.get('total_price') or (unit_price * qty))
-    prod_name = _HUNTER_PRODUCT_NAMES[cat]
     prod_short = {
         'lanyard': 'Dây đeo thẻ lụa satin',
         'pvc': 'Thẻ nhựa PVC 4 lớp',
         'holder': 'Vỏ đựng thẻ ABS in UV',
     }[cat]
-
-    mockup_url = f'{origin}/tao-mockup-mien-phi?utm_source=email_outreach&utm_medium=agent_reach&utm_campaign={icp}'
-    quote_url = f'{origin}/bao-gia?cat={cat}&qty={qty}&utm_source=email_outreach&utm_medium=agent_reach&utm_campaign={icp}'
+    sample_images = get_outreach_sample_images(cat, site_origin=origin)
 
     greeting = f'Kính gửi {contact} — {company},' if contact else f'Kính gửi Anh/Chị phụ trách tại {company},'
-    context_line = (
-        f'Em rất ấn tượng với các hoạt động của đơn vị ({signal}) và xin phép gửi lời chào hợp tác cho các chương trình sắp tới từ xưởng in TAGLUXE.'
-        if signal
-        else f'Em xin phép gửi lời chào hợp tác từ xưởng in TAGLUXE — đơn vị sản xuất trực tiếp dây đeo thẻ, thẻ nhựa PVC và vỏ đựng thẻ cho doanh nghiệp & sự kiện.'
-    )
 
-    if icp == 'su_kien':
-        subject = f'[{company}] Xưởng in {prod_short} cho sự kiện — giao nhanh 2–4 ngày (TAGLUXE)'
-        hook = 'Với các chương trình hội thảo / sự kiện có đông khách mời và BTC, TAGLUXE hỗ trợ dựng mockup 2D miễn phí trong 30 phút và in gấp giao tận nơi trong 2–4 ngày.'
-    elif icp == 'truong_hoc':
-        subject = f'[{company}] Báo giá xưởng {prod_short} cho sinh viên / sự kiện trường — TAGLUXE'
-        hook = 'Xưởng TAGLUXE nhận in từ 10 cái đến hàng nghìn cái, màu sắc chuẩn nhận diện trường/CLB và xuất đủ hóa đơn VAT 8%.'
-    elif icp == 'benh_vien':
-        subject = f'[{company}] Giải pháp {prod_short} bền màu, xuất VAT 8% — TAGLUXE'
-        hook = 'Dây lụa satin mịn không xù lông & thẻ nhựa PVC 4 lớp chống nước 100%, phù hợp môi trường bệnh viện/phòng khám.'
+    if icp == 'truong_hoc':
+        subject = f'[{company}] Chào giá xưởng in {prod_short} cho trường / sự kiện — TAGLUXE'
+    elif icp == 'su_kien':
+        subject = f'[{company}] Chào giá xưởng in {prod_short} cho sự kiện — TAGLUXE'
     else:
-        subject = f'[{company}] Xưởng in trực tiếp {prod_short} (từ {_fmt_vnd(unit_price)}/cái) — TAGLUXE'
-        hook = 'Xưởng sản xuất trực tiếp không qua trung gian, nhận in từ 10 cái, thiết kế demo 2D miễn phí và xuất đầy đủ hóa đơn VAT 8%.'
+        subject = f'[{company}] Chào giá xưởng in {prod_short} — TAGLUXE'
 
     body = (
         f'{greeting}\n\n'
-        f'{context_line}\n'
-        f'{hook}\n\n'
-        f'• Sản phẩm đề xuất: {prod_name}\n'
-        f'• Mức giá tham khảo tại mốc {qty} cái: chỉ {_fmt_vnd(unit_price)}/cái (tạm tính {_fmt_vnd(total_price)} chưa VAT)\n'
-        f'• Công cụ tự thử logo 2D miễn phí: {mockup_url}\n'
-        f'• Tra cứu bảng giá nhanh theo số lượng: {quote_url}\n\n'
-        f'Nếu Anh/Chị cần nhận file PDF báo giá chính thức (có VAT 8%) hoặc bản thiết kế mockup đính kèm logo của {company}, '
-        f'Anh/Chị chỉ cần phản hồi email này hoặc nhắn Zalo {hotline} để xưởng lên mẫu ngay hôm nay.\n\n'
+        f'TAGLUXE là xưởng in trực tiếp dây đeo thẻ lụa satin, thẻ nhựa PVC và vỏ đựng thẻ theo yêu cầu (nhận từ 10 cái, có xuất hóa đơn VAT 8%).\n\n'
+        f'Em xin gửi mức giá xưởng tham khảo cho hạng mục {prod_short}:\n'
+        f'• Mốc {qty} cái: {_fmt_vnd(unit_price)}/cái (tạm tính {_fmt_vnd(total_price)} chưa VAT)\n\n'
+        f'Em có gửi kèm một vài ảnh sản phẩm thực tế tại xưởng để Anh/Chị tham khảo chất lượng in. '
+        f'Rất mong có cơ hội được hợp tác cùng {company} trong các chương trình sắp tới.\n\n'
         f'Trân trọng,\n'
-        f'Đội ngũ tư vấn B2B — TAGLUXE\n'
-        f'Website: {origin} | Zalo/Hotline: {hotline_sig}\n\n'
+        f'TAGLUXE · {origin}\n'
+        f'Zalo / Hotline: {hotline_sig}\n\n'
         f'{_OPTOUT_FOOTER}'
     )
 
     ai_engine = 'rule'
     ai_text, engine_used = _call_gemini_text(
         system_prompt=(
-            'Bạn là chuyên viên phát triển khách hàng B2B của xưởng in TAGLUXE (chỉ kinh doanh 3 dòng sản phẩm: '
-            'Dây đeo thẻ lụa satin, Thẻ nhựa PVC 4 lớp, Vỏ đựng thẻ ABS; KHÔNG nhắc tới Combo). '
-            'Viết 1 email chào hàng tiếng Việt ngắn gọn (< 150 chữ), lịch sự, không spam, có 1 dòng CTA tự nhiên, '
-            f'dùng ĐÚNG số Zalo/Hotline {hotline} (tuyệt đối không bịa số điện thoại khác), '
-            'giữ nguyên 2 link UTM và giữ dòng từ chối nhận tin ở cuối. Trả về đúng định dạng:\n'
+            'Bạn là nhân viên kinh doanh xưởng in TAGLUXE (chỉ có 3 sản phẩm: Dây đeo thẻ lụa satin, Thẻ nhựa PVC 4 lớp, Vỏ đựng thẻ ABS; '
+            'KHÔNG nhắc tới Combo, KHÔNG nhắc tên công ty Đức Anh hay MST). '
+            'Viết 1 email chào hàng tiếng Việt THẬT NGẮN GỌN (< 85 chữ), lịch sự, tinh tế: '
+            'CHỈ chào giá tham khảo, nhắc có đính kèm vài ảnh sản phẩm thực tế và bày tỏ mong muốn hợp tác. '
+            'TUYỆT ĐỐI KHÔNG đưa link công cụ Demo 2D / Mockup hay nhiều đường link công cụ rườm rà. '
+            f'Dùng ĐÚNG số Zalo/Hotline {hotline_sig} và giữ câu từ chối nhận tin ở cuối. Trả về đúng định dạng:\n'
             'SUBJECT: <tiêu đề>\nBODY:\n<nội dung>'
         ),
         user_prompt=(
-            f'Đơn vị: {company}\nNgười nhận: {contact or "Phòng phụ trách"}\nPhân khúc: {_ICP_LABELS[icp]}\n'
-            f'Tín hiệu MXH/Web: {signal or "Hoạt động tổ chức/nhân sự"}\n'
-            f'Sản phẩm đề xuất: {prod_name} × {qty} cái (~{_fmt_vnd(unit_price)}/cái)\n'
-            f'Zalo/Hotline bắt buộc: {hotline_sig}\n'
-            f'Link Mockup: {mockup_url}\nLink Báo giá: {quote_url}\n'
+            f'Đơn vị: {company}\nNgười nhận: {contact or "Anh/Chị phụ trách"}\n'
+            f'Sản phẩm: {prod_short} × {qty} cái ({_fmt_vnd(unit_price)}/cái, tạm tính {_fmt_vnd(total_price)} chưa VAT)\n'
+            f'Website: {origin}\nZalo/Hotline bắt buộc: {hotline_sig}\n'
             f'Footer bắt buộc: {_OPTOUT_FOOTER}'
         ),
         cfg=cfg,
@@ -1791,9 +1812,13 @@ def build_outreach_email(prospect: dict, cfg: dict = None, site_origin: str = 'h
             subj_part, body_part = ai_text.split('BODY:', 1)
             parsed_subj = subj_part.replace('SUBJECT:', '').strip().splitlines()[0].strip()[:240]
             parsed_body = body_part.strip()
-            if parsed_subj and len(parsed_body) >= 60:
+            low_body = parsed_body.lower()
+            forbidden = ('tao-mockup-mien-phi', 'demo 2d', 'mockup', 'combo', 'đức anh', '0101547663', '0394.467.856')
+            if parsed_subj and 45 <= len(parsed_body) <= 900 and not any(bad in low_body for bad in forbidden):
                 if 'Không nhận tin' not in parsed_body:
                     parsed_body = f'{parsed_body}\n\n{_OPTOUT_FOOTER}'
+                if hotline not in parsed_body:
+                    parsed_body = f'{parsed_body}\nZalo / Hotline: {hotline_sig}'
                 subject = parsed_subj
                 body = parsed_body
                 ai_engine = engine_used
@@ -1807,11 +1832,12 @@ def build_outreach_email(prospect: dict, cfg: dict = None, site_origin: str = 'h
         'estimated_qty': qty,
         'unit_price': unit_price,
         'estimated_value': total_price,
+        'sample_images': sample_images,
         'ai_engine': ai_engine,
     }
 
 
-def send_outbound_email_direct(to_email: str, subject: str, body: str) -> tuple:
+def send_outbound_email_direct(to_email: str, subject: str, body: str, sample_images: list = None) -> tuple:
     """Sends a real email from the server via HTTPS-443 APIs (Brevo/Resend/Apps Script) or SMTP.
 
     Returns (ok: bool, message_id_or_error: str, provider: str).
@@ -1824,19 +1850,32 @@ def send_outbound_email_direct(to_email: str, subject: str, body: str) -> tuple:
 
     if transport['provider'] == 'brevo':
         try:
+            import base64
             import requests
             api_key = (os.environ.get('BREVO_API_KEY') or '').strip()
+            payload = {
+                'sender': {'name': from_name, 'email': transport['sender']},
+                'to': [{'email': to_email}],
+                'replyTo': {'email': transport['sender']},
+                'subject': subject,
+                'textContent': body,
+            }
+            attachments = []
+            for img in (sample_images or [])[:3]:
+                lpath = img.get('local_path') or ''
+                if lpath and os.path.isfile(lpath):
+                    with open(lpath, 'rb') as fp:
+                        attachments.append({
+                            'name': img.get('filename') or os.path.basename(lpath),
+                            'content': base64.b64encode(fp.read()).decode('ascii'),
+                        })
+            if attachments:
+                payload['attachment'] = attachments
             resp = requests.post(
                 'https://api.brevo.com/v3/smtp/email',
                 headers={'api-key': api_key, 'Content-Type': 'application/json', 'Accept': 'application/json'},
-                json={
-                    'sender': {'name': from_name, 'email': transport['sender']},
-                    'to': [{'email': to_email}],
-                    'replyTo': {'email': transport['sender']},
-                    'subject': subject,
-                    'textContent': body,
-                },
-                timeout=(5, 18),
+                json=payload,
+                timeout=(5, 22),
             )
             if 200 <= resp.status_code < 300:
                 mid = (resp.json() or {}).get('messageId') or f'brevo:{uuid.uuid4().hex[:12]}'
@@ -1912,6 +1951,16 @@ def send_outbound_email_direct(to_email: str, subject: str, body: str) -> tuple:
         msg_id = make_msgid(domain='tagluxe.store')
         msg['Message-ID'] = msg_id
         msg.set_content(body, subtype='plain', charset='utf-8')
+        for img in (sample_images or [])[:3]:
+            lpath = img.get('local_path') or ''
+            if lpath and os.path.isfile(lpath):
+                with open(lpath, 'rb') as fp:
+                    msg.add_attachment(
+                        fp.read(),
+                        maintype='image',
+                        subtype='jpeg',
+                        filename=img.get('filename') or os.path.basename(lpath),
+                    )
         host = transport['host']
         port = transport['port']
         try:
@@ -2126,7 +2175,7 @@ def agent_ingest_prospects(prospects: list, actor: str = 'agent:hunter', site_or
             ai_engine=draft['ai_engine'],
             resolved_by='' if initial_status == 'pending_approval' else actor,
         )
-        created_items.append(rec.to_dict())
+        created_items.append(_serialize_prospect(rec, site_origin=site_origin))
 
     db.session.commit()
     return {
@@ -2160,7 +2209,7 @@ def agent_list_prospects(status: str = '', limit: int = 30) -> dict:
         'remaining_today': max(0, daily_limit - sent_today),
         'email_transport': get_email_transport_status(),
         'count': len(rows),
-        'prospects': [r.to_dict() for r in rows],
+        'prospects': [_serialize_prospect(r) for r in rows],
     }
 
 
@@ -2206,7 +2255,12 @@ def agent_send_prospect_now(prospect_id: int, actor: str = 'admin', auto_approve
             ),
         }
 
-    ok, result_or_err, provider = send_outbound_email_direct(rec.email, rec.email_subject, rec.email_body)
+    ok, result_or_err, provider = send_outbound_email_direct(
+        rec.email,
+        rec.email_subject,
+        rec.email_body,
+        sample_images=get_outreach_sample_images(rec.recommended_product),
+    )
     if not ok:
         if rec.status == 'pending_approval' and auto_approve:
             rec.status = 'approved'
