@@ -1,106 +1,36 @@
 {% extends 'base.html' %}
 
-{% block title %}{% if page_title %}{{ page_title }} | TAGLUXE{% else %}TagLuxe - In Dây Đeo Thẻ Theo Yêu Cầu | Thẻ Nhựa PVC, Vỏ Thẻ TP.HCM{% endif %}{% endblock %}
-{% block meta_desc %}{% if page_description %}{{ page_description }}{% else %}TagLuxe chuyên in dây đeo thẻ theo yêu cầu, thẻ nhựa PVC, vỏ đựng thẻ cho doanh nghiệp, trường học, câu lạc bộ và fandom. Nhận từ 10 dây, hỗ trợ thiết kế cơ bản, giao toàn quốc, Có VAT.{% endif %}{% endblock %}
+{% block title %}{% if page_title %}{{ page_title }} | TagLuxe{% else %}TagLuxe - In Dây Đeo Thẻ Theo Yêu Cầu, Thẻ Nhựa PVC &amp; Bao Đựng Thẻ TP.HCM, Hà Nội{% endif %}{% endblock %}
+{% block meta_desc %}{% if page_description %}{{ page_description }}{% else %}Xưởng in dây đeo thẻ lụa satin theo yêu cầu, thẻ nhựa PVC 4 lớp, bao đựng thẻ &amp; Combo trọn bộ tại TP.HCM và Hà Nội. Nhận từ 10 dây, miễn phí demo 2D, tải PDF báo giá ngay, Có VAT 8%.{% endif %}{% endblock %}
 
 {% block canonical_path %}{{ page_path }}{% endblock %}
 {% block og_url %}{{ page_path }}{% endblock %}
-{% block og_title %}{{ page_title or 'TAGLUXE — In dây đeo thẻ theo yêu cầu' }}{% endblock %}
-{% block og_desc %}{{ page_description or 'Dây đeo thẻ, thẻ nhựa PVC và vỏ đựng thẻ in theo yêu cầu.' }}{% endblock %}
+{% block og_title %}{{ page_title or 'TagLuxe — In Dây Đeo Thẻ Theo Yêu Cầu, Thẻ PVC & Bao Đựng Thẻ' }}{% endblock %}
+{% block og_desc %}{{ page_description or 'Dây đeo thẻ lụa satin, thẻ nhựa PVC 4 lớp, bao đựng thẻ & Combo trọn bộ in theo yêu cầu từ 10 dây. Có VAT 8%.' }}{% endblock %}
 {% block preload_image %}
 {% if page_section == 'home' and hero_images %}
 <link rel="preload" as="image"
-      href="{{ url_for('static', filename='uploads/' + hero_images[0]) }}"
+      href="{{ url_for('static', filename='uploads/' + hero_images[0]) }}?v={{ asset_v }}"
       fetchpriority="high">
 {% endif %}
 {% endblock %}
 
-{% block faq_schema %}{% if page_section in ['home','faq'] %}
+{% block faq_schema %}{% if page_section in ['home','faq'] and home_faqs %}
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "FAQPage",
   "mainEntity": [
+    {% for item in home_faqs %}
     {
       "@type": "Question",
-      "name": "Đặt in dây đeo thẻ số lượng tối thiểu là bao nhiêu?",
+      "name": {{ item.q | tojson }},
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "TagLuxe nhận in dây đeo thẻ từ 10 dây trở lên. Không yêu cầu số lượng lớn như các xưởng in truyền thống."
+        "text": {{ item.a | tojson }}
       }
-    },
-    {
-      "@type": "Question",
-      "name": "Phí thiết kế demo dây đeo thẻ có mất tiền không?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "TagLuxe hỗ trợ thiết kế demo 2D cơ bản cho khách hàng trước khi đưa vào sản xuất."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Thời gian sản xuất dây đeo thẻ là bao lâu?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Thông thường từ 2-4 ngày làm việc tùy số lượng và độ phức tạp thiết kế. Có dịch vụ in gấp trong 1-2 ngày."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "TagLuxe có hỗ trợ xuất hóa đơn VAT không?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Có. TagLuxe hỗ trợ xuất hóa đơn VAT đầy đủ cho doanh nghiệp và tổ chức."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Có thể in dây đeo thẻ với nhiều màu sắc không?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Có. TagLuxe in ấn sắc nét theo yêu cầu trên chất liệu lụa Satin cao cấp, bền màu và chi tiết đến từng nét vẽ nhỏ."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "TagLuxe giao hàng những tỉnh thành nào?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "TagLuxe giao hàng toàn quốc qua các dịch vụ vận chuyển như GHN, GHTK, J&T Express. Thời gian giao hàng từ 1-3 ngày tùy khu vực."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Dây đeo thẻ TagLuxe sử dụng chất liệu gì?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "TagLuxe chuyên sâu dòng chất liệu Lụa Satin cao cấp: bề mặt mềm mịn sang trọng, chống trầy xước, in ấn sắc nét chuẩn màu và bền màu tuyệt đối."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Giá in dây đeo thẻ tại TagLuxe bao nhiêu tiền?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Giá in dây đeo thẻ tại TagLuxe từ 15.000đ/sợi tùy chất liệu và số lượng. Liên hệ Zalo Quốc Huy (0343 019 097) hoặc Zalo Thanh Thảo (0355 314 012) để nhận báo giá chi tiết và ưu đãi theo số lượng."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "In thẻ nhựa PVC tại TagLuxe như thế nào?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "TagLuxe in thẻ nhựa PVC 2 mặt full màu theo thiết kế riêng, kích thước chuẩn thẻ ATM (86x54mm). Nhận từ 10 thẻ, sản xuất trong 2-4 ngày làm việc."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Vỏ đựng thẻ (Card holder) của TagLuxe có thể in logo không?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Có. Vỏ đựng thẻ nhựa ABS của TagLuxe in full màu theo thiết kế riêng, bao gồm cả logo thương hiệu, shop nhận in từ 20 cái. Sản phẩm bảo vệ thẻ khỏi trầy xước và cong vênh."
-      }
-    }
+    }{% if not loop.last %},{% endif %}
+    {% endfor %}
   ]
 }
 </script>
@@ -541,10 +471,10 @@
             <div class="lg-surface lg-process-card" data-glare>
                 <div class="lg-proc-top">
                     <span class="lg-proc-num">02</span>
-                    <span class="lg-proc-icon"><i data-lucide="wallet"></i></span>
+                    <span class="lg-proc-icon"><i data-lucide="palette"></i></span>
                 </div>
-                <h3>Nhận Cọc &amp; Lên Demo</h3>
-                <p>TagLuxe báo giá chi tiết, nhận đặt cọc và hỗ trợ dựng thiết kế demo 2D cơ bản chuẩn kích thước.</p>
+                <h3>Lên Demo 2D Miễn Phí</h3>
+                <p>TagLuxe báo giá chi tiết và hỗ trợ dựng thiết kế demo 2D chuẩn kích thước miễn phí trước khi cọc in.</p>
             </div>
 
             <div class="lg-surface lg-process-card" data-glare>
@@ -620,7 +550,69 @@
 <!-- ===== BÁO GIÁ NHANH & TÍNH PHÍ TỰ ĐỘNG ===== -->
 {% if page_section in ['home','calculator'] %}{% include 'components/price_calculator.html' %}{% endif %}
 
-<!-- ===== FAQ SECTION (Accessible Native Buttons) ===== -->
+{% if page_section == 'calculator' and pricing_tables %}
+<section id="bang-gia-niem-yet" class="lg-stage lg-grain lg-sec" style="padding-top:12px;" aria-label="Bảng giá xưởng niêm yết 2026">
+    <div class="lg-bg-light"></div>
+    <div class="container">
+        <div class="lg-sec-head" style="margin-bottom:22px;">
+            <div>
+                <div class="lg-sec-kicker">Minh bạch giá xưởng 2026</div>
+                <h2 class="lg-sec-h2">Bảng Giá Niêm Yết Theo Bậc Số Lượng</h2>
+                <p class="lg-sec-sub">Đơn giá đồng bộ trực tiếp từ hệ thống xưởng TagLuxe (chưa gồm VAT 8%). Bấm <strong>Tính nhanh</strong> ở bất kỳ mốc nào để áp dụng ngay lên bảng tính &amp; xuất PDF Đức Anh.</p>
+            </div>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap:18px;">
+            {% set table_specs = [
+                ('Dây đeo thẻ Lụa Satin 2.0cm', 'lanyard', 'lanyard', 'dây', pricing_tables.get('lanyard', [])),
+                ('Combo Trọn Bộ (Dây + PVC + Bao thẻ)', 'combo', 'combo', 'bộ', pricing_tables.get('combo', [])),
+                ('Thẻ nhựa PVC 4 lớp (5.4 × 8.6cm)', 'pvc', 'pvc_5.4x8.6', 'thẻ', pricing_tables.get('pvc_5.4x8.6', [])),
+                ('Bao đựng thẻ ABS In UV theo logo', 'holder', 'holder', 'cái', pricing_tables.get('holder', []))
+            ] %}
+            {% for tbl_title, calc_cat, tbl_key, unit_lbl, rows in table_specs %}
+            {% if rows %}
+            <div class="lg-surface" style="padding:20px; border-radius:20px;">
+                <h3 style="font-size:16px; font-weight:800; color:#050506; margin:0 0 12px 0;">{{ tbl_title }}</h3>
+                <div style="overflow-x:auto;">
+                    <table style="width:100%; border-collapse:collapse; font-size:13.5px;">
+                        <thead>
+                            <tr style="border-bottom:1px solid rgba(15,23,42,0.12); color:#475569; text-align:left;">
+                                <th style="padding:8px 6px;">Số lượng</th>
+                                <th style="padding:8px 6px;">Đơn giá</th>
+                                <th style="padding:8px 6px; text-align:right;">Áp dụng</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for r in rows %}
+                            <tr style="border-bottom:1px solid rgba(15,23,42,0.06);">
+                                <td style="padding:8px 6px; font-weight:600; color:#0f172a;">{{ r.range_label }}</td>
+                                <td class="tabular" style="padding:8px 6px; font-weight:800; color:#065f46;">{{ '{:,.0f}'.format(r.unit_price).replace(',', '.') }}đ/{{ unit_lbl }}</td>
+                                <td style="padding:8px 6px; text-align:right;">
+                                    <a href="/bao-gia?cat={{ calc_cat }}&qty={{ r.min_qty }}#calculator" style="font-size:12.5px; font-weight:700; color:#050506; text-decoration:underline;">Tính nhanh →</a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+        <div class="lg-surface" style="margin-top:20px; padding:18px 22px; border-radius:18px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px;">
+            <div>
+                <strong style="font-size:15px; color:#050506; display:block;">Chưa có file thiết kế? Tự ghép logo lên dây đeo ngay trên trình duyệt!</strong>
+                <span style="font-size:13.5px; color:#5C5C62;">Công cụ Mockup 2D miễn phí giúp bạn thử màu dây, bản rộng &amp; tải ảnh PNG gửi duyệt nội bộ trong 30 giây.</span>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <a href="/tao-mockup-mien-phi" class="btn-lg-black" style="padding:10px 18px; font-size:13px;">Mở Mockup Studio 2D →</a>
+                <a href="/kien-thuc" class="btn-lg-glass" style="padding:10px 16px; font-size:13px;">Xem cẩm nang đặt in</a>
+            </div>
+        </div>
+    </div>
+</section>
+{% endif %}
+
+<!-- ===== FAQ SECTION (Accessible Native Buttons, 1:1 Parity with FAQPage JSON-LD) ===== -->
 {% if page_section in ['home','faq'] %}
 <section id="faq" class="lg-stage lg-grain lg-sec" aria-label="Câu hỏi thường gặp">
     <div class="lg-bg-light">
@@ -635,26 +627,18 @@
                 {% else %}
                 <h2 class="lg-sec-h2">Câu Hỏi Thường Gặp</h2>
                 {% endif %}
-                <p class="lg-sec-sub">Thông tin về số lượng tối thiểu, thiết kế demo 2D, thẻ nhựa PVC, vỏ thẻ, VAT và giao hàng.</p>
+                <p class="lg-sec-sub">Thông tin về số lượng tối thiểu, thiết kế demo 2D, thẻ nhựa PVC, vỏ thẻ, báo giá PDF, VAT và giao hàng.</p>
             </div>
         </div>
 
         <div class="lg-faq-list">
-            {% set faqs = [
-                ('Đặt in dây đeo thẻ số lượng tối thiểu là bao nhiêu?', 'TagLuxe nhận in dây đeo thẻ từ <strong>10 dây</strong> trở lên. Phù hợp cho cả câu lạc bộ nhỏ, sự kiện ngắn ngày lẫn doanh nghiệp lớn.'),
-                ('Phí thiết kế demo 2D có mất tiền không?', 'TagLuxe <strong>hỗ trợ thiết kế demo 2D cơ bản miễn phí</strong> để bạn duyệt bố cục và màu sắc trước khi đưa vào sản xuất.'),
-                ('Thời gian sản xuất dây đeo thẻ, thẻ PVC và vỏ thẻ là bao lâu?', 'Thông thường <strong>2–4 ngày làm việc</strong> từ khi duyệt mẫu cuối cùng. Có hỗ trợ làm gấp 1–2 ngày tùy tiến độ sự kiện.'),
-                ('Thẻ nhựa PVC và vỏ đựng thẻ có in theo thiết kế riêng không?', '<strong>Có.</strong> Thẻ nhựa PVC 4 lớp chuẩn ATM (0.76mm) in 2 mặt chống nước, hỗ trợ đục lỗ oval/tròn. Vỏ nhựa ABS hỗ trợ in UV logo riêng từ 20 cái, kèm lựa chọn ABS trơn và Silicon khóa zip.'),
-                ('TagLuxe có hỗ trợ xuất hóa đơn VAT không?', '<strong>Có.</strong> TagLuxe hỗ trợ xuất hóa đơn VAT đầy đủ theo đúng quy định cho doanh nghiệp, trường học và tổ chức.'),
-                ('TagLuxe giao hàng ở những khu vực nào?', 'TagLuxe phục vụ tại <strong>TP.HCM, Hà Nội</strong> và giao hàng <strong>toàn quốc</strong> qua các đơn vị vận chuyển uy tín (1–3 ngày tùy tỉnh thành).')
-            ] %}
-            {% for q, a in faqs %}
+            {% for item in home_faqs %}
             <div class="lg-surface lg-faq-item {{ 'open' if loop.first else '' }}">
                 <button type="button" class="lg-faq-btn" aria-expanded="{{ 'true' if loop.first else 'false' }}" onclick="toggleLgFaq(this)">
-                    <span>{{ q }}</span>
+                    <span>{{ item.q }}</span>
                     <span class="lg-faq-plus" aria-hidden="true">+</span>
                 </button>
-                <div class="lg-faq-body">{{ a | safe }}</div>
+                <div class="lg-faq-body">{{ item.a }}</div>
             </div>
             {% endfor %}
         </div>
@@ -719,9 +703,9 @@
                 </div>
             </div>
 
-            <form id="contactDemoForm" class="lg-surface lg-contact-form" data-glare enctype="multipart/form-data">
-                <h3>Gửi Yêu Cầu Tư Vấn &amp; Demo 2D</h3>
-                <p class="sub">Điền nhanh thông tin bên dưới, đội ngũ TagLuxe sẽ liên hệ lại qua Zalo kèm phương án thiết kế.</p>
+            <form id="contactDemoForm" class="lg-surface lg-contact-form" data-glare>
+                <h3>Gửi Yêu Cầu Tư Vấn &amp; Demo 2D Miễn Phí</h3>
+                <p class="sub">Điền nhanh thông tin bên dưới, hệ thống tự tạo báo giá dự kiến (có thể tải PDF mẫu Công ty Đức Anh) và chuyên viên TagLuxe sẽ nhắn Zalo gửi demo 2D.</p>
 
                 <div id="contactFormStatus" class="lg-form-status" role="status" aria-live="polite"></div>
 
@@ -738,12 +722,23 @@
 
                 <div class="lg-form-2col">
                     <div class="lg-field">
+                        <label for="cEmail">Email nhận báo giá (tùy chọn)</label>
+                        <input id="cEmail" name="email" type="email" placeholder="VD: hr@congty.vn">
+                    </div>
+                    <div class="lg-field">
+                        <label for="cCompany">Công ty / Tổ chức (tùy chọn)</label>
+                        <input id="cCompany" name="company" type="text" placeholder="VD: Công ty TNHH ABC">
+                    </div>
+                </div>
+
+                <div class="lg-form-2col">
+                    <div class="lg-field">
                         <label for="cCat">Sản phẩm quan tâm</label>
                         <select id="cCat" name="product_category">
-                            <option value="Dây đeo thẻ + Thẻ PVC + Vỏ đựng">Dây đeo thẻ + Thẻ PVC + Vỏ đựng</option>
-                            <option value="Dây đeo thẻ in chuyển nhiệt">Dây đeo thẻ in chuyển nhiệt</option>
-                            <option value="Thẻ nhựa PVC">Thẻ nhựa PVC</option>
-                            <option value="Vỏ đựng thẻ ABS / Silicon">Vỏ đựng thẻ ABS / Silicon</option>
+                            <option value="combo">Combo Dây đeo thẻ + Thẻ PVC + Vỏ đựng (Tiết kiệm)</option>
+                            <option value="lanyard">Dây đeo thẻ in chuyển nhiệt</option>
+                            <option value="pvc">Thẻ nhựa PVC 4 lớp</option>
+                            <option value="holder">Bao / Vỏ đựng thẻ ABS &amp; Silicon</option>
                         </select>
                     </div>
                     <div class="lg-field">
@@ -754,17 +749,11 @@
 
                 <div class="lg-field">
                     <label for="cNotes">Ghi chú quy cách &amp; ngày cần hàng</label>
-                    <textarea id="cNotes" name="notes" rows="3" placeholder="VD: In logo 2 mặt, móc cua đen nhám, cần nhận hàng trước thứ 6..."></textarea>
+                    <textarea id="cNotes" name="notes" rows="3" placeholder="VD: In logo 2 mặt, móc cua đen nhám, cần nhận hàng trước thứ 6... (File logo AI/PDF/PNG bạn gửi thẳng qua Zalo sau khi gửi form để giữ nguyên độ nét gốc)"></textarea>
                 </div>
 
-                <label class="lg-drop-zone" for="cFiles">
-                    <strong style="display:block; font-size:13.5px; color:#050506;" id="cFileLabel">Đính kèm file logo / thiết kế (không bắt buộc)</strong>
-                    <span style="font-size:12px; color:#5C5C62;">Hỗ trợ PNG, JPG, PDF, AI, PSD, ZIP • Tối đa 16 MB</span>
-                    <input id="cFiles" name="files" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.pdf,.ai,.psd,.zip,.rar" style="display:none;">
-                </label>
-
                 <button type="submit" id="contactSubmitBtn" class="btn-lg-black" style="width:100%; padding:15px 24px;" data-magnetic>
-                    <span class="btn-roll"><span id="contactSubmitTxt">Gửi Yêu Cầu Tư Vấn</span><span>Gửi Yêu Cầu Tư Vấn</span></span>
+                    <span class="btn-roll"><span id="contactSubmitTxt">Gửi Yêu Cầu Tư Vấn &amp; Nhận Báo Giá</span><span>Gửi Yêu Cầu Tư Vấn &amp; Nhận Báo Giá</span></span>
                     <span class="btn-arrow-pill">→</span>
                 </button>
             </form>
@@ -791,26 +780,13 @@ window.toggleLgFaq = function(btn) {
     }
 };
 
-// Contact page form submission wired directly to /api/request-demo
+// Contact page form submission wired directly to /api/request-demo with UTM + instant PDF quote link
 (function() {
     var form = document.getElementById('contactDemoForm');
     if (!form) return;
-    var fileInput = document.getElementById('cFiles');
-    var fileLabel = document.getElementById('cFileLabel');
     var statusBox = document.getElementById('contactFormStatus');
     var submitBtn = document.getElementById('contactSubmitBtn');
     var submitTxt = document.getElementById('contactSubmitTxt');
-
-    if (fileInput && fileLabel) {
-        fileInput.addEventListener('change', function() {
-            if (this.files && this.files.length > 0) {
-                var names = Array.prototype.map.call(this.files, function(f) { return f.name; }).join(', ');
-                fileLabel.textContent = 'Đã chọn (' + this.files.length + ' tệp): ' + names;
-            } else {
-                fileLabel.textContent = 'Đính kèm file logo / thiết kế (không bắt buộc)';
-            }
-        });
-    }
 
     form.addEventListener('submit', async function(e) {
         e.preventDefault();
@@ -819,22 +795,48 @@ window.toggleLgFaq = function(btn) {
         if (submitTxt) submitTxt.textContent = 'Đang gửi yêu cầu...';
 
         try {
-            var fd = new FormData(form);
+            var attr = (typeof window.tlxGetAttribution === 'function') ? window.tlxGetAttribution() : {};
             var reqId = 'contact_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
-            fd.append('request_id', reqId);
+            var payload = {
+                request_id: reqId,
+                customer_name: (document.getElementById('cName') || {}).value || '',
+                phone: (document.getElementById('cPhone') || {}).value || '',
+                email: (document.getElementById('cEmail') || {}).value || '',
+                company: (document.getElementById('cCompany') || {}).value || '',
+                product_category: (document.getElementById('cCat') || {}).value || 'combo',
+                quantity_range: (document.getElementById('cQty') || {}).value || '50',
+                notes: (document.getElementById('cNotes') || {}).value || '',
+                utm_source: attr.utm_source || '',
+                utm_medium: attr.utm_medium || '',
+                utm_campaign: attr.utm_campaign || '',
+                landing_page: attr.landing_page || window.location.pathname
+            };
             var res = await fetch('/api/request-demo', {
                 method: 'POST',
-                headers: { 'X-Request-ID': reqId },
-                body: fd
+                headers: { 'Content-Type': 'application/json', 'X-Request-ID': reqId },
+                body: JSON.stringify(payload)
             });
             var json = await res.json().catch(function() { return {}; });
             if (res.ok && json.success) {
+                if (typeof window.tlxTrack === 'function') {
+                    window.tlxTrack('demo_submit', { category: payload.product_category });
+                }
                 if (statusBox) {
                     statusBox.className = 'lg-form-status ok';
-                    statusBox.textContent = json.message || 'Đã gửi yêu cầu thành công! Đội ngũ TagLuxe sẽ liên hệ qua Zalo trong ít phút.';
+                    var extraLinks = '';
+                    if (json.pdf_url || json.share_url) {
+                        extraLinks += '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">';
+                        if (json.pdf_url) {
+                            extraLinks += '<a href="' + json.pdf_url + '" style="display:inline-flex;align-items:center;padding:7px 13px;border-radius:10px;background:#34d399;color:#052016;font-weight:800;font-size:12.5px;text-decoration:none;">⬇ Tải PDF báo giá (Đức Anh)</a>';
+                        }
+                        if (json.share_url) {
+                            extraLinks += '<a href="' + json.share_url + '" style="display:inline-flex;align-items:center;padding:7px 13px;border-radius:10px;background:rgba(255,255,255,0.16);color:#ffffff;border:1px solid rgba(255,255,255,0.3);font-weight:700;font-size:12.5px;text-decoration:none;">Xem báo giá &amp; QR cọc →</a>';
+                        }
+                        extraLinks += '</div>';
+                    }
+                    statusBox.innerHTML = '<div>Đã gửi yêu cầu thành công (Mã #' + (json.quote_id || json.request_id || '') + ')! Chuyên viên TagLuxe sẽ nhắn Zalo gửi Demo 2D ngay.</div>' + extraLinks;
                 }
                 form.reset();
-                if (fileLabel) fileLabel.textContent = 'Đính kèm file logo / thiết kế (không bắt buộc)';
             } else {
                 if (statusBox) {
                     statusBox.className = 'lg-form-status err';
@@ -848,7 +850,7 @@ window.toggleLgFaq = function(btn) {
             }
         } finally {
             if (submitBtn) submitBtn.disabled = false;
-            if (submitTxt) submitTxt.textContent = 'Gửi Yêu Cầu Tư Vấn';
+            if (submitTxt) submitTxt.textContent = 'Gửi Yêu Cầu Tư Vấn & Nhận Báo Giá';
         }
     });
 })();

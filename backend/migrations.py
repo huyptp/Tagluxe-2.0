@@ -307,6 +307,43 @@ def run_migrations(app, db):
                     ),
                 ]
             ),
+            (
+                "v011_add_quote_growth_fields",
+                [
+                    ("quotes", "email", "ALTER TABLE quotes ADD COLUMN email VARCHAR(254) DEFAULT ''"),
+                    ("quotes", "company", "ALTER TABLE quotes ADD COLUMN company VARCHAR(160) DEFAULT ''"),
+                    ("quotes", "delivery_address", "ALTER TABLE quotes ADD COLUMN delivery_address VARCHAR(500) DEFAULT ''"),
+                    ("quotes", "share_token", "ALTER TABLE quotes ADD COLUMN share_token VARCHAR(40) DEFAULT ''"),
+                    ("quotes", "utm_source", "ALTER TABLE quotes ADD COLUMN utm_source VARCHAR(80) DEFAULT ''"),
+                    ("quotes", "utm_medium", "ALTER TABLE quotes ADD COLUMN utm_medium VARCHAR(80) DEFAULT ''"),
+                    ("quotes", "utm_campaign", "ALTER TABLE quotes ADD COLUMN utm_campaign VARCHAR(120) DEFAULT ''"),
+                    ("quotes", "landing_page", "ALTER TABLE quotes ADD COLUMN landing_page VARCHAR(255) DEFAULT ''"),
+                    ("quotes", "referrer_host", "ALTER TABLE quotes ADD COLUMN referrer_host VARCHAR(160) DEFAULT ''"),
+                ]
+            ),
+            (
+                "v012_add_daily_traffic_metrics",
+                [
+                    (
+                        "daily_traffic_metrics",
+                        None,
+                        f"""
+                        CREATE TABLE IF NOT EXISTS daily_traffic_metrics (
+                            id {sync_task_pk},
+                            metric_date DATE NOT NULL,
+                            event_name VARCHAR(40) NOT NULL,
+                            path VARCHAR(160) DEFAULT '/' NOT NULL,
+                            utm_source VARCHAR(80) DEFAULT 'direct' NOT NULL,
+                            utm_campaign VARCHAR(100) DEFAULT '' NOT NULL,
+                            hits INTEGER DEFAULT 0 NOT NULL,
+                            value_vnd BIGINT DEFAULT 0 NOT NULL,
+                            updated_at {dt_type} DEFAULT CURRENT_TIMESTAMP NOT NULL,
+                            UNIQUE (metric_date, event_name, path, utm_source, utm_campaign)
+                        )
+                        """
+                    ),
+                ]
+            ),
         ]
 
         for version, tasks in migrations:

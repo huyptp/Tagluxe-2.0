@@ -1110,11 +1110,14 @@
                 <button type="button" class="cat-tab-btn active" id="tabBtn_lanyard" onclick="switchCategory('lanyard')">
                     <span>Dây Đeo Thẻ</span>
                 </button>
+                <button type="button" class="cat-tab-btn" id="tabBtn_combo" onclick="switchCategory('combo')">
+                    <span>Combo Trọn Bộ <small style="font-size:0.72em;padding:1px 6px;border-radius:999px;background:#059669;color:#fff;margin-left:4px;">Tiết kiệm</small></span>
+                </button>
                 <button type="button" class="cat-tab-btn" id="tabBtn_pvc" onclick="switchCategory('pvc')">
                     <span>Thẻ Nhựa PVC</span>
                 </button>
                 <button type="button" class="cat-tab-btn" id="tabBtn_holder" onclick="switchCategory('holder')">
-                    <span>Vỏ Đựng Thẻ</span>
+                    <span>Vỏ / Bao Thẻ</span>
                 </button>
             </div>
         </div>
@@ -1390,12 +1393,44 @@
                     </div>
                 </div>
 
+                <!-- PANEL 4: COMBO TRỌN BỘ (DÂY + THẺ PVC + VỎ ĐỰNG THẺ) -->
+                <div id="panel_combo" class="cat-panel" style="display:none;">
+                    <div class="calc-step-block">
+                        <div class="step-heading">
+                            <div class="step-num-pill">2</div>
+                            <h3>Chọn Bản Rộng Dây Trong Bộ Combo</h3>
+                            <span class="step-heading-hint">Đã gồm Dây satin 2 mặt + Thẻ PVC + Bao thẻ</span>
+                        </div>
+                        <div class="options-grid-3">
+                            <label class="opt-card" id="comboWidth_15" onclick="setComboWidth('1.5')">
+                                <span class="opt-title">Bản 1.5 cm</span>
+                                <span class="opt-sub">Nhẹ nhàng, gọn gàng</span>
+                                <span class="opt-diff">- 1.000 đ / bộ</span>
+                            </label>
+                            <label class="opt-card selected" id="comboWidth_20" onclick="setComboWidth('2.0')">
+                                <div class="opt-badge-tag">Phổ Biến</div>
+                                <span class="opt-title">Bản 2.0 cm</span>
+                                <span class="opt-sub">Chuẩn công ty &amp; sự kiện</span>
+                                <span class="opt-diff">Giá gốc Combo</span>
+                            </label>
+                            <label class="opt-card" id="comboWidth_25" onclick="setComboWidth('2.5')">
+                                <span class="opt-title">Bản 2.5 cm</span>
+                                <span class="opt-sub">Rộng nổi bật logo lớn</span>
+                                <span class="opt-diff">+ 2.500 đ / bộ</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div style="padding:13px 15px;border-radius:12px;background:rgba(5,150,105,0.08);border:1px solid rgba(5,150,105,0.24);font-size:0.84rem;color:#065f46;margin-bottom:18px;line-height:1.5;">
+                        <strong>Combo trọn bộ bao gồm:</strong> (1) Dây đeo thẻ lụa satin in 2 mặt full màu + móc kim loại · (2) Thẻ nhựa PVC 4 lớp chuẩn ATM · (3) Bao đựng thẻ đồng bộ — tiết kiệm <strong>15–22%</strong> so với đặt lẻ từng món.
+                    </div>
+                </div>
+
 
                 <!-- BƯỚC 4/5: THÔNG TIN KHÁCH HÀNG & HÓA ĐƠN -->
                 <div class="calc-step-block">
                     <div class="step-heading">
                         <div class="step-num-pill" id="stepContactNum">4</div>
-                        <h3>Thông Tin Tư Vấn &amp; Đặt In Demo 2D</h3>
+                        <h3>Thông Tin Tư Vấn &amp; Xuất Báo Giá PDF</h3>
                     </div>
 
                     <!-- Tùy chọn Xuất Hóa Đơn VAT 8% -->
@@ -1439,7 +1474,29 @@
                         </div>
                     </div>
 
-                    <div class="calc-field">
+                    <div class="contact-grid-2" style="margin-top:10px;">
+                        <div class="calc-field">
+                            <label for="cCompany">Công ty / Tổ chức (in lên file PDF báo giá)</label>
+                            <div class="calc-input-box">
+                                <input type="text" id="cCompany" class="calc-txt-input" placeholder="VD: Công ty TNHH Thời Trang KIAS (tùy chọn)">
+                            </div>
+                        </div>
+                        <div class="calc-field">
+                            <label for="cEmail">Email nhận bản báo giá PDF (tùy chọn)</label>
+                            <div class="calc-input-box">
+                                <input type="email" id="cEmail" class="calc-txt-input" placeholder="VD: procurement@congty.vn">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="calc-field" style="margin-top:10px;">
+                        <label for="cAddress">Địa chỉ giao hàng (hiển thị trên PDF báo giá · tùy chọn)</label>
+                        <div class="calc-input-box">
+                            <input type="text" id="cAddress" class="calc-txt-input" placeholder="VD: 28A Phố Huế, Hoàn Kiếm, Hà Nội hoặc Quận 1, TP.HCM">
+                        </div>
+                    </div>
+
+                    <div class="calc-field" style="margin-top:10px;">
                         <label for="cNotes">Ghi chú thiết kế / Ngày cần hàng</label>
                         <textarea id="cNotes" class="calc-txt-area" rows="2" placeholder="VD: In màu xanh navy có logo công ty, cần giao trước ngày 25 tại TP.HCM..."></textarea>
                     </div>
@@ -1534,14 +1591,26 @@
                     <div class="summary-total-box">
                         <div class="total-box-lbl" id="ticketTotalLabel">Tổng chi phí tạm tính (chưa VAT)</div>
                         <div class="total-box-amount" id="ticketTotal">1.000.000 đ</div>
-                        <div class="total-discount-tag" id="ticketDiscount">Đã áp dụng chiết khấu theo số lượng</div>
+                        <div class="total-discount-tag" id="ticketDiscount">Đã áp dụng đơn giá bậc xưởng theo số lượng</div>
+                    </div>
+
+                    <!-- Dynamic Revenue-Lifting Upsell Box (Next Tier Cliff + Combo Upgrade) -->
+                    <div id="ticketUpsellWrap" style="display:none; margin-bottom:14px; display:flex; flex-direction:column; gap:8px;">
+                        <div id="upsellNextTierCard" style="display:none; padding:10px 12px; border-radius:11px; background:#fffbeb; border:1px solid #fcd34d; font-size:0.8rem; color:#78350f; line-height:1.45;">
+                            <div id="upsellNextTierText" style="margin-bottom:6px; font-weight:600;"></div>
+                            <button type="button" id="upsellNextTierBtn" style="padding:5px 10px; border-radius:8px; border:1px solid #d97706; background:#ffffff; color:#92400e; font-size:0.76rem; font-weight:700; cursor:pointer;">Áp dụng mốc này →</button>
+                        </div>
+                        <div id="upsellComboCard" style="display:none; padding:10px 12px; border-radius:11px; background:#ecfdf5; border:1px solid #6ee7b7; font-size:0.8rem; color:#065f46; line-height:1.45;">
+                            <div id="upsellComboText" style="margin-bottom:6px; font-weight:600;"></div>
+                            <button type="button" id="upsellComboBtn" style="padding:5px 10px; border-radius:8px; border:1px solid #059669; background:#059669; color:#ffffff; font-size:0.76rem; font-weight:700; cursor:pointer;">Chuyển sang Combo Trọn Bộ →</button>
+                        </div>
                     </div>
 
                     <!-- Benefits -->
                     <ul class="summary-benefits">
                         <li>
                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-                            Miễn phí thiết kế demo 2D chuẩn kích thước
+                            Miễn phí thiết kế demo 2D &amp; xuất PDF báo giá ngay
                         </li>
                         <li id="ticketPrintBenefit">
                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
@@ -1557,7 +1626,11 @@
 
                     <button type="submit" id="btnSubmitForm" class="btn-corporate-submit">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
-                        <span id="btnSubmitText">GỬI YÊU CẦU TƯ VẤN &amp; IN ẤN</span>
+                        <span id="btnSubmitText">GỬI YÊU CẦU &amp; TẢI PDF BÁO GIÁ</span>
+                    </button>
+
+                    <button type="button" id="btnCopyShareCalcLink" onclick="copyCurrentQuoteLink()" style="margin-top:8px;width:100%;padding:9px 12px;border-radius:10px;border:1px solid rgba(15,23,42,0.16);background:rgba(255,255,255,0.78);color:#0f172a;font-size:0.8rem;font-weight:700;cursor:pointer;">
+                        Sao chép link dự toán này để gửi duyệt nội bộ
                     </button>
 
                 </div>
@@ -1576,30 +1649,40 @@
         </button>
     </div>
 
-    <!-- Success Modal (Monochrome Liquid Glass) -->
+    <!-- Success Modal (Monochrome Liquid Glass + Instant Duc Anh PDF & Share Link) -->
     <div id="quoteSuccessModal" style="display:none; position:fixed; inset:0; background:rgba(5,5,6,0.72); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); z-index:99999; align-items:center; justify-content:center; padding:20px;">
-        <div class="lg-zalo-dialog" style="max-width:460px; padding:32px 26px; text-align:center;">
-            <div style="width:62px; height:62px; border-radius:50%; background:#050506; color:#FFFFFF; display:flex; align-items:center; justify-content:center; margin:0 auto 16px auto;">
-                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+        <div class="lg-zalo-dialog" style="max-width:480px; padding:28px 24px; text-align:center;">
+            <div style="width:58px; height:58px; border-radius:50%; background:#050506; color:#FFFFFF; display:flex; align-items:center; justify-content:center; margin:0 auto 14px auto;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
             </div>
-            <h3 style="font-size:1.35rem; font-weight:800; color:#050506; margin:0 0 8px 0;">Gửi Yêu Cầu Thành Công!</h3>
-            <p style="font-size:0.88rem; color:#5C5C62; line-height:1.5; margin:0 0 18px 0;">
-                Yêu cầu báo giá &amp; in ấn của bạn đã gửi đến <strong>TagLuxe</strong>.
-                Mã: <strong id="modalQuoteId" style="color:#050506; font-family:monospace; background:rgba(0,0,0,0.08); padding:2px 8px; border-radius:6px;">#TL-0000</strong>
+            <h3 style="font-size:1.3rem; font-weight:800; color:#050506; margin:0 0 6px 0;">Gửi Yêu Cầu Thành Công!</h3>
+            <p style="font-size:0.86rem; color:#5C5C62; line-height:1.5; margin:0 0 14px 0;">
+                Mã báo giá của bạn: <strong id="modalQuoteId" style="color:#050506; font-family:monospace; background:rgba(0,0,0,0.08); padding:2px 8px; border-radius:6px;">#TL-0000</strong>
             </p>
-            <div id="modalSummaryBox" style="background:rgba(255,255,255,0.85); border:1px solid rgba(0,0,0,0.1); border-radius:14px; padding:14px; text-align:left; font-size:0.85rem; color:#1C1C1F; margin-bottom:20px; line-height:1.6;"></div>
-            <div style="font-size:0.8rem; font-weight:700; color:#5C5C62; margin-bottom:10px;">Chọn chuyên viên Zalo để nhận Demo 2D ngay:</div>
+            <div id="modalSummaryBox" style="background:rgba(255,255,255,0.85); border:1px solid rgba(0,0,0,0.1); border-radius:14px; padding:13px; text-align:left; font-size:0.84rem; color:#1C1C1F; margin-bottom:14px; line-height:1.55;"></div>
+
+            <!-- Instant B2B PDF & Shareable Link Actions -->
+            <div id="modalDocActions" style="display:none; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px;">
+                <a id="modalPdfLink" href="#" class="btn-lg-black" style="padding:10px 10px; border-radius:12px; font-size:0.82rem; background:#065f46; justify-content:center;">
+                    Tải PDF báo giá
+                </a>
+                <a id="modalShareLink" href="#" target="_blank" rel="noopener" class="btn-lg-glass" style="padding:10px 10px; border-radius:12px; font-size:0.82rem; justify-content:center;">
+                    Xem trang báo giá / QR
+                </a>
+            </div>
+
+            <div style="font-size:0.78rem; font-weight:700; color:#5C5C62; margin-bottom:8px;">Chọn chuyên viên Zalo để gửi logo &amp; nhận Demo 2D ngay:</div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
-                <a id="modalZaloLink" href="https://zalo.me/0343019097" target="_blank" rel="noopener" class="btn-lg-black" style="flex-direction:column; gap:2px; padding:11px 10px; border-radius:14px; font-size:0.84rem;">
+                <a id="modalZaloLink" href="https://zalo.me/0343019097" target="_blank" rel="noopener" class="btn-lg-black" style="flex-direction:column; gap:2px; padding:10px 10px; border-radius:14px; font-size:0.84rem;">
                     <span>Zalo Quốc Huy</span>
                     <span class="tabular" style="font-size:0.74rem; opacity:0.78;">0343 019 097</span>
                 </a>
-                <a id="modalZaloLink2" href="https://zalo.me/0355314012" target="_blank" rel="noopener" class="btn-lg-black" style="flex-direction:column; gap:2px; padding:11px 10px; border-radius:14px; font-size:0.84rem;">
+                <a id="modalZaloLink2" href="https://zalo.me/0355314012" target="_blank" rel="noopener" class="btn-lg-black" style="flex-direction:column; gap:2px; padding:10px 10px; border-radius:14px; font-size:0.84rem;">
                     <span>Zalo Thanh Thảo</span>
                     <span class="tabular" style="font-size:0.74rem; opacity:0.78;">0355 314 012</span>
                 </a>
             </div>
-            <button type="button" onclick="closeQuoteModal()" class="btn-lg-glass" style="width:100%; padding:10px 16px; font-size:0.86rem;">
+            <button type="button" onclick="closeQuoteModal()" class="btn-lg-glass" style="width:100%; padding:9px 16px; font-size:0.84rem;">
                 Đóng cửa sổ
             </button>
         </div>
@@ -2191,8 +2274,9 @@
         const cat = state.category;
         const prodNames = {
             lanyard: 'Dây đeo thẻ in chuyển nhiệt cao cấp',
+            combo: 'Combo Trọn Bộ (Dây + Thẻ PVC + Bao thẻ)',
             pvc: 'Thẻ nhựa PVC in theo yêu cầu',
-            holder: 'Vỏ đựng thẻ (Card holder) in theo yêu cầu'
+            holder: 'Vỏ / Bao đựng thẻ (Card holder) in theo yêu cầu'
         };
 
         const badgeEl = document.getElementById('ticketCatBadge');
@@ -2202,14 +2286,14 @@
         if (prodEl) prodEl.textContent = prodNames[cat] || 'Sản phẩm đặt in';
 
         const qtyEl = document.getElementById('ticketQty');
-        const unitSuffix = (cat === 'lanyard' ? 'sợi' : (cat === 'pvc' ? 'thẻ' : 'cái'));
+        const unitSuffix = (cat === 'lanyard' ? 'sợi' : (cat === 'combo' ? 'bộ' : (cat === 'pvc' ? 'thẻ' : 'cái')));
         if (qtyEl) qtyEl.textContent = `${data.quantity} ${unitSuffix}`;
 
         const specsEl = document.getElementById('ticketSpecs');
         if (specsEl) specsEl.textContent = data.specs || data.width || '-';
 
         const accRow = document.getElementById('ticketAccRow');
-        const accText = document.getElementById('ticketAcc');
+        const accText = document.getElementById('ticketAccVal') || document.getElementById('ticketAcc');
         if (accRow && accText) {
             if (data.accessories && data.accessories.length > 0) {
                 accRow.style.display = 'flex';
@@ -2259,6 +2343,47 @@
         const totalText = data.is_custom_size ? 'Báo giá qua Zalo' : formatVND(data.total_price);
         if (totalEl) totalEl.textContent = totalText;
 
+        // Render dynamic revenue-lifting Upsell hints (Next Tier Cliff + Combo Upgrade)
+        const upWrap = document.getElementById('ticketUpsellWrap');
+        const ntCard = document.getElementById('upsellNextTierCard');
+        const ntText = document.getElementById('upsellNextTierText');
+        const ntBtn = document.getElementById('upsellNextTierBtn');
+        const cbCard = document.getElementById('upsellComboCard');
+        const cbText = document.getElementById('upsellComboText');
+        const cbBtn = document.getElementById('upsellComboBtn');
+        const hints = data.upsell_hints || {};
+        let anyHint = false;
+        if (ntCard && ntText && ntBtn) {
+            if (!data.is_custom_size && hints.next_tier && hints.next_tier.target_qty) {
+                const nt = hints.next_tier;
+                ntText.textContent = nt.label;
+                ntBtn.textContent = `Áp dụng mốc ${nt.target_qty} ${unitSuffix} →`;
+                ntBtn.onclick = function() {
+                    if (typeof window.tlxTrack === 'function') window.tlxTrack('upsell_click', { label: 'next_tier_' + nt.target_qty, value: nt.new_total_price });
+                    setQty(nt.target_qty, true, true);
+                };
+                ntCard.style.display = 'block';
+                anyHint = true;
+            } else {
+                ntCard.style.display = 'none';
+            }
+        }
+        if (cbCard && cbText && cbBtn) {
+            if (!data.is_custom_size && cat !== 'combo' && hints.combo_upgrade && hints.combo_upgrade.available) {
+                const cu = hints.combo_upgrade;
+                cbText.textContent = cu.label;
+                cbBtn.onclick = function() {
+                    if (typeof window.tlxTrack === 'function') window.tlxTrack('upsell_click', { label: 'combo_upgrade', value: cu.combo_total_price });
+                    window.switchCategory('combo');
+                };
+                cbCard.style.display = 'block';
+                anyHint = true;
+            } else {
+                cbCard.style.display = 'none';
+            }
+        }
+        if (upWrap) upWrap.style.display = anyHint ? 'flex' : 'none';
+
         if (!window._lgDockInteractionBound) {
             window._lgDockInteractionBound = true;
             window._lgUserInteractedCalc = false;
@@ -2267,6 +2392,9 @@
             const tabBarNode = document.querySelector('#calculator .category-tab-bar');
             const markCalcInteracted = (ev) => {
                 if (dockNode && ev && ev.target && dockNode.contains(ev.target)) return;
+                if (!window._lgUserInteractedCalc && typeof window.tlxTrack === 'function') {
+                    window.tlxTrack('calc_interact', { category: state.category, value: data.total_price || 0 });
+                }
                 window._lgUserInteractedCalc = true;
             };
             [formNode, tabBarNode].forEach((el) => {
@@ -2336,7 +2464,7 @@
         state.category = cat;
 
         const contactNum = document.getElementById('stepContactNum');
-        if (contactNum) contactNum.textContent = (cat === 'pvc') ? '5' : '4';
+        if (contactNum) contactNum.textContent = (cat === 'pvc') ? '5' : (cat === 'combo' ? '3' : '4');
 
         const printBenefit = document.getElementById('ticketPrintBenefit');
         if (printBenefit) {
@@ -2344,6 +2472,7 @@
             if (sp) {
                 if (cat === 'holder') sp.textContent = 'In UV sắc nét theo thiết kế hoặc vỏ trơn/silicon bền đẹp';
                 else if (cat === 'pvc') sp.textContent = 'Nhựa PVC 4 lớp chuẩn ATM, in 2 mặt chống nước';
+                else if (cat === 'combo') sp.textContent = 'Trọn bộ Dây lụa satin + Thẻ PVC 4 lớp + Bao đựng thẻ đồng bộ';
                 else sp.textContent = 'In chuyển nhiệt cao cấp, sắc nét bền màu';
             }
         }
@@ -2361,26 +2490,30 @@
         // Update step titles & units
         const titles = {
             lanyard: 'Số Lượng Dây Cần In',
+            combo: 'Số Lượng Bộ Combo Cần In',
             pvc: 'Số Lượng Thẻ PVC Cần In',
-            holder: 'Số Lượng Vỏ Đựng Thẻ'
+            holder: 'Số Lượng Vỏ / Bao Đựng Thẻ'
         };
         const units = {
             lanyard: 'sợi dây',
+            combo: 'bộ combo',
             pvc: 'thẻ',
             holder: 'cái'
         };
-        document.getElementById('stepQtyTitle').textContent = titles[cat];
-        document.getElementById('qtyDisplayUnit').textContent = units[cat];
+        document.getElementById('stepQtyTitle').textContent = titles[cat] || titles.lanyard;
+        document.getElementById('qtyDisplayUnit').textContent = units[cat] || units.lanyard;
 
         const prodNames = {
             lanyard: 'Dây đeo thẻ in chuyển nhiệt cao cấp',
+            combo: 'Combo Trọn Bộ (Dây + Thẻ PVC + Bao thẻ)',
             pvc: 'Thẻ nhựa PVC in theo yêu cầu',
-            holder: 'Vỏ đựng thẻ (Card holder) in theo yêu cầu'
+            holder: 'Vỏ / Bao đựng thẻ (Card holder) in theo yêu cầu'
         };
         const catBadges = {
             lanyard: 'Dây Đeo Thẻ',
+            combo: 'Combo Trọn Bộ',
             pvc: 'Thẻ Nhựa PVC',
-            holder: 'Vỏ Đựng Thẻ'
+            holder: 'Vỏ / Bao Thẻ'
         };
         const prodEl = document.getElementById('ticketProdName');
         if (prodEl) prodEl.textContent = prodNames[cat] || 'Sản phẩm đặt in';
@@ -2390,7 +2523,7 @@
         // Cập nhật số lượng tối thiểu linh hoạt theo sản phẩm (Vỏ thẻ: nhận in từ 20c)
         const minQty = getMinQty();
         const hintEl = document.getElementById('stepQtyHint');
-        if (hintEl) hintEl.textContent = cat === 'holder' ? 'Nhận in từ: 20 cái' : 'Tối thiểu: 10 cái';
+        if (hintEl) hintEl.textContent = cat === 'holder' ? 'Nhận in từ: 20 cái' : (cat === 'combo' ? 'Tối thiểu: 10 bộ' : 'Tối thiểu: 10 cái');
         const minTick = document.getElementById('sliderMinTick');
         if (minTick) minTick.textContent = minQty;
 
@@ -2565,17 +2698,19 @@
 
         // CẬP NHẬT TỨC THÌ 0ms TRÊN BẢNG DỰ TOÁN (TICKET)
         const qtyEl = document.getElementById('ticketQty');
-        const unitSuffix = (state.category === 'lanyard' ? 'sợi' : (state.category === 'pvc' ? 'thẻ' : 'cái'));
+        const unitSuffix = (state.category === 'lanyard' ? 'sợi' : (state.category === 'combo' ? 'bộ' : (state.category === 'pvc' ? 'thẻ' : 'cái')));
         if (qtyEl) qtyEl.textContent = `${state.qty} ${unitSuffix}`;
 
         const shipPerk = document.getElementById('ticketShippingPerk');
         if (shipPerk) {
             if (state.qty >= 100) {
                 shipPerk.querySelector('span').textContent = 'Tặng phí vận chuyển nội thành TP.HCM (Đơn từ 100)';
-                shipPerk.style.color = '#fbbf24';
+                shipPerk.style.color = '#050506';
+                shipPerk.style.fontWeight = '700';
             } else {
                 shipPerk.querySelector('span').textContent = 'Hỗ trợ đóng gói & giao hàng toàn quốc';
                 shipPerk.style.color = '';
+                shipPerk.style.fontWeight = '';
             }
         }
 
@@ -2584,6 +2719,38 @@
 
         fetchPrice();
     }
+
+    // Combo controls & Shareable quote URL
+    window.setComboWidth = function(w) {
+        state.lanyardWidth = w;
+        document.querySelectorAll('#panel_combo .options-grid-3 .opt-card').forEach(c => c.classList.remove('selected'));
+        const card = document.getElementById('comboWidth_' + w.replace('.', ''));
+        if (card) card.classList.add('selected');
+        updateProductPreview();
+        fetchPrice();
+    };
+
+    window.copyCurrentQuoteLink = function() {
+        const params = new URLSearchParams();
+        params.set('cat', state.category);
+        params.set('qty', String(state.qty));
+        if (state.category === 'lanyard' || state.category === 'combo') params.set('width', state.lanyardWidth);
+        if (state.category === 'pvc') params.set('size', state.pvcSize);
+        if (state.includeVat) params.set('vat', '1');
+        const shareUrl = window.location.origin + '/bao-gia?' + params.toString();
+        const btn = document.getElementById('btnCopyShareCalcLink');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(shareUrl).then(() => {
+                if (btn) {
+                    const old = btn.textContent;
+                    btn.textContent = '✓ Đã sao chép link dự toán!';
+                    setTimeout(() => { btn.textContent = old; }, 2200);
+                }
+            }).catch(() => {});
+        } else {
+            window.prompt('Sao chép link dự toán báo giá này:', shareUrl);
+        }
+    };
 
     // Lanyard controls
     window.setLanyardWidth = function(w) {
@@ -2712,10 +2879,16 @@
 
         const nameInput = document.getElementById('cName');
         const phoneInput = document.getElementById('cPhone');
+        const companyInput = document.getElementById('cCompany');
+        const emailInput = document.getElementById('cEmail');
+        const addressInput = document.getElementById('cAddress');
         const notesInput = document.getElementById('cNotes');
 
         const name = (nameInput ? nameInput.value : '').trim();
         const rawPhone = (phoneInput ? phoneInput.value : '').trim();
+        const company = (companyInput ? companyInput.value : '').trim();
+        const email = (emailInput ? emailInput.value : '').trim();
+        const deliveryAddress = (addressInput ? addressInput.value : '').trim();
         const notes = (notesInput ? notesInput.value : '').trim();
 
         if (!name) {
@@ -2745,15 +2918,27 @@
         const btn = document.getElementById('btnSubmitForm');
         const btnText = document.getElementById('btnSubmitText');
         btn.disabled = true;
-        btnText.textContent = 'Đang gửi yêu cầu...';
+        btnText.textContent = 'Đang tạo báo giá & file PDF...';
+
+        const attr = (typeof window.tlxGetAttribution === 'function') ? window.tlxGetAttribution() : {};
+        const reqId = 'quote_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
 
         fetch('/api/submit-quote', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-Request-ID': reqId },
             body: JSON.stringify({
+                request_id: reqId,
                 category: state.category,
                 customer_name: name,
                 phone: cleanPhone,
+                company: company,
+                email: email,
+                delivery_address: deliveryAddress,
+                utm_source: attr.utm_source || '',
+                utm_medium: attr.utm_medium || '',
+                utm_campaign: attr.utm_campaign || '',
+                landing_page: attr.landing_page || window.location.pathname,
+                referrer_host: attr.referrer_host || '',
                 quantity: state.qty,
                 width: state.lanyardWidth,
                 accessories: state.lanyardAccs,
@@ -2770,12 +2955,25 @@
         .then(res => res.json())
         .then(data => {
             btn.disabled = false;
-            btnText.textContent = 'GỬI YÊU CẦU TƯ VẤN & IN ẤN';
+            btnText.textContent = 'GỬI YÊU CẦU & TẢI PDF BÁO GIÁ';
 
             if (data.success && data.quote) {
                 const q = data.quote;
                 const quoteId = q.id || 'TAGLUXE';
                 document.getElementById('modalQuoteId').textContent = '#' + quoteId;
+
+                if (typeof window.tlxTrack === 'function') {
+                    window.tlxTrack('quote_submit', { category: state.category, value: q.total_price || 0, label: quoteId });
+                }
+
+                const docActions = document.getElementById('modalDocActions');
+                const pdfLink = document.getElementById('modalPdfLink');
+                const shareLink = document.getElementById('modalShareLink');
+                if (docActions && pdfLink && shareLink && data.pdf_url && data.share_url) {
+                    pdfLink.href = data.pdf_url;
+                    shareLink.href = data.share_url;
+                    docActions.style.display = 'grid';
+                }
 
                 const safeCategory = escapeHtml(q.category);
                 const safeName = escapeHtml(q.customer_name);
@@ -2823,7 +3021,7 @@
         })
         .catch(err => {
             btn.disabled = false;
-            btnText.textContent = 'GỬI YÊU CẦU TƯ VẤN & IN ẤN';
+            btnText.textContent = 'GỬI YÊU CẦU & TẢI PDF BÁO GIÁ';
             showError('Không thể kết nối máy chủ. Bạn vui lòng bấm chat Zalo trực tiếp để nhận tư vấn nhanh nhất!');
         });
     };
@@ -3016,9 +3214,29 @@
         }
         try {
             const urlParams = new URLSearchParams(window.location.search);
-            const qCat = urlParams.get('cat');
-            if (qCat && ['lanyard', 'pvc', 'holder'].includes(qCat)) {
+            const qCat = (urlParams.get('cat') || '').toLowerCase();
+            if (qCat && ['lanyard', 'combo', 'pvc', 'holder'].includes(qCat)) {
                 window.switchCategory(qCat);
+            }
+            const qQty = parseInt(urlParams.get('qty') || '', 10);
+            if (!isNaN(qQty) && qQty >= 10 && qQty <= 100000) {
+                state.qty = qQty;
+            }
+            const qWidth = urlParams.get('width') || urlParams.get('w');
+            if (qWidth && ['1.5', '2.0', '2.5'].includes(qWidth)) {
+                state.lanyardWidth = qWidth;
+                if (state.category === 'combo') window.setComboWidth(qWidth);
+                else if (state.category === 'lanyard') window.setLanyardWidth(qWidth);
+            }
+            const qSize = urlParams.get('size');
+            if (qSize && state.category === 'pvc' && ['5.4x8.6', '7x11', '9x12', 'custom'].includes(qSize)) {
+                window.setPvcSize(qSize);
+            }
+            const qVat = urlParams.get('vat');
+            if (qVat === '1' || qVat === 'true') {
+                if (!state.includeVat && typeof window.toggleVatOption === 'function') {
+                    window.toggleVatOption();
+                }
             }
         } catch(e) {}
         syncAccessoriesFromDB();

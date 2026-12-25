@@ -47,7 +47,7 @@ DEFAULT_ISSUER = {
     'city': 'Hà Nội',
     'department': 'Phòng Kinh doanh',
     'validity_days': 60,
-    'lead_time': '5-7 ngày kể từ ngày duyệt mẫu (không tính chủ nhật và ngày lễ).',
+    'lead_time': '2-4 ngày làm việc kể từ ngày duyệt mẫu (không tính chủ nhật và ngày lễ).',
     'payment_method': 'Chuyển khoản',
 }
 
@@ -93,7 +93,8 @@ def _fmt_vnd_compact(val) -> str:
 
 
 def _safe_filename(text: str, fallback: str = 'KhachHang') -> str:
-    raw = unicodedata.normalize('NFKD', str(text or '').strip())
+    src = str(text or '').strip().replace('Đ', 'D').replace('đ', 'd')
+    raw = unicodedata.normalize('NFKD', src)
     ascii_only = raw.encode('ascii', 'ignore').decode('ascii')
     cleaned = re.sub(r'[^A-Za-z0-9]+', '_', ascii_only).strip('_')
     return (cleaned[:48] or fallback)
@@ -484,12 +485,11 @@ def generate_quote_pdf_bytes(spec: dict) -> tuple[bytes, str]:
 def generate_quote_pdf_from_model(quote, customer_profile=None, overrides: dict = None) -> tuple[bytes, str]:
     """Converts a TAGLUXE `Quote` ORM object directly into an official Duc Anh PDF quotation."""
     ov = overrides or {}
-    company = (customer_profile.company if customer_profile and customer_profile.company else '').strip()
-    recipient = ov.get('recipient') or company or quote.customer_name
+    quote_company = (getattr(quote, 'company', '') or '').strip()
+    profile_company = (customer_profile.company if customer_profile and customer_profile.company else '').strip()
+    recipient = ov.get('recipient') or quote_company or profile_company or quote.customer_name
     qty = max(1, int(quote.quantity or 1))
     include_vat = bool(ov.get('include_vat', quote.include_vat))
-    # Quote.total_price already includes 8% VAT when quote.include_vat is True;
-    # compute pre-VAT unit/line total cleanly so VAT row matches total_price accurately.
     total_stored = int(quote.total_price or 0)
     unit_stored = int(quote.unit_price or 0)
     if include_vat and unit_stored > 0 and abs(round(unit_stored * qty * 1.08) - total_stored) <= qty:
@@ -507,11 +507,22 @@ def generate_quote_pdf_from_model(quote, customer_profile=None, overrides: dict 
         specs=quote.specs or '',
         notes=quote.notes or '',
     )
+    if not ov.get('description'):
+        q_dict = quote.to_dict()
+        accs = q_dict.get('accessories') or []
+        if accs:
+            desc = list(desc) + [f'Phụ kiện đi kèm: {", ".join(str(a) for a in accs)}']
+
     unit_label = 'Bộ' if 'combo' in (quote.category or '').lower() else 'Cái'
+    delivery_addr = (
+        ov.get('delivery_address')
+        or (getattr(quote, 'delivery_address', '') or '').strip()
+        or ((customer_profile.address or '').strip() if customer_profile else '')
+    )
 
     spec = {
         'recipient': recipient,
-        'delivery_address': ov.get('delivery_address') or (customer_profile.notes if False else ''),
+        'delivery_address': delivery_addr,
         'quote_code': quote.id,
         'quote_date': ov.get('quote_date') or (quote.created_at.date() if quote.created_at else _today_vn()),
         'include_vat': include_vat,

@@ -14,126 +14,115 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <!-- ===== SEO: TITLE & META ===== -->
-    <title>{% block title %}TagLuxe - In Dây Đeo Thẻ Theo Yêu Cầu | Thẻ Nhựa PVC, Vỏ Thẻ TP.HCM{% endblock %}</title>
-    <meta name="description" content="{% block meta_desc %}TagLuxe chuyên in dây đeo thẻ theo yêu cầu, thẻ nhựa PVC, vỏ đựng thẻ cho doanh nghiệp, trường học, câu lạc bộ và fandom. Nhận từ 10 dây, hỗ trợ thiết kế cơ bản, giao toàn quốc, Có VAT.{% endblock %}">
-    <meta name="keywords" content="in dây đeo thẻ, dây đeo thẻ theo yêu cầu, dây đeo thẻ giá rẻ, in thẻ nhựa PVC, vỏ đựng thẻ, card holder in ấn, in dây đeo thẻ TP.HCM, dây đeo thẻ doanh nghiệp, dây đeo thẻ sinh viên, dây đeo thẻ fandom, TagLuxe">
+    <title>{% block title %}TagLuxe - In Dây Đeo Thẻ Theo Yêu Cầu, Thẻ Nhựa PVC &amp; Bao Đựng Thẻ TP.HCM, Hà Nội{% endblock %}</title>
+    <meta name="description" content="{% block meta_desc %}Xưởng in dây đeo thẻ lụa satin theo yêu cầu, thẻ nhựa PVC 4 lớp, bao đựng thẻ &amp; Combo trọn bộ tại TP.HCM và Hà Nội. Nhận từ 10 dây, miễn phí demo 2D, tải PDF báo giá ngay, Có VAT 8%.{% endblock %}">
+    <meta name="keywords" content="in dây đeo thẻ, dây đeo thẻ theo yêu cầu, bảng giá in dây đeo thẻ, in dây đeo thẻ số lượng ít, dây đeo thẻ nhân viên, in thẻ nhựa PVC, bao đựng thẻ, vỏ đựng thẻ, combo dây đeo thẻ, in dây đeo thẻ TP.HCM, in dây đeo thẻ Hà Nội, TagLuxe">
     <meta name="author" content="TagLuxe">
-    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
+    <meta name="robots" content="{% block robots_meta %}index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1{% endblock %}">
     <meta name="theme-color" content="#111111">
-    <!-- Geo & Language targeting -->
-    <meta name="geo.region" content="VN-SG">
-    <meta name="geo.placename" content="Thành phố Hồ Chí Minh">
-    <meta name="geo.position" content="10.8400;106.7800">
-    <meta name="ICBM" content="10.8400, 106.7800">
     <meta http-equiv="content-language" content="vi">
     <meta name="language" content="Vietnamese">
 
-    <!-- ===== FAVICON ===== -->
+    <!-- ===== FAVICON & FEEDS ===== -->
+    <link rel="icon" href="/favicon.ico">
     <link rel="icon" type="image/jpeg" href="{{ url_for('static', filename='uploads/media_1786037638569.jpg') }}">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='uploads/media_1786037638569.jpg') }}">
+    <link rel="alternate" type="application/rss+xml" title="TagLuxe Cẩm nang &amp; Giải pháp In ấn" href="{{ site_url }}/rss.xml">
 
     <!-- ===== CANONICAL ===== -->
-    <link rel="canonical" href="{{ site_url }}{% block canonical_path %}/{% endblock %}">
+    <link rel="canonical" href="{% block canonical_url %}{{ site_url }}{% block canonical_path %}/{% endblock %}{% endblock %}">
 
     <!-- ===== OPEN GRAPH (Facebook/Zalo preview) ===== -->
     <meta property="og:type" content="{% block og_type %}website{% endblock %}">
-    <meta property="og:url" content="{{ site_url }}{% block og_url %}/{% endblock %}">
-    <meta property="og:title" content="{% block og_title %}TagLuxe - In Dây Đeo Thẻ Theo Yêu Cầu Cao Cấp{% endblock %}">
-    <meta property="og:description" content="{% block og_desc %}Đeo nhận diện, tỏa thương hiệu. Nhận in dây đeo thẻ từ 10 dây, hỗ trợ thiết kế cơ bản, Có VAT. Liên hệ Zalo: 0343 019 097 - 0355 314 012.{% endblock %}">
-    <meta property="og:image" content="{{ site_url }}/static/uploads/media_1786037638569.jpg">
-    <meta property="og:image:width" content="800">
-    <meta property="og:image:height" content="800">
-    <meta property="og:image:alt" content="TagLuxe - In dây đeo thẻ theo yêu cầu">
+    <meta property="og:url" content="{% block og_full_url %}{{ site_url }}{% block og_url %}/{% endblock %}{% endblock %}">
+    <meta property="og:title" content="{% block og_title %}TagLuxe - In Dây Đeo Thẻ Theo Yêu Cầu, Thẻ PVC &amp; Bao Đựng Thẻ{% endblock %}">
+    <meta property="og:description" content="{% block og_desc %}Đeo nhận diện, tỏa thương hiệu. Nhận in dây đeo thẻ từ 10 dây, miễn phí demo 2D, xuất PDF báo giá &amp; VAT 8%. Zalo: 0343 019 097.{% endblock %}">
+    <meta property="og:image" content="{% block og_image %}{{ site_url }}/static/uploads/media_1786037638569.jpg{% endblock %}">
+    <meta property="og:image:alt" content="{% block og_image_alt %}TagLuxe - Xưởng in dây đeo thẻ theo yêu cầu{% endblock %}">
     <meta property="og:locale" content="vi_VN">
     <meta property="og:site_name" content="TagLuxe">
 
     <!-- ===== TWITTER CARD ===== -->
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="TagLuxe - In Dây Đeo Thẻ Theo Yêu Cầu">
-    <meta name="twitter:description" content="Đeo nhận diện, tỏa thương hiệu. Nhận in dây đeo thẻ từ 10 dây.">
-    <meta name="twitter:image" content="{{ site_url }}/static/uploads/media_1786037638569.jpg">
+    <meta name="twitter:title" content="{% block twitter_title %}{{ self.og_title() }}{% endblock %}">
+    <meta name="twitter:description" content="{% block twitter_desc %}{{ self.og_desc() }}{% endblock %}">
+    <meta name="twitter:image" content="{% block twitter_image %}{{ self.og_image() }}{% endblock %}">
 
     <!-- ===== GOOGLE SEARCH CONSOLE VERIFICATION ===== -->
     {% if config.get('GOOGLE_SITE_VERIFICATION') %}
     <meta name="google-site-verification" content="{{ config['GOOGLE_SITE_VERIFICATION'] }}">
     {% endif %}
 
-    <!-- ===== SCHEMA.ORG: LOCAL BUSINESS (JSON-LD) ===== -->
+    <!-- ===== SCHEMA.ORG: ORGANIZATION + 2 BRANCH LOCAL BUSINESS (JSON-LD) ===== -->
     {% block schema %}
     <script type="application/ld+json">
     {
-  "@context": "https://schema.org",
-  "@type": "LocalBusiness",
-  "@id": "{{ site_url }}/#organization",
-  "name": "TagLuxe",
-  "description": "Chuyên in dây đeo thẻ theo yêu cầu, thẻ nhựa PVC, vỏ đựng thẻ cho doanh nghiệp, trường học, câu lạc bộ và sự kiện tại TP.HCM.",
-  "url": "{{ site_url }}",
-  "telephone": "+84343019097",
-  "image": "{{ site_url }}/static/uploads/media_1786037638569.jpg",
-  "logo": {
-    "@type": "ImageObject",
-    "url": "{{ site_url }}/static/uploads/media_1786037638569.jpg",
-    "width": 200,
-    "height": 200
-  },
-  "address": [
-    {
-      "@type": "PostalAddress",
-      "streetAddress": "32 Đường số 2, Phường Tăng Nhơn Phú",
-      "addressLocality": "Thành phố Hồ Chí Minh",
-      "addressRegion": "TP.HCM",
-      "addressCountry": "VN"
-    },
-    {
-      "@type": "PostalAddress",
-      "streetAddress": "51 Ngõ 1 Nguỵ Như Kon Tum, Phường Thanh Xuân",
-      "addressLocality": "Hà Nội",
-      "addressRegion": "Hà Nội",
-      "addressCountry": "VN"
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "{{ site_url }}/#organization",
+          "name": "TagLuxe",
+          "legalName": "Công ty TNHH Đầu tư và Phát triển Công nghệ Đức Anh",
+          "url": "{{ site_url }}",
+          "logo": "{{ site_url }}/static/uploads/media_1786037638569.jpg",
+          "telephone": "+84343019097",
+          "sameAs": [
+            "https://www.facebook.com/Tagluxe.indaydeothe",
+            "https://zalo.me/0343019097",
+            "https://zalo.me/0355314012"
+          ]
+        },
+        {
+          "@type": "LocalBusiness",
+          "@id": "{{ site_url }}/#branch-hcm",
+          "name": "TagLuxe TP.HCM — Xưởng In Dây Đeo Thẻ & Thẻ PVC",
+          "parentOrganization": {"@id": "{{ site_url }}/#organization"},
+          "url": "{{ site_url }}/in-day-deo-the-tphcm",
+          "image": "{{ site_url }}/static/uploads/media_1786037638569.jpg",
+          "telephone": "+84343019097",
+          "priceRange": "3.000đ - 48.000đ",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "32 Đường số 2, Phường Tăng Nhơn Phú, TP. Thủ Đức",
+            "addressLocality": "Thành phố Hồ Chí Minh",
+            "addressRegion": "TP.HCM",
+            "addressCountry": "VN"
+          },
+          "geo": {"@type": "GeoCoordinates", "latitude": 10.8400, "longitude": 106.7800},
+          "openingHoursSpecification": {
+            "@type": "OpeningHoursSpecification",
+            "dayOfWeek": ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],
+            "opens": "08:00",
+            "closes": "21:00"
+          }
+        },
+        {
+          "@type": "LocalBusiness",
+          "@id": "{{ site_url }}/#branch-hn",
+          "name": "TagLuxe Hà Nội — Công ty TNHH Đầu tư & Phát triển Công nghệ Đức Anh",
+          "parentOrganization": {"@id": "{{ site_url }}/#organization"},
+          "url": "{{ site_url }}/in-day-deo-the-ha-noi",
+          "image": "{{ site_url }}/static/uploads/media_1786037638569.jpg",
+          "telephone": "+84355314012",
+          "priceRange": "3.000đ - 48.000đ",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Số 51, Ngõ 1, Đường Ngụy Như Kon Tum, Phường Thanh Xuân",
+            "addressLocality": "Hà Nội",
+            "addressRegion": "Hà Nội",
+            "addressCountry": "VN"
+          },
+          "geo": {"@type": "GeoCoordinates", "latitude": 20.9983, "longitude": 105.8025},
+          "openingHoursSpecification": {
+            "@type": "OpeningHoursSpecification",
+            "dayOfWeek": ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],
+            "opens": "08:00",
+            "closes": "21:00"
+          }
+        }
+      ]
     }
-  ],
-  "geo": {
-    "@type": "GeoCoordinates",
-    "latitude": 10.84,
-    "longitude": 106.78
-  },
-  "openingHoursSpecification": {
-    "@type": "OpeningHoursSpecification",
-    "dayOfWeek": [
-      "Monday",
-      "Tuesday",
-      "Wednesday",
-      "Thursday",
-      "Friday",
-      "Saturday"
-    ],
-    "opens": "08:00",
-    "closes": "21:00"
-  },
-  "contactPoint": [
-    {
-      "@type": "ContactPoint",
-      "telephone": "+84343019097",
-      "contactType": "customer service",
-      "name": "Zalo Quốc Huy",
-      "areaServed": "VN",
-      "availableLanguage": "Vietnamese"
-    },
-    {
-      "@type": "ContactPoint",
-      "telephone": "+84355314012",
-      "contactType": "customer service",
-      "name": "Zalo Thanh Thảo",
-      "areaServed": "VN",
-      "availableLanguage": "Vietnamese"
-    }
-  ],
-  "sameAs": [
-    "https://www.facebook.com/Tagluxe.indaydeothe",
-    "https://zalo.me/0343019097",
-    "https://zalo.me/0355314012"
-  ]
-}
     </script>
     {% endblock %}
 
@@ -252,7 +241,7 @@
     fbq('init', '{{ config["FACEBOOK_PIXEL_ID"] }}');
     fbq('track', 'PageView');
     </script>
-    <noscript><img height="1" width="1" style="display:none"
+    <noscript><img height="1" width="1" style="display:none" alt=""
     src="https://www.facebook.com/tr?id={{ config['FACEBOOK_PIXEL_ID'] }}&ev=PageView&noscript=1"/></noscript>
     {% endif %}
 
@@ -266,6 +255,7 @@
       gtag('config', '{{ config["GOOGLE_ANALYTICS_ID"] }}');
     </script>
     {% endif %}
+    {% block extra_head %}{% endblock %}
 </head>
 <body class="page-{{ page_section|default('product') }}">
     {% if config.get('GOOGLE_TAG_MANAGER_ID') %}
@@ -295,8 +285,8 @@
                 <a href="/san-pham/the-nhua-pvc" class="{{ 'nav-active' if request.path.startswith('/san-pham/the-nhua-pvc') else '' }}">Thẻ nhựa PVC</a>
                 <a href="/san-pham/vo-dung-the" class="{{ 'nav-active' if request.path.startswith('/san-pham/vo-dung-the') else '' }}">Vỏ đựng thẻ</a>
                 <a href="/bao-gia" class="{{ 'nav-active' if page_section == 'calculator' else '' }}">Báo giá</a>
-                <a href="/quy-trinh" class="{{ 'nav-active' if page_section == 'process' else '' }}">Quy trình</a>
-                <a href="/cau-hoi-thuong-gap" class="{{ 'nav-active' if page_section == 'faq' else '' }}">FAQ</a>
+                <a href="/tao-mockup-mien-phi" class="{{ 'nav-active' if request.path.startswith('/tao-mockup-mien-phi') else '' }}">Mockup 2D</a>
+                <a href="/kien-thuc" class="{{ 'nav-active' if request.path.startswith('/kien-thuc') else '' }}">Cẩm nang</a>
                 <a href="/lien-he" class="{{ 'nav-active' if page_section == 'contact' else '' }}">Liên hệ</a>
             </nav>
 
@@ -325,11 +315,11 @@
             <div class="footer-brand">
                 <h2 style="font-size:1.5rem; margin-bottom:10px;">TAGLUXE</h2>
                 <p><strong>Đeo nhận diện, tỏa thương hiệu.</strong></p>
-                <p>Chuyên in <strong>dây đeo thẻ</strong>, <strong>thẻ nhựa PVC</strong>, <strong>vỏ đựng thẻ</strong> theo yêu cầu cho doanh nghiệp, trường học, câu lạc bộ và sự kiện.</p>
+                <p>Chuyên in <strong>dây đeo thẻ</strong>, <strong>thẻ nhựa PVC</strong>, <strong>vỏ đựng thẻ</strong> &amp; <strong>Combo trọn bộ</strong> theo yêu cầu cho doanh nghiệp, trường học, câu lạc bộ và sự kiện.</p>
                 <div style="margin-top:14px; opacity:0.9; font-size:0.88rem; line-height:1.6;">
                     <p style="margin-bottom:4px;">📍 <strong>TP.HCM:</strong> 32 Đường số 2, P. Tăng Nhơn Phú, TP.HCM</p>
                     <p style="margin-bottom:4px;">📍 <strong>Hà Nội:</strong> 51 Ngõ 1 Nguỵ Như Kon Tum, P. Thanh Xuân, Hà Nội</p>
-                    <p style="margin-top:6px; opacity:0.75;">🚚 Giao hàng toàn quốc &nbsp;|&nbsp; 🧾 Có VAT</p>
+                    <p style="margin-top:6px; opacity:0.75;">🚚 Giao hàng toàn quốc &nbsp;|&nbsp; 🧾 Có hóa đơn VAT 8%</p>
                 </div>
             </div>
             <div class="footer-links">
@@ -339,21 +329,37 @@
                 <a href="https://www.facebook.com/Tagluxe.indaydeothe" target="_blank" rel="noopener" aria-label="Fanpage TagLuxe"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; vertical-align:middle; width:18px; height:18px;"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg> Fanpage TagLuxe</a>
                 <a href="https://www.threads.com/@tagluxe2005" target="_blank" rel="noopener"><i data-lucide="at-sign"></i> Threads: @tagluxe2005</a>
                 <a href="https://www.tiktok.com/@shop.in.day.deo" target="_blank" rel="noopener"><i data-lucide="video"></i> TikTok: @shop.in.day.deo</a>
+                <a href="/lien-he"><i data-lucide="mail"></i> Gửi yêu cầu thiết kế Demo 2D</a>
             </div>
             <div class="footer-links">
-                <h3 style="font-size:1rem; margin-bottom:20px; text-transform:uppercase; letter-spacing:1px;">Sản phẩm</h3>
-                <a href="/"><i data-lucide="home"></i> Trang chủ</a>
+                <h3 style="font-size:1rem; margin-bottom:20px; text-transform:uppercase; letter-spacing:1px;">Sản phẩm &amp; Công cụ</h3>
                 <a href="/san-pham/day-deo-the"><i data-lucide="tag"></i> Dây đeo thẻ in theo yêu cầu</a>
                 <a href="/san-pham/the-nhua-pvc"><i data-lucide="credit-card"></i> Thẻ nhựa PVC in theo yêu cầu</a>
-                <a href="/san-pham/vo-dung-the"><i data-lucide="archive"></i> Vỏ đựng thẻ (Card holder) in theo yêu cầu</a>
-                <a href="/bao-gia"><i data-lucide="calculator"></i> Bảng tính báo giá tự động</a>
-                <a href="/quy-trinh"><i data-lucide="list-checks"></i> Quy trình & Duyệt mẫu</a>
+                <a href="/san-pham/vo-dung-the"><i data-lucide="archive"></i> Vỏ đựng thẻ (Card holder) in UV</a>
+                <a href="/bao-gia"><i data-lucide="calculator"></i> Bảng tính báo giá &amp; tải PDF</a>
+                <a href="/tao-mockup-mien-phi"><i data-lucide="palette"></i> Công cụ tạo Mockup 2D miễn phí</a>
+                <a href="/kien-thuc"><i data-lucide="book-open"></i> Cẩm nang in dây đeo &amp; thẻ PVC</a>
+                <a href="/quy-trinh"><i data-lucide="list-checks"></i> Quy trình &amp; Duyệt mẫu</a>
                 <a href="/cau-hoi-thuong-gap"><i data-lucide="help-circle"></i> Câu hỏi thường gặp</a>
             </div>
         </div>
+        {% if seo_landings %}
+        <div class="container" style="margin-top:26px; padding-top:20px; border-top:1px solid rgba(15,23,42,0.09);">
+            <div style="font-size:11.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.06em; color:var(--lg-muted); margin-bottom:10px;">
+                Giải pháp in ấn theo ngành &amp; khu vực
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px 14px; font-size:13px;">
+                {% for item in seo_landings %}
+                <a href="/{{ item.slug }}" style="color:var(--lg-muted); text-decoration:none;">{{ item.nav_label }}</a>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
         <div class="footer-bottom">
-            <p>&copy; 2026 TagLuxe. Chuyên in dây đeo thẻ theo yêu cầu tại TP.HCM & Hà Nội.
+            <p>&copy; 2026 TagLuxe (Công ty TNHH Đầu tư &amp; Phát triển Công nghệ Đức Anh). Chuyên in dây đeo thẻ theo yêu cầu tại TP.HCM &amp; Hà Nội.
                | <a href="/sitemap.xml" style="color:var(--lg-muted);">Sitemap</a>
+               | <a href="/rss.xml" style="color:var(--lg-muted);">RSS</a>
+               | <a href="/llms.txt" style="color:var(--lg-muted);">LLMs.txt</a>
             </p>
         </div>
     </footer>
@@ -741,6 +747,7 @@
         })();
         {% endif %}
     </script>
+    <script src="{{ url_for('static', filename='js/telemetry.js') }}?v={{ asset_v }}" defer></script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>

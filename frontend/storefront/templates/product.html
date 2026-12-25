@@ -1,23 +1,26 @@
 {% extends 'base.html' %}
 
-{% block title %}{{ product.name }} | In Dây Đeo Thẻ Theo Yêu Cầu - TagLuxe{% endblock %}
-{% block meta_desc %}{{ product.description | truncate(155) }} Nhận tư vấn miễn phí từ TagLuxe qua Zalo: 0343 019 097 - 0355 314 012.{% endblock %}
+{% set main_image = (product.images[0] if product.images else product.get('image', '')) %}
+{% set unit_lbl = 'dây' if product.category == 'lanyard' else 'cái' %}
+{% block title %}{{ product.name }} — Bảng Giá Xưởng &amp; In Theo Yêu Cầu | TagLuxe{% endblock %}
+{% block meta_desc %}{{ product.description | truncate(125, True, '...') }} Nhận từ {{ product.min_order }} {{ unit_lbl }}, miễn phí demo 2D, có VAT 8%.{% endblock %}
 {% block canonical_path %}{{ product_path(product.id) }}{% endblock %}
 {% block og_type %}product{% endblock %}
 {% block og_url %}{{ product_path(product.id) }}{% endblock %}
-{% block og_title %}{{ product.name }} - TagLuxe{% endblock %}
-{% block og_desc %}{{ product.description | truncate(120) }} Nhận từ {{ product.min_order }} cái. Liên hệ Zalo: 0343 019 097 - 0355 314 012.{% endblock %}
-
-{% set main_image = (product.images[0] if product.images else product.get('image', '')) %}
+{% block og_title %}{{ product.name }} | TagLuxe{% endblock %}
+{% block og_desc %}{{ product.description | truncate(115, True, '...') }} Nhận từ {{ product.min_order }} {{ unit_lbl }}, giao toàn quốc.{% endblock %}
+{% block og_image %}{% if main_image %}{{ site_url }}/static/uploads/{{ main_image }}{% else %}{{ site_url }}/static/uploads/media_1786037638569.jpg{% endif %}{% endblock %}
+{% block og_image_alt %}{{ product.name }} — TagLuxe{% endblock %}
 
 {% block preload_image %}
 {% if main_image %}
 <link rel="preload" as="image"
-      href="{{ url_for('static', filename='uploads/' + main_image) }}"
+      href="{{ url_for('static', filename='uploads/' + main_image) }}?v={{ asset_v }}"
       fetchpriority="high">
 {% endif %}
 {% endblock %}
 {% block schema %}
+{{ super() }}
 <script type="application/ld+json">{{ product_jsonld | tojson }}</script>
 {% endblock %}
 
@@ -197,12 +200,7 @@
         <span style="color:#050506;">{{ product.name }}</span>
     </nav>
 
-    <div class="lg-surface lg-product-card" data-glare itemscope itemtype="https://schema.org/Product">
-        <meta itemprop="description" content="{{ product.description }}">
-        <meta itemprop="sku" content="TL-PROD-{{ product.id }}">
-        <div itemprop="brand" itemscope itemtype="https://schema.org/Brand" style="display:none;">
-            <meta itemprop="name" content="TagLuxe">
-        </div>
+    <div class="lg-surface lg-product-card" data-glare>
 
         <!-- ===== IMAGE GALLERY ===== -->
         <div class="product-gallery">
@@ -215,8 +213,7 @@
                     <div class="gallery-slide {% if loop.first %}active{% endif %}" data-index="{{ loop.index0 }}">
                         <img src="{{ url_for('static', filename='uploads/' + img) }}?v={{ asset_v }}"
                              alt="{{ product.name }} - Mẫu {{ loop.index }} | TagLuxe"
-                             loading="{% if loop.first %}eager{% else %}lazy{% endif %}"
-                             itemprop="image">
+                             loading="{% if loop.first %}eager{% else %}lazy{% endif %}">
                     </div>
                     {% endfor %}
                 </div>
@@ -264,20 +261,16 @@
                 {% else %}SẢN PHẨM TAGLUXE{% endif %}
             </div>
 
-            <h1 itemprop="name">{{ product.name }}</h1>
+            <h1>{{ product.name }}</h1>
 
-            {% if product.price_type == 'fixed' and product.price > 0 %}
-            <div style="display:none;" itemprop="offers" itemscope itemtype="https://schema.org/Offer">
-                <meta itemprop="price" content="{{ product.price }}">
-                <meta itemprop="priceCurrency" content="VND">
-                <meta itemprop="url" content="{{ site_url }}{{ product_path(product.id) }}">
-            </div>
-            {% endif %}
-
-            <div style="margin: 10px 0 20px 0;">
+            <div style="margin: 10px 0 20px 0; display:flex; flex-wrap:wrap; gap:8px;">
                 <a href="/bao-gia?cat={{ cat_key }}" class="spec-quick-link">
                     <i data-lucide="calculator" style="width: 16px; height: 16px;"></i>
                     Tính báo giá {{ 'thẻ PVC' if is_pvc else ('vỏ đựng thẻ' if is_holder else 'dây đeo') }} theo số lượng →
+                </a>
+                <a href="/tao-mockup-mien-phi" class="spec-quick-link">
+                    <i data-lucide="palette" style="width: 16px; height: 16px;"></i>
+                    Tự tạo Mockup 2D miễn phí
                 </a>
             </div>
 
@@ -317,19 +310,19 @@
 
                     <div class="spec-item"><i data-lucide="box"></i> Nhận in từ: <strong>{{ product.min_order }} {{ 'dây' if product.category == 'lanyard' else 'cái' }}</strong></div>
                     <div class="spec-item"><i data-lucide="clock"></i> Thời gian sản xuất: <strong>2–4 ngày làm việc</strong></div>
-                    <div class="spec-item"><i data-lucide="pen-tool"></i> Thiết kế demo: <strong>Hỗ trợ thiết kế cơ bản 2D</strong></div>
-                    <div class="spec-item"><i data-lucide="truck"></i> Giao hàng: <strong>Toàn quốc</strong></div>
-                    <div class="spec-item"><i data-lucide="file-text"></i> Hóa đơn: <strong>Có VAT</strong></div>
+                    <div class="spec-item"><i data-lucide="pen-tool"></i> Thiết kế demo: <strong>Hỗ trợ thiết kế cơ bản 2D miễn phí</strong></div>
+                    <div class="spec-item"><i data-lucide="truck"></i> Giao hàng: <strong>Toàn quốc (TP.HCM &amp; Hà Nội giao nhanh)</strong></div>
+                    <div class="spec-item"><i data-lucide="file-text"></i> Hóa đơn: <strong>Có VAT 8% &amp; file PDF báo giá</strong></div>
                 {% endif %}
             </div>
 
-            <div class="product-desc" itemprop="description">
+            <div class="product-desc">
                 <h2 style="font-size:1.05rem; font-weight:800; margin-bottom:6px; color:#050506;">Thông tin sản phẩm</h2>
                 <p style="color:#5C5C62; font-size:14.5px; line-height:1.65;">{{ product.description }}</p>
             </div>
 
             <div class="lg-product-cta-box">
-                <p style="margin:0 0 14px 0; font-size:14px; color:#3A4740;"><strong style="color:#050506;">Đặt in ngay</strong> — Tính giá tức thì hoặc nhắn Zalo để nhận demo 2D miễn phí.</p>
+                <p style="margin:0 0 14px 0; font-size:14px; color:#3A4740;"><strong style="color:#050506;">Đặt in ngay</strong> — Tính giá tức thì, tải PDF báo giá chính thức hoặc nhắn Zalo nhận demo 2D miễn phí.</p>
                 <div style="display:flex; flex-direction:column; gap:10px;">
                     <a href="/bao-gia?cat={{ cat_key }}" class="btn-lg-black" style="width:100%;" data-magnetic>
                         <span class="btn-roll"><span>Tính giá {{ 'Thẻ Nhựa PVC' if is_pvc else ('Vỏ Đựng Thẻ' if is_holder else 'Dây Đeo Thẻ') }}</span><span>Tính giá {{ 'Thẻ Nhựa PVC' if is_pvc else ('Vỏ Đựng Thẻ' if is_holder else 'Dây Đeo Thẻ') }}</span></span>
@@ -349,6 +342,50 @@
             </div>
         </div>
     </div>
+
+    {% if product_price_rows %}
+    <section class="lg-surface" style="margin-top:30px; padding:24px; border-radius:22px;" aria-label="Bảng giá xưởng theo số lượng">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px;">
+            <div>
+                <div class="lg-sec-kicker">Giá xưởng công khai 2026</div>
+                <h2 style="font-size:20px; font-weight:800; color:#050506; margin:4px 0 0 0;">Bảng Giá {{ product.name }} Theo Bậc Số Lượng</h2>
+            </div>
+            <a href="/bao-gia?cat=combo&qty=100" style="font-size:13px; font-weight:700; color:#065f46; text-decoration:underline;">Tiết kiệm 15–22% khi đặt Combo Trọn Bộ →</a>
+        </div>
+        <div style="overflow-x:auto;">
+            <table style="width:100%; border-collapse:collapse; font-size:14px;">
+                <thead>
+                    <tr style="border-bottom:1px solid rgba(15,23,42,0.12); color:#475569; text-align:left;">
+                        <th style="padding:10px 10px;">Mốc số lượng</th>
+                        <th style="padding:10px 10px;">Đơn giá bậc xưởng</th>
+                        <th style="padding:10px 10px;">Tạm tính tối thiểu</th>
+                        <th style="padding:10px 10px; text-align:right;">Báo giá nhanh</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in product_price_rows %}
+                    <tr style="border-bottom:1px solid rgba(15,23,42,0.06);">
+                        <td style="padding:10px 10px; font-weight:700; color:#0f172a;">{{ row.range_label }}</td>
+                        <td class="tabular" style="padding:10px 10px; font-weight:800; color:#065f46;">{{ '{:,.0f}'.format(row.unit_price).replace(',', '.') }} đ</td>
+                        <td class="tabular" style="padding:10px 10px; color:#334155;">{{ '{:,.0f}'.format(row.unit_price * row.min_qty).replace(',', '.') }} đ</td>
+                        <td style="padding:10px 10px; text-align:right;">
+                            <a href="/bao-gia?cat={{ product_price_cat }}&qty={{ row.min_qty }}" style="font-weight:700; color:#050506; text-decoration:underline;">Tính mốc {{ row.min_qty }} →</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if seo_landings %}
+        <div style="margin-top:16px; padding-top:14px; border-top:1px solid rgba(15,23,42,0.08); display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+            <span style="font-size:12.5px; font-weight:700; color:#475569;">Giải pháp theo nhu cầu:</span>
+            {% for lp_item in seo_landings[:6] %}
+            <a href="/{{ lp_item.slug }}" style="font-size:12.5px; padding:5px 11px; border-radius:999px; background:rgba(15,23,42,0.05); color:#0f172a; text-decoration:none; font-weight:600;">{{ lp_item.nav_label }}</a>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </section>
+    {% endif %}
 
     {% set related_items = related_products if related_products is defined else accessories %}
     {% if related_items %}
@@ -421,5 +458,14 @@ if (galleryMain) {
         if (Math.abs(diff) > 40) changeSlide(diff > 0 ? 1 : -1);
     }, { passive: true });
 }
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (typeof window.tlxTrack === 'function') {
+        window.tlxTrack('product_view', {
+            path: window.location.pathname,
+            meta: { product_id: {{ product.id|tojson }}, product_name: {{ product.name|tojson }} }
+        });
+    }
+});
 </script>
 {% endblock %}

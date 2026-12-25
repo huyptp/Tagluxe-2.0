@@ -219,7 +219,36 @@ def product_schema(product):
     if images:
         result['image'] = [origin + '/static/uploads/' + quote(img, safe='') for img in images if img]
     if product.get('price_type') == 'fixed' and product.get('price', 0) > 0:
-        result['offers'] = {'@type': 'Offer', 'priceCurrency': 'VND', 'price': product['price'], 'url': result['url']}
+        result['offers'] = {
+            '@type': 'Offer',
+            'priceCurrency': 'VND',
+            'price': product['price'],
+            'availability': 'https://schema.org/InStock',
+            'url': result['url'],
+        }
+    else:
+        try:
+            tables = get_public_pricing_tables()
+            bounds_map = tables.get('bounds') or {}
+            low_name = (product.get('name') or '').lower()
+            if product.get('id') == 'acc-1' or 'pvc' in low_name:
+                b = bounds_map.get('pvc') or {}
+            elif product.get('id') == 'acc-2' or 'vỏ' in low_name or 'holder' in low_name or 'bao' in low_name:
+                b = bounds_map.get('holder') or {}
+            else:
+                b = bounds_map.get('lanyard') or {}
+            if b.get('low', 0) > 0 and b.get('high', 0) > 0:
+                result['offers'] = {
+                    '@type': 'AggregateOffer',
+                    'priceCurrency': 'VND',
+                    'lowPrice': int(b['low']),
+                    'highPrice': int(b['high']),
+                    'offerCount': max(1, int(b.get('count', 1))),
+                    'availability': 'https://schema.org/InStock',
+                    'url': result['url'],
+                }
+        except Exception:
+            pass
     return result
 
 # --- DEMO REQUESTS ---
@@ -954,6 +983,152 @@ def calculate_product_price(category='lanyard', quantity=10, **kwargs):
 
     return result
 
+
+def compute_upsell_hints(category='lanyard', quantity=10, current_pricing=None, **kwargs):
+    """Computes live DB-driven next-tier cliff savings & Combo upgrade hints to lift storefront AOV."""
+    from backend.models import PriceTier
+
+    cat = (category or 'lanyard').strip().lower()
+    qty = max(1, int(quantity or 10))
+    cur = current_pricing or calculate_product_price(category=cat, quantity=qty, **kwargs)
+    cur_unit = int(cur.get('unit_price') or 0)
+    cur_total = int(cur.get('total_price') or 0)
+    include_vat = bool(kwargs.get('include_vat', False) or kwargs.get('vat', False))
+
+    # Map category to exact PriceTier key
+    tier_cat = None
+    if 'combo' in cat:
+        tier_cat = 'combo'
+    elif 'pvc' in cat or 'the' in cat:
+        sz = str(kwargs.get('size') or kwargs.get('width') or '5.4x8.6').strip().lower()
+        if '9' in sz and '12' in sz:
+            tier_cat = 'pvc_9x12'
+        elif '7' in sz and '11' in sz:
+            tier_cat = 'pvc_7x11'
+        else:
+            tier_cat = 'pvc_5.4x8.6'
+    elif 'holder' in cat or 'vo' in cat:
+        h_type = str(kwargs.get('holder_type') or kwargs.get('material') or 'custom').strip().lower()
+        tier_cat = 'holder' if h_type in ('custom', 'abs_uv', 'uv', '') else None
+    else:
+        tier_cat = 'lanyard'
+
+    next_tier_hint = None
+    if tier_cat:
+        nt = PriceTier.query.filter(
+            PriceTier.category == tier_cat,
+            PriceTier.min_qty > qty,
+        ).order_by(PriceTier.min_qty.asc()).first()
+        if nt and nt.min_qty <= max(qty * 2, qty + 30):
+            up_qty = int(nt.min_qty)
+            up_res = calculate_product_price(category=cat, quantity=up_qty, **kwargs)
+            up_unit = int(up_res.get('unit_price') or 0)
+            up_total = int(up_res.get('total_price') or 0)
+            if up_unit < cur_unit:
+                unit_save = cur_unit - up_unit
+                total_delta = up_total - cur_total
+                is_cheaper = total_delta <= 0
+                if is_cheaper:
+                    save_abs = abs(total_delta)
+                    label = (
+                        f'Mẹo tiết kiệm: Nâng lên {up_qty:,} cái — giảm {unit_save:,}đ/cái, '
+                        f'TỔNG TIỀN RẺ HƠN {save_abs:,}đ (tặng thêm {up_qty - qty} cái dự phòng)!'
+                    ).replace(',', '.')
+                else:
+                    label = (
+                        f'Nâng lên mốc {up_qty:,} cái (+{up_qty - qty} cái dự phòng): '
+                        f'giảm ngay {unit_save:,}đ/cái, chỉ thêm {total_delta:,}đ.'
+                    ).replace(',', '.')
+                next_tier_hint = {
+                    'target_qty': up_qty,
+                    'add_qty': up_qty - qty,
+                    'new_unit_price': up_unit,
+                    'new_total_price': up_total,
+                    'unit_savings': unit_save,
+                    'total_delta': total_delta,
+                    'is_cheaper_total': is_cheaper,
+                    'label': label,
+                }
+
+    combo_upgrade = None
+    if 'combo' not in cat:
+        c_qty = max(10, qty)
+        combo_res = calculate_product_price(
+            category='combo',
+            quantity=c_qty,
+            width=kwargs.get('width', '2.0'),
+            include_vat=include_vat,
+        )
+        # Standalone reference = lanyard + pvc 5.4x8.6 + plain/UV holder
+        l_ref = calculate_product_price(category='lanyard', quantity=c_qty, width=kwargs.get('width', '2.0'), include_vat=include_vat)
+        p_ref = calculate_product_price(category='pvc', quantity=c_qty, size='5.4x8.6', include_vat=include_vat)
+        h_ref = calculate_product_price(category='holder', quantity=c_qty, holder_type='plain', include_vat=include_vat)
+        standalone_total = int(l_ref['total_price']) + int(p_ref['total_price']) + int(h_ref['total_price'])
+        combo_total = int(combo_res['total_price'])
+        savings_vs_sep = max(0, standalone_total - combo_total)
+        extra_per_unit = max(0, int(combo_res['unit_price']) - cur_unit)
+        combo_upgrade = {
+            'available': True,
+            'quantity': c_qty,
+            'combo_unit_price': int(combo_res['unit_price']),
+            'combo_total_price': combo_total,
+            'standalone_equivalent_total': standalone_total,
+            'savings_vs_separate': savings_vs_sep,
+            'extra_per_unit': extra_per_unit,
+            'label': (
+                f'Nâng lên Combo Trọn Bộ (Dây + Thẻ PVC + Bao thẻ) chỉ {int(combo_res["unit_price"]):,}đ/bộ'
+                + (f' — tiết kiệm {savings_vs_sep:,}đ so với mua lẻ!' if savings_vs_sep > 0 else ' — đồng bộ nhận diện sự kiện!')
+            ).replace(',', '.'),
+        }
+
+    return {
+        'next_tier': next_tier_hint,
+        'combo_upgrade': combo_upgrade,
+    }
+
+
+def get_public_pricing_tables():
+    """Returns server-side crawlable DB pricing tables & AggregateOffer min/max bounds for SEO."""
+    from backend.models import PriceTier
+
+    def _rows(cat_key):
+        tiers = PriceTier.query.filter_by(category=cat_key).order_by(PriceTier.min_qty.asc()).all()
+        out = []
+        for t in tiers:
+            rng = f'{t.min_qty:,}+' if (t.max_qty is None or t.max_qty >= 999999) else f'{t.min_qty:,} – {t.max_qty:,}'
+            out.append({
+                'min_qty': int(t.min_qty),
+                'max_qty': int(t.max_qty) if t.max_qty is not None else None,
+                'range_label': rng.replace(',', '.'),
+                'unit_price': int(t.unit_price),
+            })
+        return out
+
+    tables = {
+        'lanyard': _rows('lanyard'),
+        'combo': _rows('combo'),
+        'pvc_5.4x8.6': _rows('pvc_5.4x8.6') or _rows('pvc'),
+        'pvc_7x11': _rows('pvc_7x11'),
+        'pvc_9x12': _rows('pvc_9x12'),
+        'holder': _rows('holder'),
+    }
+
+    def _bounds(rows, extra_low=None):
+        prices = [r['unit_price'] for r in rows if r['unit_price'] > 0]
+        if extra_low:
+            prices.append(int(extra_low))
+        if not prices:
+            return {'low': 0, 'high': 0, 'count': 0}
+        return {'low': min(prices), 'high': max(prices), 'count': len(rows)}
+
+    tables['bounds'] = {
+        'lanyard': _bounds(tables['lanyard']),
+        'combo': _bounds(tables['combo']),
+        'pvc': _bounds(tables['pvc_5.4x8.6'] + tables['pvc_7x11'] + tables['pvc_9x12']),
+        'holder': _bounds(tables['holder'], extra_low=3000),
+    }
+    return tables
+
 def get_quotes(status=None, search=None):
     try:
         from backend.models import Quote
@@ -1193,12 +1368,65 @@ def create_quote_with_idempotency(clean_data, idemp_key, request_id, content_has
 
         punched_hole_val = pricing.get('punched_hole', clean_data.get('punched_hole', 'none'))
         acc_str = json.dumps(pricing.get('accessories', []), ensure_ascii=False)
+        clean_phone = clean_data['phone'].strip()
+        clean_name = clean_data['customer_name'].strip()
+        clean_email = (clean_data.get('email') or '').strip()[:254]
+        clean_company = (clean_data.get('company') or '').strip()[:160]
+        clean_addr = (clean_data.get('delivery_address') or '').strip()[:500]
+        utm_source = (clean_data.get('utm_source') or '').strip()[:80]
+        utm_medium = (clean_data.get('utm_medium') or '').strip()[:80]
+        utm_campaign = (clean_data.get('utm_campaign') or '').strip()[:120]
+        landing_page = (clean_data.get('landing_page') or '').strip()[:255]
+        referrer_host = (clean_data.get('referrer_host') or '').strip()[:160]
+
+        # Soft 10-minute deduplication when identical (phone, category, quantity, total_price) arrives without explicit X-Request-ID
+        if not request_id:
+            from datetime import timedelta as _td
+            recent_dup = Quote.query.filter(
+                Quote.phone == clean_phone,
+                Quote.category == pricing.get('category', 'Dây đeo thẻ'),
+                Quote.quantity == pricing['quantity'],
+                Quote.total_price == pricing['total_price'],
+                Quote.created_at >= (now - _td(minutes=10)),
+            ).order_by(Quote.created_at.desc()).first()
+            if recent_dup:
+                if not recent_dup.share_token:
+                    import secrets as _sec
+                    recent_dup.share_token = _sec.token_urlsafe(18)
+                    db.session.flush()
+                dup_dict = recent_dup.to_dict()
+                dup_tok = recent_dup.share_token
+                dup_resp = {
+                    'success': True,
+                    'deduplicated': True,
+                    'message': 'Yêu cầu báo giá của bạn đã được ghi nhận! TagLuxe sẽ liên hệ hỗ trợ sớm nhất.',
+                    'quote_id': recent_dup.id,
+                    'quote': dup_dict,
+                    'share_url': f'/bao-gia/xem/{recent_dup.id}?t={dup_tok}',
+                    'pdf_url': f'/api/quote/{recent_dup.id}/pdf?t={dup_tok}',
+                }
+                idemp_rec.response_json = json.dumps(dup_resp, ensure_ascii=False)
+                idemp_rec.status = 'COMPLETED'
+                db.session.commit()
+                return 200, dup_resp
+
+        import secrets as _sec
+        share_token = _sec.token_urlsafe(18)
 
         quote_obj = Quote(
             id=quote_id,
             created_at=now,
-            customer_name=clean_data['customer_name'].strip(),
-            phone=clean_data['phone'].strip(),
+            customer_name=clean_name,
+            phone=clean_phone,
+            email=clean_email,
+            company=clean_company,
+            delivery_address=clean_addr,
+            share_token=share_token,
+            utm_source=utm_source,
+            utm_medium=utm_medium,
+            utm_campaign=utm_campaign,
+            landing_page=landing_page,
+            referrer_host=referrer_host,
             category=pricing.get('category', 'Dây đeo thẻ'),
             quantity=pricing['quantity'],
             specs=pricing.get('specs', pricing.get('width', '')),
@@ -1215,6 +1443,37 @@ def create_quote_with_idempotency(clean_data, idemp_key, request_id, content_has
             idempotency_key=idemp_key
         )
         db.session.add(quote_obj)
+        db.session.flush()
+
+        # Instant CRM upsert so Admin & AI Company immediately see email/company/address
+        from backend.models import CustomerProfile
+        prof = db.session.get(CustomerProfile, clean_phone)
+        if prof is None:
+            prof = CustomerProfile(
+                phone=clean_phone,
+                customer_name=clean_name,
+                source='website',
+                status='Mới',
+                company=clean_company,
+                email=clean_email,
+                address=clean_addr,
+                needs=f'Báo giá #{quote_id}: {quote_obj.category} × {quote_obj.quantity} ({pricing["total_price"]:,}đ)'.replace(',', '.'),
+                notes='',
+                owner='',
+                version=1,
+                created_at=now,
+                updated_at=now,
+                updated_by='website',
+            )
+            db.session.add(prof)
+        else:
+            if clean_company and not prof.company:
+                prof.company = clean_company
+            if clean_email and not prof.email:
+                prof.email = clean_email
+            if clean_addr and not prof.address:
+                prof.address = clean_addr
+            prof.updated_at = now
         db.session.flush()
 
         quote_dict = quote_obj.to_dict()
@@ -1236,7 +1495,10 @@ def create_quote_with_idempotency(clean_data, idemp_key, request_id, content_has
         response_data = {
             'success': True,
             'message': 'Gửi yêu cầu tư vấn & in ấn thành công! TagLuxe sẽ liên hệ hỗ trợ bạn sớm nhất.',
-            'quote': quote_dict
+            'quote_id': quote_id,
+            'quote': quote_dict,
+            'share_url': f'/bao-gia/xem/{quote_id}?t={share_token}',
+            'pdf_url': f'/api/quote/{quote_id}/pdf?t={share_token}',
         }
         idemp_rec.response_json = json.dumps(response_data, ensure_ascii=False)
         idemp_rec.status = 'COMPLETED'
@@ -1287,8 +1549,10 @@ def create_quote_with_idempotency(clean_data, idemp_key, request_id, content_has
 
 def create_demo_with_idempotency(clean_data, idemp_key, request_id, content_hash):
     from backend.database import db
-    from backend.models import IdempotencyRecord, DemoRequest, SyncTask
+    from backend.models import CustomerProfile, IdempotencyRecord, DemoRequest, Quote, SyncTask
     from sqlalchemy.exc import IntegrityError
+    import re
+    import secrets as _sec
     import time
 
     existing = IdempotencyRecord.query.filter_by(key=idemp_key).first()
@@ -1317,16 +1581,23 @@ def create_demo_with_idempotency(clean_data, idemp_key, request_id, content_hash
         req_id = uuid.uuid4().hex[:6].upper()
         now = vietnam_now()
         now_str = now.strftime('%d/%m/%Y %H:%M:%S')
+        clean_phone = clean_data['phone'].strip()
+        clean_name = (clean_data.get('customer_name') or '').strip() or f'Khách {clean_phone[-4:]}'
+        clean_cat = clean_data.get('product_category', 'lanyard')
+        qty_range = clean_data.get('quantity_range', '10-20')
+        clean_notes = (clean_data.get('notes') or '').strip()
+        clean_email = (clean_data.get('email') or '').strip()[:254]
+        clean_company = (clean_data.get('company') or '').strip()[:160]
 
         demo_obj = DemoRequest(
             id=req_id,
             created_at=now_str,
             created_at_dt=now,
-            phone=clean_data['phone'].strip(),
-            customer_name=(clean_data.get('customer_name') or '').strip(),
-            product_category=clean_data.get('product_category', 'lanyard'),
-            quantity_range=clean_data.get('quantity_range', '10-20'),
-            notes=(clean_data.get('notes') or '').strip(),
+            phone=clean_phone,
+            customer_name=clean_name,
+            product_category=clean_cat,
+            quantity_range=qty_range,
+            notes=clean_notes,
             file_path=None,
             original_filename=None,
             status='Chờ gửi demo',
@@ -1335,6 +1606,66 @@ def create_demo_with_idempotency(clean_data, idemp_key, request_id, content_hash
             idempotency_key=idemp_key
         )
         db.session.add(demo_obj)
+        db.session.flush()
+
+        # Also mirror /lien-he lead into Quote + CustomerProfile so Admin UI & AI Company never miss it!
+        m_qty = re.search(r'(\d+)', qty_range or '')
+        est_qty = max(10, int(m_qty.group(1))) if m_qty else 50
+        est_pricing = calculate_product_price(category=clean_cat, quantity=est_qty, width='2.0', include_vat=False)
+        lead_quote_id = f"Q{now.strftime('%y%m%d')}-{uuid.uuid4().hex[:4].upper()}"
+        share_token = _sec.token_urlsafe(18)
+        lead_quote = Quote(
+            id=lead_quote_id,
+            created_at=now,
+            customer_name=clean_name,
+            phone=clean_phone,
+            email=clean_email,
+            company=clean_company,
+            share_token=share_token,
+            utm_source=(clean_data.get('utm_source') or '').strip()[:80],
+            utm_medium=(clean_data.get('utm_medium') or '').strip()[:80],
+            utm_campaign=(clean_data.get('utm_campaign') or '').strip()[:120],
+            landing_page=(clean_data.get('landing_page') or '/lien-he').strip()[:255],
+            category=est_pricing.get('category', 'Dây đeo thẻ'),
+            quantity=est_qty,
+            specs=f'Yêu cầu tư vấn / Demo ({qty_range})',
+            accessories='[]',
+            punched_hole='none',
+            unit_price=int(est_pricing.get('unit_price') or 0),
+            total_price=int(est_pricing.get('total_price') or 0),
+            notes=f'[Form Liên hệ #{req_id}] {clean_notes}'.strip(),
+            status='Mới',
+            include_vat=False,
+            vat_amount=0,
+            sync_status='pending',
+            retry_count=0,
+        )
+        db.session.add(lead_quote)
+
+        prof = db.session.get(CustomerProfile, clean_phone)
+        if prof is None:
+            prof = CustomerProfile(
+                phone=clean_phone,
+                customer_name=clean_name,
+                source='website',
+                status='Mới',
+                company=clean_company,
+                email=clean_email,
+                needs=f'Form Liên hệ #{req_id}: {lead_quote.category} ({qty_range})',
+                notes=clean_notes[:500],
+                owner='',
+                version=1,
+                created_at=now,
+                updated_at=now,
+                updated_by='website',
+            )
+            db.session.add(prof)
+        else:
+            if clean_email and not prof.email:
+                prof.email = clean_email
+            if clean_company and not prof.company:
+                prof.company = clean_company
+            prof.updated_at = now
         db.session.flush()
 
         demo_dict = demo_obj.to_dict()
@@ -1355,7 +1686,10 @@ def create_demo_with_idempotency(clean_data, idemp_key, request_id, content_hash
         response_data = {
             'success': True,
             'request_id': req_id,
-            'phone': clean_data['phone'].strip()
+            'quote_id': lead_quote_id,
+            'phone': clean_phone,
+            'share_url': f'/bao-gia/xem/{lead_quote_id}?t={share_token}',
+            'pdf_url': f'/api/quote/{lead_quote_id}/pdf?t={share_token}',
         }
         idemp_rec.response_json = json.dumps(response_data, ensure_ascii=False)
         idemp_rec.status = 'COMPLETED'

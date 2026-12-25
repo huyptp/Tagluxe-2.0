@@ -1,0 +1,106 @@
+{% extends 'base.html' %}
+
+{% block title %}Báo Giá #{{ quote.id }} | TagLuxe{% endblock %}
+{% block meta_desc %}Bảng dự toán báo giá #{{ quote.id }} từ TagLuxe — hỗ trợ tải file PDF chính thức mẫu Công ty Đức Anh và đặt cọc sản xuất nhanh.{% endblock %}
+{% block robots_meta %}noindex, nofollow{% endblock %}
+
+{% block extra_head %}
+<style>
+  .qs-wrap { max-width: 780px; margin: 112px auto 64px; padding: 0 18px; }
+  .qs-card { background: rgba(255,255,255,0.86); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); border: 1px solid rgba(255,255,255,0.92); border-radius: 24px; padding: 28px; box-shadow: 0 22px 54px rgba(10,20,16,0.12); }
+  .qs-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 14px; padding-bottom: 18px; border-bottom: 1px solid rgba(15,23,42,0.1); margin-bottom: 20px; }
+  .qs-badge { display: inline-block; padding: 4px 11px; border-radius: 999px; background: #052e16; color: #a7f3d0; font-size: 11.5px; font-weight: 800; letter-spacing: 0.04em; margin-bottom: 8px; }
+  .qs-head h1 { margin: 0; font-size: clamp(22px, 3vw, 28px); color: #050506; font-weight: 800; }
+  .qs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .qs-box { padding: 14px 16px; border-radius: 14px; background: rgba(248,250,252,0.9); border: 1px solid rgba(15,23,42,0.08); }
+  .qs-box label { display: block; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; font-weight: 700; margin-bottom: 4px; }
+  .qs-box strong { font-size: 14.5px; color: #0f172a; }
+  .qs-total { padding: 18px 20px; border-radius: 16px; background: linear-gradient(135deg, #0b2018 0%, #14402f 100%); color: #fff; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
+  .qs-total .amount { font-size: clamp(24px, 3.6vw, 32px); font-weight: 800; color: #5eead4; font-variant-numeric: tabular-nums; }
+  .qs-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 20px; }
+  .qs-qr { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; padding: 16px; border-radius: 16px; background: #f8fafc; border: 1px dashed rgba(15,23,42,0.2); margin-bottom: 18px; }
+  .qs-qr-svg { width: 148px; height: 148px; flex: 0 0 148px; background: #fff; padding: 8px; border-radius: 12px; border: 1px solid rgba(15,23,42,0.1); }
+  .qs-qr-svg svg { width: 100%; height: 100%; display: block; }
+  @media (max-width: 640px) { .qs-grid, .qs-actions { grid-template-columns: 1fr; } .qs-card { padding: 20px 16px; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="qs-wrap">
+  <div class="qs-card">
+    <div class="qs-head">
+      <div>
+        <span class="qs-badge">BẢNG BÁO GIÁ CHÍNH THỨC · TAGLUXE</span>
+        <h1>Báo giá #{{ quote.id }}</h1>
+        <p style="margin:4px 0 0;color:#475569;font-size:13.5px;">
+          Ngày lập: {{ quote.created_at.strftime('%d/%m/%Y %H:%M') if quote.created_at else '—' }} · Hiệu lực đơn giá: <strong>60 ngày</strong>
+        </p>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:12px;color:#64748b;">Trạng thái</div>
+        <strong style="display:inline-block;margin-top:3px;padding:4px 10px;border-radius:999px;background:#ecfdf5;color:#065f46;font-size:13px;">{{ quote.status }}</strong>
+      </div>
+    </div>
+
+    <div class="qs-grid">
+      <div class="qs-box">
+        <label>Kính gửi</label>
+        <strong>{{ quote.company or quote.customer_name }}</strong>
+        <div style="font-size:12.5px;color:#475569;margin-top:3px;">Liên hệ: {{ quote.customer_name }} · {{ masked_phone }}</div>
+      </div>
+      <div class="qs-box">
+        <label>Hạng mục &amp; Số lượng</label>
+        <strong>{{ quote.category }} × {{ '{:,}'.format(quote.quantity).replace(',', '.') }}</strong>
+        <div style="font-size:12.5px;color:#475569;margin-top:3px;">Quy cách: {{ quote.specs or 'Tiêu chuẩn xưởng' }}</div>
+      </div>
+      <div class="qs-box">
+        <label>Đơn giá dự kiến</label>
+        <strong>{{ '{:,.0f}'.format(quote.unit_price).replace(',', '.') }} đ / đơn vị</strong>
+        {% if accessories_list %}
+        <div style="font-size:12.5px;color:#475569;margin-top:3px;">Phụ kiện: {{ accessories_list|join(', ') }}</div>
+        {% endif %}
+      </div>
+      <div class="qs-box">
+        <label>Thuế GTGT (VAT) &amp; Thời gian</label>
+        <strong>{{ 'Đã gồm VAT 8% (+' ~ '{:,.0f}'.format(quote.vat_amount or 0).replace(',', '.') ~ ' đ)' if quote.include_vat else 'Chưa bao gồm VAT 8%' }}</strong>
+        <div style="font-size:12.5px;color:#475569;margin-top:3px;">Sản xuất: 2–4 ngày làm việc sau khi duyệt mẫu 2D</div>
+      </div>
+    </div>
+
+    <div class="qs-total">
+      <div>
+        <div style="font-size:12px;text-transform:uppercase;letter-spacing:0.05em;opacity:0.8;">{{ 'Tổng thanh toán (đã gồm VAT 8%)' if quote.include_vat else 'Tổng chi phí tạm tính (chưa VAT)' }}</div>
+        <div style="font-size:12.5px;opacity:0.82;margin-top:3px;">Cọc sản xuất 50% sau khi duyệt mockup 2D miễn phí: <strong>{{ '{:,.0f}'.format(deposit_50).replace(',', '.') }} đ</strong></div>
+      </div>
+      <div class="amount">{{ '{:,.0f}'.format(quote.total_price).replace(',', '.') }} đ</div>
+    </div>
+
+    <div class="qs-actions">
+      <a href="{{ pdf_url }}" class="btn-lg-black" style="justify-content:center;padding:13px 16px;border-radius:14px;background:#065f46;font-size:14px;">
+        Tải file PDF báo giá mẫu Đức Anh ↓
+      </a>
+      <a href="{{ zalo_url }}" target="_blank" rel="noopener" class="btn-lg-black" style="justify-content:center;padding:13px 16px;border-radius:14px;font-size:14px;">
+        Gửi logo qua Zalo duyệt Demo 2D →
+      </a>
+    </div>
+
+    {% if qr_svg_markup and payment %}
+    <div class="qs-qr">
+      <div class="qs-qr-svg">{{ qr_svg_markup|safe }}</div>
+      <div style="flex:1;min-width:220px;font-size:13.5px;line-height:1.6;color:#1e293b;">
+        <div style="font-weight:800;color:#050506;margin-bottom:4px;">Mã QR đặt cọc sản xuất 50% ({{ '{:,.0f}'.format(deposit_50).replace(',', '.') }} đ)</div>
+        <div>Ngân hàng: <strong>{{ payment.bank_name }}</strong></div>
+        <div>Số tài khoản: <strong>{{ payment.account_number }}</strong> ({{ payment.account_name }})</div>
+        <div>Nội dung chuyển khoản: <code>{{ payment_ref }}</code></div>
+        <div style="font-size:12px;color:#64748b;margin-top:4px;">Chỉ chuyển cọc sau khi bạn đã xem và hài lòng với file mockup 2D miễn phí.</div>
+      </div>
+    </div>
+    {% endif %}
+
+    <div style="font-size:12.5px;color:#475569;text-align:center;">
+      Pháp nhân xuất hóa đơn VAT: <strong>Công ty TNHH Đầu tư &amp; Phát triển Công nghệ Đức Anh</strong> (MST: 0101547663) ·
+      <a href="/bao-gia" style="color:#050506;font-weight:700;text-decoration:underline;">Tính lại số lượng khác →</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

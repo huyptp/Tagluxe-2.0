@@ -73,6 +73,15 @@ class Quote(db.Model):
     sync_error = db.Column(db.Text, nullable=True)
     retry_count = db.Column(db.Integer, nullable=False, default=0)
     idempotency_key = db.Column(db.String(64), nullable=True, unique=True, index=True)
+    email = db.Column(db.String(254), nullable=True, default='')
+    company = db.Column(db.String(160), nullable=True, default='')
+    delivery_address = db.Column(db.String(500), nullable=True, default='')
+    share_token = db.Column(db.String(40), nullable=True, default='', index=True)
+    utm_source = db.Column(db.String(80), nullable=True, default='')
+    utm_medium = db.Column(db.String(80), nullable=True, default='')
+    utm_campaign = db.Column(db.String(120), nullable=True, default='')
+    landing_page = db.Column(db.String(255), nullable=True, default='')
+    referrer_host = db.Column(db.String(160), nullable=True, default='')
     admin_state = db.relationship('QuoteAdminState', uselist=False,
                                   cascade='all, delete-orphan', back_populates='quote')
 
@@ -94,6 +103,15 @@ class Quote(db.Model):
             'created_at': self.created_at.strftime('%d/%m/%Y %H:%M:%S') if self.created_at else '',
             'customer_name': self.customer_name,
             'phone': self.phone,
+            'email': getattr(self, 'email', '') or '',
+            'company': getattr(self, 'company', '') or '',
+            'delivery_address': getattr(self, 'delivery_address', '') or '',
+            'share_token': getattr(self, 'share_token', '') or '',
+            'utm_source': getattr(self, 'utm_source', '') or '',
+            'utm_medium': getattr(self, 'utm_medium', '') or '',
+            'utm_campaign': getattr(self, 'utm_campaign', '') or '',
+            'landing_page': getattr(self, 'landing_page', '') or '',
+            'referrer_host': getattr(self, 'referrer_host', '') or '',
             'category': self.category,
             'quantity': self.quantity,
             'width': self.specs,
@@ -555,4 +573,23 @@ class AgentActionLog(db.Model):
             'resolved_at': self.resolved_at.strftime('%d/%m/%Y %H:%M:%S') if self.resolved_at else '',
             'resolved_by': self.resolved_by or '',
         }
+
+
+class DailyTrafficMetric(db.Model):
+    """Lightweight daily aggregated storefront traffic & conversion funnel counter (Supabase Free safe)."""
+    __tablename__ = 'daily_traffic_metrics'
+    __table_args__ = (
+        db.UniqueConstraint('metric_date', 'event_name', 'path', 'utm_source', 'utm_campaign', name='uq_daily_traffic_metric'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    metric_date = db.Column(db.Date, nullable=False, index=True)
+    event_name = db.Column(db.String(40), nullable=False, index=True)
+    path = db.Column(db.String(160), nullable=False, default='/')
+    utm_source = db.Column(db.String(80), nullable=False, default='direct')
+    utm_campaign = db.Column(db.String(100), nullable=False, default='')
+    hits = db.Column(db.Integer, nullable=False, default=0)
+    value_vnd = db.Column(db.BigInteger, nullable=False, default=0)
+    updated_at = db.Column(db.DateTime, nullable=False, default=vietnam_now)
+
 

@@ -153,9 +153,28 @@ def validate_quote_input(data, is_submission=False):
     holder_type = str(data.get('holder_type') or data.get('material') or '').strip()
     printed_logo = parse_bool(data.get('printed_logo', False))
 
+    email = str(data.get('email') or '').strip()[:254]
+    if email and not re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', email):
+        email = ''
+    company = str(data.get('company') or '').strip()[:160]
+    delivery_address = str(data.get('delivery_address') or data.get('address') or '').strip()[:500]
+    utm_source = str(data.get('utm_source') or '').strip()[:80]
+    utm_medium = str(data.get('utm_medium') or '').strip()[:80]
+    utm_campaign = str(data.get('utm_campaign') or '').strip()[:120]
+    landing_page = str(data.get('landing_page') or '').strip()[:255]
+    referrer_host = str(data.get('referrer_host') or '').strip()[:160]
+
     clean_data = {
         'customer_name': customer_name,
         'phone': clean_phone,
+        'email': email,
+        'company': company,
+        'delivery_address': delivery_address,
+        'utm_source': utm_source,
+        'utm_medium': utm_medium,
+        'utm_campaign': utm_campaign,
+        'landing_page': landing_page,
+        'referrer_host': referrer_host,
         'category': category,
         'quantity': quantity,
         'width': width,
@@ -172,6 +191,23 @@ def validate_quote_input(data, is_submission=False):
     }
 
     return True, None, 200, clean_data
+
+
+def _normalize_demo_category(raw_cat: str) -> str:
+    val = str(raw_cat or 'lanyard').strip()
+    if val in ALLOWED_CATEGORIES:
+        return val
+    low = val.lower()
+    if 'combo' in low or ('+' in low and ('dây' in low or 'thẻ' in low or 'vỏ' in low)):
+        return 'combo'
+    if 'pvc' in low or 'thẻ nhựa' in low or 'the nhua' in low:
+        return 'pvc'
+    if 'vỏ' in low or 'vo ' in low or 'bao đựng' in low or 'holder' in low or 'silicon' in low or 'abs' in low:
+        return 'holder'
+    if 'dây' in low or 'lanyard' in low:
+        return 'lanyard'
+    return ''
+
 
 def validate_demo_input(data, has_files=False):
     """
@@ -199,20 +235,32 @@ def validate_demo_input(data, has_files=False):
         if not re.search(r'[a-zA-Z\u00C0-\u1EF9]', customer_name):
             return False, "Họ và tên không hợp lệ (phải chứa ít nhất một chữ cái).", 400, None
 
-    product_category = str(data.get('product_category') or 'lanyard').strip()
+    raw_category = str(data.get('product_category') or 'lanyard').strip()
+    product_category = _normalize_demo_category(raw_category)
     if product_category not in ALLOWED_CATEGORIES:
-        return False, f"Danh mục sản phẩm '{product_category}' không hợp lệ.", 400, None
+        return False, f"Danh mục sản phẩm '{raw_category}' không hợp lệ.", 400, None
 
-    quantity_range = str(data.get('quantity_range') or '10-20').strip()
+    quantity_range = str(data.get('quantity_range') or '10-20').strip()[:60]
     notes = str(data.get('notes') or '').strip()
     if len(notes) > 1000:
         return False, "Ghi chú không được vượt quá 1000 ký tự.", 400, None
 
+    email = str(data.get('email') or '').strip()[:254]
+    if email and not re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', email):
+        email = ''
+    company = str(data.get('company') or '').strip()[:160]
+
     clean_data = {
         'phone': clean_phone,
         'customer_name': customer_name,
+        'email': email,
+        'company': company,
         'product_category': product_category,
         'quantity_range': quantity_range,
-        'notes': notes
+        'notes': notes,
+        'utm_source': str(data.get('utm_source') or '').strip()[:80],
+        'utm_medium': str(data.get('utm_medium') or '').strip()[:80],
+        'utm_campaign': str(data.get('utm_campaign') or '').strip()[:120],
+        'landing_page': str(data.get('landing_page') or '').strip()[:255],
     }
     return True, None, 200, clean_data

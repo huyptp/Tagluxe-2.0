@@ -47,7 +47,7 @@ jobs:
 
           if [ "$DEPT" = "sales" ] || [ "$DEPT" = "all" ]; then
             echo "Running Sale & CSKH Sprint..."
-            curl -fsS -X POST "${SITE_URL}/api/agent/sales/run" \
+            curl -fsS --retry 3 --retry-delay 5 --retry-all-errors --max-time 90 -X POST "${SITE_URL}/api/agent/sales/run" \
               -H "Authorization: Bearer ${TAGLUXE_AGENT_TOKEN}" \
               -H "Content-Type: application/json" \
               -d '{"actor":"cron:github-sales","max_quotes":20}'
@@ -56,7 +56,7 @@ jobs:
 
           if [ "$DEPT" = "ops" ] || [ "$DEPT" = "all" ]; then
             echo "Running Ops & Margin Reconciliation..."
-            curl -fsS -X POST "${SITE_URL}/api/agent/ops/reconcile" \
+            curl -fsS --retry 3 --retry-delay 5 --retry-all-errors --max-time 90 -X POST "${SITE_URL}/api/agent/ops/reconcile" \
               -H "Authorization: Bearer ${TAGLUXE_AGENT_TOKEN}" \
               -H "Content-Type: application/json" \
               -d '{"actor":"cron:github-ops"}'

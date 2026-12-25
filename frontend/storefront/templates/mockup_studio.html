@@ -1,0 +1,326 @@
+{% extends 'base.html' %}
+
+{% block title %}Tạo Mockup 2D Dây Đeo Thẻ &amp; Thẻ Nhân Viên Online Miễn Phí | TagLuxe{% endblock %}
+{% block meta_desc %}Công cụ tự thiết kế &amp; tạo mockup 2D dây đeo thẻ lụa satin và thẻ nhựa PVC trực tuyến hoàn toàn miễn phí. Tải logo lên xem trước màu dây 1.5 / 2.0 / 2.5cm và tải ảnh PNG ngay!{% endblock %}
+{% block og_title %}Tự Tạo Mockup 2D Dây Đeo Thẻ &amp; Thẻ Nhân Viên Miễn Phí | TagLuxe{% endblock %}
+{% block og_desc %}Chọn màu dây, gắn logo công ty hoặc sự kiện của bạn, xem trước bản 2D sắc nét và tải ảnh PNG gửi duyệt nhóm ngay trong 30 giây.{% endblock %}
+{% block canonical_url %}{{ site_origin }}/tao-mockup-mien-phi{% endblock %}
+
+{% block extra_head %}
+<style>
+  .mk-wrap { max-width: 1120px; margin: 108px auto 68px; padding: 0 20px; }
+  .mk-grid { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr); gap: 22px; align-items: start; }
+  .mk-card { background: rgba(255,255,255,0.86); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); border: 1px solid rgba(255,255,255,0.92); border-radius: 22px; padding: 24px; box-shadow: 0 18px 46px rgba(10,24,18,0.1); }
+  .mk-badge { display: inline-block; padding: 4px 11px; border-radius: 999px; background: #052e16; color: #a7f3d0; font-size: 11.5px; font-weight: 800; letter-spacing: 0.04em; margin-bottom: 10px; }
+  .mk-card h1 { margin: 0 0 8px; font-size: clamp(22px, 2.8vw, 30px); font-weight: 800; color: #050506; line-height: 1.2; }
+  .mk-field { margin-bottom: 14px; }
+  .mk-field label { display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 5px; }
+  .mk-input { width: 100%; padding: 10px 12px; border-radius: 11px; border: 1.5px solid rgba(15,23,42,0.16); background: #fff; font-size: 14px; color: #050506; }
+  .mk-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .mk-swatches { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .mk-swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid rgba(0,0,0,0.18); cursor: pointer; }
+  .mk-stage { background: radial-gradient(circle at 30% 20%, #f8fafc 0%, #e2ece7 100%); border-radius: 18px; border: 1px solid rgba(15,23,42,0.1); padding: 16px; text-align: center; }
+  .mk-stage canvas { max-width: 100%; height: auto; border-radius: 12px; display: block; margin: 0 auto; }
+  .mk-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  @media (max-width: 900px) { .mk-grid { grid-template-columns: 1fr; } .mk-actions { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mk-wrap">
+  <div class="mk-grid">
+    <section class="mk-card">
+      <span class="mk-badge">CÔNG CỤ MIỄN PHÍ 100% · KHÔNG CẦN ĐĂNG NHẬP</span>
+      <h1>Tạo Mockup 2D Dây Đeo Thẻ &amp; Thẻ PVC Online</h1>
+      <p style="margin:0 0 18px;font-size:13.8px;color:#475569;line-height:1.55;">
+        Tự phối màu dây, chèn tên thương hiệu/sự kiện &amp; tải logo ngay trên trình duyệt (ảnh xử lý 100% trên máy bạn, bảo mật tuyệt đối) rồi tải PNG gửi sếp duyệt hoặc đặt in ngay!
+      </p>
+
+      <div class="mk-field">
+        <label for="mkBrandText">Chữ / Tên công ty in lặp trên dây đeo</label>
+        <input id="mkBrandText" class="mk-input" value="TAGLUXE STUDIO" maxlength="40">
+      </div>
+
+      <div class="mk-row-2">
+        <div class="mk-field">
+          <label for="mkHolderName">Tên trên thẻ PVC demo</label>
+          <input id="mkHolderName" class="mk-input" value="NGUYỄN MINH ANH" maxlength="32">
+        </div>
+        <div class="mk-field">
+          <label for="mkHolderRole">Chức danh / Vai trò</label>
+          <input id="mkHolderRole" class="mk-input" value="PRODUCT MANAGER" maxlength="32">
+        </div>
+      </div>
+
+      <div class="mk-row-2">
+        <div class="mk-field">
+          <label for="mkWidth">Bản rộng dây đeo</label>
+          <select id="mkWidth" class="mk-input">
+            <option value="1.5">1.5 cm (Thanh mảnh)</option>
+            <option value="2.0" selected>2.0 cm (Tiêu chuẩn)</option>
+            <option value="2.5">2.5 cm (Bản rộng sự kiện)</option>
+          </select>
+        </div>
+        <div class="mk-field">
+          <label for="mkQtyPreset">Số lượng dự kiến đặt in</label>
+          <input id="mkQtyPreset" type="number" min="10" max="50000" value="100" class="mk-input">
+        </div>
+      </div>
+
+      <div class="mk-row-2">
+        <div class="mk-field">
+          <label for="mkBgColor">Màu nền dây đeo</label>
+          <input id="mkBgColor" type="color" value="#0f3d2e" class="mk-input" style="height:42px;padding:4px;">
+          <div class="mk-swatches">
+            <button type="button" class="mk-swatch" style="background:#0f3d2e" onclick="setMkColor('#0f3d2e','#ffffff')" title="Xanh Emerald"></button>
+            <button type="button" class="mk-swatch" style="background:#0f172a" onclick="setMkColor('#0f172a','#ffffff')" title="Đen Obsidian"></button>
+            <button type="button" class="mk-swatch" style="background:#1d4ed8" onclick="setMkColor('#1d4ed8','#ffffff')" title="Xanh Doanh nghiệp"></button>
+            <button type="button" class="mk-swatch" style="background:#b91c1c" onclick="setMkColor('#b91c1c','#ffffff')" title="Đỏ Sự kiện"></button>
+            <button type="button" class="mk-swatch" style="background:#f8fafc" onclick="setMkColor('#f8fafc','#0f172a')" title="Trắng tối giản"></button>
+          </div>
+        </div>
+        <div class="mk-field">
+          <label for="mkTextColor">Màu chữ trên dây</label>
+          <input id="mkTextColor" type="color" value="#ffffff" class="mk-input" style="height:42px;padding:4px;">
+        </div>
+      </div>
+
+      <div class="mk-field">
+        <label for="mkLogoInput">Tải logo công ty / CLB (PNG nền trong suốt càng đẹp · tùy chọn)</label>
+        <input id="mkLogoInput" type="file" accept="image/*" class="mk-input" style="padding:7px;">
+      </div>
+    </section>
+
+    <section class="mk-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap;">
+        <strong style="font-size:15px;color:#050506;">Bản xem trước Mockup 2D thời gian thực</strong>
+        <span style="font-size:12px;color:#065f46;font-weight:700;" id="mkSpecBadge">Bản 2.0 cm · Dây satin + Thẻ PVC</span>
+      </div>
+      <div class="mk-stage">
+        <canvas id="mkCanvas" width="760" height="820"></canvas>
+      </div>
+      <div class="mk-actions">
+        <button type="button" id="btnDownloadMockup" class="btn-lg-black" style="justify-content:center;padding:13px 16px;border-radius:14px;font-size:14px;">
+          Tải ảnh Mockup 2D (.PNG) ↓
+        </button>
+        <a id="btnOrderMockup" href="/bao-gia?cat=combo&qty=100&width=2.0" class="btn-lg-black" style="justify-content:center;padding:13px 16px;border-radius:14px;background:#065f46;font-size:14px;">
+          Báo giá &amp; đặt in mẫu này →
+        </a>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+  var canvas = document.getElementById('mkCanvas');
+  if (!canvas) return;
+  var ctx = canvas.getContext('2d');
+  var logoImg = null;
+
+  window.setMkColor = function(bg, fg) {
+    document.getElementById('mkBgColor').value = bg;
+    document.getElementById('mkTextColor').value = fg;
+    drawMockup();
+  };
+
+  function updateOrderLink() {
+    var w = document.getElementById('mkWidth').value || '2.0';
+    var q = Math.max(10, parseInt(document.getElementById('mkQtyPreset').value || '100', 10) || 100);
+    var link = document.getElementById('btnOrderMockup');
+    if (link) link.href = '/bao-gia?cat=combo&qty=' + q + '&width=' + encodeURIComponent(w);
+    var badge = document.getElementById('mkSpecBadge');
+    if (badge) badge.textContent = 'Bản ' + w + ' cm · Combo ' + q + ' bộ (Dây + Thẻ PVC)';
+  }
+
+  function drawStrapText(text, x1, y1, x2, y2, strapW, fg) {
+    var dx = x2 - x1, dy = y2 - y1;
+    var len = Math.hypot(dx, dy);
+    var angle = Math.atan2(dy, dx);
+    ctx.save();
+    ctx.translate(x1, y1);
+    ctx.rotate(angle);
+    ctx.fillStyle = fg;
+    ctx.font = '800 ' + Math.round(strapW * 0.44) + 'px "Plus Jakarta Sans", sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    var unit = (text || 'TAGLUXE').toUpperCase() + '   ✦   ';
+    var step = Math.max(130, ctx.measureText(unit).width + 24);
+    for (var px = 55; px < len - 55; px += step) {
+      ctx.fillText(text.toUpperCase(), px, 0);
+    }
+    ctx.restore();
+  }
+
+  function drawMockup() {
+    updateOrderLink();
+    var brand = (document.getElementById('mkBrandText').value || 'TAGLUXE STUDIO').trim();
+    var holderName = (document.getElementById('mkHolderName').value || 'NGUYỄN MINH ANH').trim();
+    var holderRole = (document.getElementById('mkHolderRole').value || 'PRODUCT MANAGER').trim();
+    var widthVal = parseFloat(document.getElementById('mkWidth').value || '2.0');
+    var bg = document.getElementById('mkBgColor').value || '#0f3d2e';
+    var fg = document.getElementById('mkTextColor').value || '#ffffff';
+    var strapW = widthVal === 1.5 ? 34 : (widthVal === 2.5 ? 52 : 42);
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Subtle studio background
+    var grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+    grad.addColorStop(0, '#f8fafc');
+    grad.addColorStop(1, '#dce9e2');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Back strap (right to center-top)
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = bg;
+    ctx.lineWidth = strapW;
+    ctx.beginPath();
+    ctx.moveTo(225, 42);
+    ctx.lineTo(380, 405);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(535, 42);
+    ctx.lineTo(380, 405);
+    ctx.stroke();
+
+    // Neck curve connecting top
+    ctx.beginPath();
+    ctx.moveTo(225, 42);
+    ctx.quadraticCurveTo(380, 12, 535, 42);
+    ctx.stroke();
+    ctx.restore();
+
+    // Satin highlight sheen + repeated brand text on both straps
+    drawStrapText(brand, 225, 42, 380, 405, strapW, fg);
+    drawStrapText(brand, 380, 405, 535, 42, strapW, fg);
+
+    // Metal crimp & swivel hook
+    ctx.fillStyle = '#cbd5e1';
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(358, 392, 44, 24, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(380, 434, 15, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // PVC Badge Holder + Card
+    var cardX = 245, cardY = 452, cardW = 270, cardH = 330;
+    ctx.save();
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.22)';
+    ctx.shadowBlur = 26;
+    ctx.shadowOffsetY = 14;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.roundRect(cardX, cardY, cardW, cardH, 18);
+    ctx.fill();
+    ctx.restore();
+
+    // Card top brand header bar
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(cardX, cardY, cardW, cardH, 18);
+    ctx.clip();
+    ctx.fillStyle = bg;
+    ctx.fillRect(cardX, cardY, cardW, 96);
+
+    // Slot hole on card
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath();
+    ctx.roundRect(354, cardY + 14, 52, 10, 5);
+    ctx.fill();
+
+    // Brand name or logo on card
+    if (logoImg) {
+      var maxW = 140, maxH = 52;
+      var sc = Math.min(maxW / logoImg.width, maxH / logoImg.height, 1);
+      var lw = logoImg.width * sc, lh = logoImg.height * sc;
+      ctx.drawImage(logoImg, 380 - lw / 2, cardY + 34 + (maxH - lh) / 2, lw, lh);
+    } else {
+      ctx.fillStyle = fg;
+      ctx.font = '800 18px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(brand.toUpperCase(), 380, cardY + 64);
+    }
+
+    // Avatar silhouette circle
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath();
+    ctx.arc(380, cardY + 156, 42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#94a3b8';
+    ctx.beginPath();
+    ctx.arc(380, cardY + 145, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(380, cardY + 190, 26, Math.PI, Math.PI * 2);
+    ctx.fill();
+
+    // Holder Name & Role
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '800 18px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(holderName.toUpperCase(), 380, cardY + 232);
+
+    ctx.fillStyle = '#475569';
+    ctx.font = '700 12px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(holderRole.toUpperCase(), 380, cardY + 254);
+
+    // Bottom accent bar
+    ctx.fillStyle = bg;
+    ctx.fillRect(cardX, cardY + cardH - 18, cardW, 18);
+    ctx.restore();
+
+    // Subtle TagLuxe watermark
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+    ctx.font = '700 12px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('Mockup 2D tạo miễn phí tại tagluxe.store', canvas.width - 18, canvas.height - 14);
+  }
+
+  ['mkBrandText', 'mkHolderName', 'mkHolderRole', 'mkWidth', 'mkQtyPreset', 'mkBgColor', 'mkTextColor'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) el.addEventListener('input', drawMockup);
+    if (el) el.addEventListener('change', drawMockup);
+  });
+
+  var logoInput = document.getElementById('mkLogoInput');
+  if (logoInput) {
+    logoInput.addEventListener('change', function() {
+      var f = this.files && this.files[0];
+      if (!f) { logoImg = null; drawMockup(); return; }
+      var reader = new FileReader();
+      reader.onload = function(ev) {
+        var img = new Image();
+        img.onload = function() { logoImg = img; drawMockup(); };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(f);
+    });
+  }
+
+  var dlBtn = document.getElementById('btnDownloadMockup');
+  if (dlBtn) {
+    dlBtn.addEventListener('click', function() {
+      if (typeof window.tlxTrack === 'function') window.tlxTrack('mockup_export', { label: '2d_lanyard_mockup' });
+      var a = document.createElement('a');
+      a.download = 'TagLuxe_Mockup_2D.png';
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    });
+  }
+
+  drawMockup();
+})();
+</script>
+{% endblock %}

@@ -34,6 +34,10 @@
         <span>Còn thiếu để đạt mục tiêu: <strong>{{ '{:,.0f}'.format(ns.revenue_gap) }} đ</strong></span>
         <span>·</span>
         <span>Pipeline đang mở: <strong>{{ '{:,.0f}'.format(ns.open_pipeline_value) }} đ</strong> ({{ ns.open_quotes_count }} báo giá)</span>
+        {% if ns.closed_unconverted_count %}
+        <span>·</span>
+        <span>Đã chốt chưa lên đơn xưởng: <strong>{{ ns.closed_unconverted_count }}</strong> ({{ '{:,.0f}'.format(ns.closed_unconverted_value) }} đ)</span>
+        {% endif %}
         <span>·</span>
         <span>Biên lãi gộp đơn tháng: <strong>{{ ns.mtd_margin_pct }}%</strong></span>
       </div>
@@ -133,6 +137,76 @@
       </form>
     </div>
   </article>
+</section>
+
+<!-- 2B. TRAFFIC & CONVERSION FUNNEL (7-DAY FIRST-PARTY TELEMETRY + UTM) -->
+{% set tf = briefing.traffic_funnel or {} %}
+<section class="admin-card" style="margin-bottom:20px" aria-label="Lưu lượng truy cập và phễu chuyển đổi 7 ngày">
+  <div class="panel-title">
+    <div>
+      <h2>Lưu lượng truy cập &amp; Phễu chuyển đổi ({{ tf.period_days or 7 }} ngày)</h2>
+      <p class="muted">Đo tự động không dùng cookie từ storefront, UTM chiến dịch (Facebook · Zalo · TikTok · Google) &amp; các trang SEO đích</p>
+    </div>
+    <span class="badge badge-live">CVR Khách → Lead: {{ tf.visitor_to_lead_pct or 0 }}%</span>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-bottom:14px">
+    <div style="padding:12px 14px;border-radius:14px;background:rgba(255,255,255,0.65);border:1px solid rgba(15,23,42,0.08)">
+      <div class="muted" style="font-size:11.5px;font-weight:700">Lượt xem trang</div>
+      <div style="font-size:20px;font-weight:800;font-variant-numeric:tabular-nums">{{ '{:,.0f}'.format(tf.pageviews or 0) }}</div>
+    </div>
+    <div style="padding:12px 14px;border-radius:14px;background:rgba(255,255,255,0.65);border:1px solid rgba(15,23,42,0.08)">
+      <div class="muted" style="font-size:11.5px;font-weight:700">Kéo bảng tính giá</div>
+      <div style="font-size:20px;font-weight:800;font-variant-numeric:tabular-nums">{{ '{:,.0f}'.format(tf.calc_interacts or 0) }}</div>
+    </div>
+    <div style="padding:12px 14px;border-radius:14px;background:rgba(255,255,255,0.65);border:1px solid rgba(15,23,42,0.08)">
+      <div class="muted" style="font-size:11.5px;font-weight:700">Nhấn chat Zalo</div>
+      <div style="font-size:20px;font-weight:800;font-variant-numeric:tabular-nums">{{ '{:,.0f}'.format(tf.zalo_clicks or 0) }}</div>
+    </div>
+    <div style="padding:12px 14px;border-radius:14px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.28)">
+      <div style="font-size:11.5px;font-weight:700;color:#065f46">Lead mới (BG + Demo)</div>
+      <div style="font-size:20px;font-weight:800;color:#065f46;font-variant-numeric:tabular-nums">{{ '{:,.0f}'.format(tf.total_leads or 0) }}</div>
+    </div>
+    <div style="padding:12px 14px;border-radius:14px;background:rgba(255,255,255,0.65);border:1px solid rgba(15,23,42,0.08)">
+      <div class="muted" style="font-size:11.5px;font-weight:700">Tải PDF Đức Anh</div>
+      <div style="font-size:20px;font-weight:800;font-variant-numeric:tabular-nums">{{ '{:,.0f}'.format(tf.pdf_downloads or 0) }}</div>
+    </div>
+    <div style="padding:12px 14px;border-radius:14px;background:rgba(255,255,255,0.65);border:1px solid rgba(15,23,42,0.08)">
+      <div class="muted" style="font-size:11.5px;font-weight:700">Xuất Mockup 2D</div>
+      <div style="font-size:20px;font-weight:800;font-variant-numeric:tabular-nums">{{ '{:,.0f}'.format(tf.mockup_exports or 0) }}</div>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;font-size:13px">
+    <div style="padding:12px 14px;border-radius:14px;background:rgba(255,255,255,0.52);border:1px solid rgba(15,23,42,0.07)">
+      <strong style="display:block;margin-bottom:8px">Top nguồn khách (UTM / Referrer)</strong>
+      {% if tf.top_sources %}
+      <div style="display:flex;flex-direction:column;gap:5px">
+        {% for src in tf.top_sources[:5] %}
+        <div style="display:flex;justify-content:space-between;gap:8px">
+          <span><code>{{ src.source }}</code></span>
+          <span class="muted">{{ src.views }} xem · <strong>{{ src.leads }} lead</strong> · {{ src.zalo }} Zalo</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <span class="muted">Đang thu thập dữ liệu truy cập thực tế…</span>
+      {% endif %}
+    </div>
+    <div style="padding:12px 14px;border-radius:14px;background:rgba(255,255,255,0.52);border:1px solid rgba(15,23,42,0.07)">
+      <strong style="display:block;margin-bottom:8px">Top trang đích hút khách &amp; SEO</strong>
+      {% if tf.top_landing_pages %}
+      <div style="display:flex;flex-direction:column;gap:5px">
+        {% for pg in tf.top_landing_pages[:5] %}
+        <div style="display:flex;justify-content:space-between;gap:8px">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><code>{{ pg.path }}</code></span>
+          <span class="muted" style="white-space:nowrap">{{ pg.views }} xem · <strong>{{ pg.leads }} lead</strong></span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <span class="muted">Đang chờ lượt truy cập đầu tiên sau khi deploy…</span>
+      {% endif %}
+    </div>
+  </div>
 </section>
 
 <!-- 3. WORKSPACE ROW: AUTO-QUOTE STUDIO + 1-TAP APPROVAL QUEUE & HOT LEADS -->

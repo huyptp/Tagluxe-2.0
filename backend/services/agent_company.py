@@ -434,6 +434,13 @@ def preview_smart_quote(params: dict) -> dict:
 
     # Estimate supplier wholesale cost & gross margin
     est_cost_unit = lookup_supplier_tier_price(cat_key, qty)
+    holder_type_low = str(params.get('holder_type') or '').strip().lower()
+    if cat_key == 'holder' and (
+        holder_type_low in ('holder_plain', 'holder_silicone')
+        or params.get('printed_logo') is False
+        or int(pricing.get('unit_price', 0)) <= 6000
+    ):
+        est_cost_unit = min(est_cost_unit, int(round(int(pricing.get('unit_price', 4000)) * 0.55)))
     est_cost_total = est_cost_unit * qty
     revenue_ex_vat = int(pricing.get('subtotal', final_total)) - discount_amount
     est_profit = revenue_ex_vat - est_cost_total
@@ -619,6 +626,9 @@ def agent_create_quote(params: dict, actor: str = 'agent:sales', force_execute: 
     clean_data = {
         'customer_name': name,
         'phone': phone,
+        'email': email,
+        'company': company,
+        'delivery_address': str(params.get('delivery_address') or '').strip()[:300],
         'category': cat_key,
         'quantity': pricing['quantity'],
         'width': str(params.get('width') or '2.0'),
@@ -632,6 +642,7 @@ def agent_create_quote(params: dict, actor: str = 'agent:sales', force_execute: 
         'size': params.get('size'),
         'punched_hole': params.get('punched_hole', 'none'),
         'notes': clean_notes,
+        'utm_source': 'agent',
     }
     req_id = f'agent-{uuid.uuid4().hex[:12]}'
     c_hash = generate_canonical_hash(clean_data)
@@ -731,6 +742,8 @@ def agent_create_quote(params: dict, actor: str = 'agent:sales', force_execute: 
             'action_id': log_rec.id,
             'quote_id': quote_id,
             'quote': q_obj.to_dict() if q_obj else quote_data,
+            'share_url': resp.get('share_url', ''),
+            'pdf_url': resp.get('pdf_url', ''),
             'margin': preview['margin'],
             'upsells': preview['upsells'],
             'scripts': scripts,
@@ -811,10 +824,35 @@ def compute_revenue_briefing() -> dict:
     target_pct = round((mtd_revenue / target) * 100, 1)
     revenue_gap = max(0, target - mtd_revenue)
 
-    # 2. Open Pipeline & Scored Hot Leads
+    # 2. Open Pipeline & Scored Hot Leads (exclude won/completed/cancelled; report won-unconverted separately)
+    all_linked_quote_ids = {
+        r[0] for r in db.session.query(CustomerOrder.quote_id).filter(
+            CustomerOrder.quote_id.isnot(None),
+            CustomerOrder.order_status != 'Đã hủy',
+        ).all()
+    }
+    closed_all_statuses = set(CLOSED_STATUSES) | {'Đã chốt', 'Đã xong', 'Đã hủy'}
     open_quotes = Quote.query.filter(
-        Quote.status.notin_(CLOSED_STATUSES)
+        Quote.status.notin_(tuple(closed_all_statuses))
     ).order_by(Quote.created_at.desc()).limit(60).all()
+
+    won_quotes_all = Quote.query.filter(
+        Quote.status == 'Đã chốt'
+    ).order_by(Quote.created_at.desc()).limit(40).all()
+    closed_unconverted_quotes = [
+        {
+            'quote_id': q.id,
+            'customer_name': q.customer_name,
+            'phone': q.phone,
+            'category': q.category,
+            'quantity': int(q.quantity or 0),
+            'total_price': int(q.total_price or 0),
+            'created_at': q.created_at.strftime('%d/%m/%Y') if q.created_at else '',
+        }
+        for q in won_quotes_all
+        if q.id not in all_linked_quote_ids
+    ]
+    closed_unconverted_value = sum(item['total_price'] for item in closed_unconverted_quotes)
 
     phone_set = {q.phone for q in open_quotes if q.phone}
     profiles_by_phone = {
@@ -837,8 +875,8 @@ def compute_revenue_briefing() -> dict:
             'quote_id': q.id,
             'customer_name': q.customer_name,
             'phone': q.phone,
-            'email': prof.email if prof else '',
-            'company': prof.company if prof else '',
+            'email': (getattr(q, 'email', '') or (prof.email if prof else '') or ''),
+            'company': (getattr(q, 'company', '') or (prof.company if prof else '') or ''),
             'category': q.category,
             'quantity': int(q.quantity or 0),
             'total_price': val,
@@ -848,18 +886,21 @@ def compute_revenue_briefing() -> dict:
             'age_hours': age_h,
             'priority': st.priority if st else 'normal',
             'follow_up_on': st.follow_up_on.isoformat() if (st and st.follow_up_on) else '',
+            'utm_source': getattr(q, 'utm_source', '') or '',
+            'utm_campaign': getattr(q, 'utm_campaign', '') or '',
             'created_at': q.created_at.strftime('%d/%m/%Y %H:%M') if q.created_at else '',
         })
     scored_leads.sort(key=lambda x: (-x['score'], -x['total_price']))
 
-    # 3. Due / Overdue CSKH follow-ups
+    # 3. Due / Overdue CSKH follow-ups (merged from CustomerProfile + QuoteAdminState)
     due_customers = CustomerProfile.query.filter(
         CustomerProfile.follow_up_on.isnot(None),
         CustomerProfile.follow_up_on <= today,
         CustomerProfile.status.notin_(('Đã chốt', 'Chưa chốt', 'Tạm dừng')),
     ).order_by(CustomerProfile.follow_up_on.asc()).limit(25).all()
-    due_followups = [
-        {
+    due_map = {}
+    for c in due_customers:
+        due_map[c.phone] = {
             'phone': c.phone,
             'customer_name': c.customer_name,
             'company': c.company,
@@ -868,19 +909,56 @@ def compute_revenue_briefing() -> dict:
             'needs': c.needs,
             'follow_up_on': c.follow_up_on.isoformat() if c.follow_up_on else '',
             'days_overdue': (today - c.follow_up_on).days if c.follow_up_on else 0,
+            'source': 'crm',
         }
-        for c in due_customers
-    ]
 
-    # 4. Repeat Buyer Reactivation Candidates (ordered 30-150 days ago, none in last 30 days)
+    due_quote_states = (
+        db.session.query(Quote, QuoteAdminState)
+        .join(QuoteAdminState, Quote.id == QuoteAdminState.quote_id)
+        .filter(
+            QuoteAdminState.follow_up_on.isnot(None),
+            QuoteAdminState.follow_up_on <= today,
+            Quote.status.notin_(tuple(closed_all_statuses)),
+        )
+        .order_by(QuoteAdminState.follow_up_on.asc())
+        .limit(25)
+        .all()
+    )
+    for q, st in due_quote_states:
+        if q.phone not in due_map:
+            due_map[q.phone] = {
+                'phone': q.phone,
+                'customer_name': q.customer_name,
+                'company': getattr(q, 'company', '') or '',
+                'email': getattr(q, 'email', '') or '',
+                'status': q.status,
+                'needs': f'Báo giá #{q.id}: {q.category} × {q.quantity} ({_fmt_vnd(q.total_price)})',
+                'follow_up_on': st.follow_up_on.isoformat() if st.follow_up_on else '',
+                'days_overdue': (today - st.follow_up_on).days if st.follow_up_on else 0,
+                'quote_id': q.id,
+                'source': 'quote',
+            }
+    due_followups = sorted(due_map.values(), key=lambda x: (-x['days_overdue'], x['follow_up_on']))[:25]
+
+    # 4. Repeat Buyer Reactivation Candidates (ordered OR closed quote 30-150 days ago, none in last 30 days)
     recent_cutoff = today - timedelta(days=30)
     old_cutoff = today - timedelta(days=150)
+    recent_cutoff_dt = now - timedelta(days=30)
+    old_cutoff_dt = now - timedelta(days=150)
+
     recent_phones = {
         r[0] for r in db.session.query(CustomerOrder.customer_phone).filter(
             CustomerOrder.order_date >= recent_cutoff,
             CustomerOrder.order_status != 'Đã hủy',
         ).distinct().all()
     }
+    recent_phones.update(
+        r[0] for r in db.session.query(Quote.phone).filter(
+            Quote.created_at >= recent_cutoff_dt,
+            Quote.status.in_(('Mới', 'Đang tư vấn', 'Đã gửi mẫu', 'Đã chốt', 'Đã xong')),
+        ).distinct().all()
+    )
+
     past_orders = db.session.query(
         CustomerOrder.customer_phone,
         func.max(CustomerOrder.customer_name).label('cname'),
@@ -894,17 +972,41 @@ def compute_revenue_briefing() -> dict:
         CustomerOrder.customer_phone != '0900000000',
     ).group_by(CustomerOrder.customer_phone).order_by(func.sum(CustomerOrder.sell_total).desc()).limit(10).all()
 
-    repeat_candidates = [
-        {
-            'phone': r.customer_phone,
-            'customer_name': r.cname,
-            'last_order_date': r.last_dt.isoformat() if r.last_dt else '',
-            'past_orders': int(r.cnt or 0),
-            'past_revenue': int(r.rev or 0),
-        }
-        for r in past_orders
-        if r.customer_phone not in recent_phones
-    ]
+    repeat_map = {}
+    for r in past_orders:
+        if r.customer_phone and r.customer_phone not in recent_phones:
+            repeat_map[r.customer_phone] = {
+                'phone': r.customer_phone,
+                'customer_name': r.cname,
+                'last_order_date': r.last_dt.isoformat() if r.last_dt else '',
+                'past_orders': int(r.cnt or 0),
+                'past_revenue': int(r.rev or 0),
+            }
+
+    past_won_quotes = db.session.query(
+        Quote.phone,
+        func.max(Quote.customer_name).label('cname'),
+        func.max(Quote.created_at).label('last_dt'),
+        func.count(Quote.id).label('cnt'),
+        func.sum(Quote.total_price).label('rev'),
+    ).filter(
+        Quote.created_at >= old_cutoff_dt,
+        Quote.created_at < recent_cutoff_dt,
+        Quote.status.in_(('Đã chốt', 'Đã xong')),
+        Quote.phone.notin_(('0900000000', '0999999999')),
+    ).group_by(Quote.phone).order_by(func.sum(Quote.total_price).desc()).limit(10).all()
+
+    for r in past_won_quotes:
+        if r.phone and r.phone not in recent_phones and r.phone not in repeat_map:
+            repeat_map[r.phone] = {
+                'phone': r.phone,
+                'customer_name': r.cname,
+                'last_order_date': r.last_dt.date().isoformat() if r.last_dt else '',
+                'past_orders': int(r.cnt or 0),
+                'past_revenue': int(r.rev or 0),
+            }
+
+    repeat_candidates = sorted(repeat_map.values(), key=lambda x: -x['past_revenue'])[:10]
 
     # 5. Margin & Cluster Ops Health
     missing_mockups = [
@@ -930,6 +1032,9 @@ def compute_revenue_briefing() -> dict:
     pending_approvals_count = AgentActionLog.query.filter_by(status='pending_approval').count()
     current_batch = default_batch_key(today)
 
+    from backend.services.telemetry import get_traffic_funnel_summary
+    traffic_funnel = get_traffic_funnel_summary(days=7)
+
     return {
         'generated_at': now.strftime('%d/%m/%Y %H:%M:%S'),
         'month': ym_str,
@@ -946,11 +1051,15 @@ def compute_revenue_briefing() -> dict:
             'revenue_gap': revenue_gap,
             'open_pipeline_value': open_pipeline_value,
             'open_quotes_count': len(open_quotes),
+            'closed_unconverted_count': len(closed_unconverted_quotes),
+            'closed_unconverted_value': closed_unconverted_value,
             'new_quotes_count': new_quotes_count,
             'due_followups_count': len(due_followups),
             'pending_approvals_count': pending_approvals_count,
         },
+        'traffic_funnel': traffic_funnel,
         'hot_leads': scored_leads[:12],
+        'closed_unconverted_quotes': closed_unconverted_quotes[:10],
         'due_followups': due_followups,
         'repeat_candidates': repeat_candidates,
         'ops_alerts': {
@@ -972,7 +1081,7 @@ def run_sales_cskh_sprint(actor: str = 'agent:sales', max_quotes: int = 10) -> d
     - Generates tailored Zalo & Email closing scripts (with Combo/Volume Upsells)
     - Within safety guardrails: advances status 'Mới' -> 'Đang tư vấn', assigns priority & next follow-up
     - Over threshold: escalates to Owner 1-Tap Approval queue
-    - Also gathers due CSKH follow-ups & ready-to-send email dispatches for Antigravity Gmail plugin!
+    - Also gathers due CSKH follow-ups, stale consulting quotes (>3d) & ready-to-send email dispatches!
     """
     cfg = get_company_config()
     if not cfg['company_enabled']:
@@ -993,7 +1102,7 @@ def run_sales_cskh_sprint(actor: str = 'agent:sales', max_quotes: int = 10) -> d
         val = int(q.total_price or 0)
         cat_key = _normalize_category_key(q.category)
         prof = db.session.get(CustomerProfile, q.phone)
-        cust_email = (prof.email if prof else '').strip()
+        cust_email = (getattr(q, 'email', '') or (prof.email if prof else '') or '').strip()
 
         preview = preview_smart_quote({
             'customer_name': q.customer_name,
@@ -1038,7 +1147,7 @@ def run_sales_cskh_sprint(actor: str = 'agent:sales', max_quotes: int = 10) -> d
             _upsert_customer_for_quote(
                 phone=q.phone,
                 name=q.customer_name,
-                company=prof.company if prof else '',
+                company=(getattr(q, 'company', '') or (prof.company if prof else '')),
                 email=cust_email,
                 needs=f'Báo giá #{q.id}: {q.category} × {q.quantity} ({_fmt_vnd(val)})',
                 follow_up_days=follow_days,
@@ -1103,12 +1212,28 @@ def run_sales_cskh_sprint(actor: str = 'agent:sales', max_quotes: int = 10) -> d
             'email_subject': scripts['email_subject'],
         })
 
-    # Log CSKH summary if there are due follow-ups
-    due_cnt = CustomerProfile.query.filter(
+    # Count due CSKH follow-ups (CRM + QuoteAdminState) and stale consulting quotes (>3 days)
+    due_crm = CustomerProfile.query.filter(
         CustomerProfile.follow_up_on.isnot(None),
         CustomerProfile.follow_up_on <= today,
         CustomerProfile.status.notin_(('Đã chốt', 'Chưa chốt', 'Tạm dừng')),
     ).count()
+    due_qstate = (
+        db.session.query(Quote.id)
+        .join(QuoteAdminState, Quote.id == QuoteAdminState.quote_id)
+        .filter(
+            QuoteAdminState.follow_up_on.isnot(None),
+            QuoteAdminState.follow_up_on <= today,
+            Quote.status.notin_(('Đã chốt', 'Đã xong', 'Đã hủy')),
+        )
+        .count()
+    )
+    due_cnt = max(due_crm, due_qstate)
+    stale_cutoff = now - timedelta(days=3)
+    stale_consulting = Quote.query.filter(
+        Quote.status == 'Đang tư vấn',
+        Quote.created_at <= stale_cutoff,
+    ).order_by(Quote.total_price.desc()).limit(10).all()
 
     if not new_quotes:
         _log_agent_action(
@@ -1117,9 +1242,12 @@ def run_sales_cskh_sprint(actor: str = 'agent:sales', max_quotes: int = 10) -> d
             target_type='pipeline',
             target_id=today.isoformat(),
             status='executed',
-            estimated_revenue=0,
-            summary=f'Quét pipeline sạch: 0 báo giá mới tồn · {due_cnt} khách đến hẹn CSKH hôm nay.',
-            payload={'due_followups': due_cnt},
+            estimated_revenue=sum(int(q.total_price or 0) for q in stale_consulting),
+            summary=f'Quét pipeline sạch: 0 báo giá mới tồn · {due_cnt} lịch hẹn CSKH · {len(stale_consulting)} báo giá Đang tư vấn quá 3 ngày.',
+            payload={
+                'due_followups': due_cnt,
+                'stale_consulting_ids': [q.id for q in stale_consulting],
+            },
             ai_engine=engine_used,
             resolved_by=actor,
         )
@@ -1132,6 +1260,8 @@ def run_sales_cskh_sprint(actor: str = 'agent:sales', max_quotes: int = 10) -> d
         'auto_executed': auto_count,
         'pending_approval': pending_count,
         'due_followups_count': due_cnt,
+        'stale_consulting_count': len(stale_consulting),
+        'stale_consulting_ids': [q.id for q in stale_consulting],
         'items': processed,
         'email_dispatches': email_dispatches,
     }
@@ -1218,7 +1348,13 @@ def agent_update_quote(quote_id: str, data: dict, actor: str = 'agent:sales') ->
     if data.get('follow_up_on'):
         from datetime import date as _date
         try:
-            st.follow_up_on = _date.fromisoformat(str(data['follow_up_on']).strip())
+            parsed_follow = _date.fromisoformat(str(data['follow_up_on']).strip())
+            st.follow_up_on = parsed_follow
+            prof = db.session.get(CustomerProfile, q.phone)
+            if prof:
+                prof.follow_up_on = parsed_follow
+                prof.updated_at = now
+                prof.updated_by = actor
         except ValueError:
             pass
     if data.get('note'):

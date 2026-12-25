@@ -1,0 +1,179 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ lp.title }}{% endblock %}
+{% block meta_desc %}{{ lp.meta_desc }}{% endblock %}
+{% block og_title %}{{ lp.title }}{% endblock %}
+{% block og_desc %}{{ lp.meta_desc }}{% endblock %}
+{% block canonical_url %}{{ site_origin }}/{{ lp.slug }}{% endblock %}
+
+{% block extra_head %}
+<style>
+  .seo-wrap { max-width: 1120px; margin: 108px auto 68px; padding: 0 20px; }
+  .seo-hero { padding: 34px 32px; border-radius: 26px; background: linear-gradient(138deg, rgba(11,32,24,0.95) 0%, rgba(19,57,42,0.94) 100%); color: #f4fbf7; border: 1px solid rgba(167,243,208,0.25); box-shadow: 0 24px 60px rgba(6,20,14,0.22); margin-bottom: 24px; }
+  .seo-badge { display: inline-block; padding: 5px 12px; border-radius: 999px; background: rgba(52,211,153,0.18); border: 1px solid rgba(94,234,212,0.4); color: #a7f3d0; font-size: 11.5px; font-weight: 800; letter-spacing: 0.04em; margin-bottom: 12px; }
+  .seo-hero h1 { margin: 0 0 12px; font-size: clamp(24px, 3.2vw, 36px); line-height: 1.2; font-weight: 800; color: #fff; }
+  .seo-hero p { margin: 0 0 20px; font-size: 15px; line-height: 1.65; color: rgba(232,248,240,0.88); max-width: 780px; }
+  .seo-cta-row { display: flex; flex-wrap: wrap; gap: 10px; }
+  .seo-card { background: rgba(255,255,255,0.82); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.9); border-radius: 22px; padding: 26px; box-shadow: 0 18px 44px rgba(10,24,18,0.08); margin-bottom: 22px; }
+  .seo-card h2 { margin: 0 0 14px; font-size: 21px; font-weight: 800; color: #050506; }
+  .seo-hl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .seo-hl { padding: 16px 18px; border-radius: 16px; background: rgba(255,255,255,0.75); border: 1px solid rgba(15,23,42,0.08); }
+  .seo-hl strong { display: block; font-size: 15px; color: #050506; margin-bottom: 6px; }
+  .seo-hl p { margin: 0; font-size: 13.5px; color: #334155; line-height: 1.6; }
+  .seo-table-wrap { overflow-x: auto; }
+  .seo-price-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .seo-price-tbl th, .seo-price-tbl td { padding: 11px 14px; border-bottom: 1px solid rgba(15,23,42,0.1); text-align: left; }
+  .seo-price-tbl th { background: rgba(15,23,42,0.05); font-weight: 800; color: #050506; }
+  .seo-price-tbl td.price { font-weight: 800; color: #065f46; font-variant-numeric: tabular-nums; }
+  .seo-spec-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; color: #1e293b; font-size: 14.5px; line-height: 1.6; }
+  .seo-faq-item { padding: 14px 0; border-bottom: 1px solid rgba(15,23,42,0.09); }
+  .seo-faq-item:last-child { border-bottom: 0; }
+  .seo-faq-item h3 { margin: 0 0 6px; font-size: 15.5px; font-weight: 800; color: #050506; }
+  .seo-faq-item p { margin: 0; font-size: 14px; color: #334155; line-height: 1.6; }
+  .seo-links-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+  .seo-pill-link { display: inline-flex; padding: 7px 13px; border-radius: 999px; background: rgba(255,255,255,0.85); border: 1px solid rgba(15,23,42,0.14); color: #0f172a; font-size: 13px; font-weight: 600; text-decoration: none; }
+  .seo-pill-link:hover { background: #050506; color: #fff; }
+  @media (max-width: 760px) { .seo-hl-grid { grid-template-columns: 1fr; } .seo-hero { padding: 24px 18px; } .seo-card { padding: 20px 16px; } }
+</style>
+{% endblock %}
+
+{% block schema %}
+{{ super() }}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {"@type": "ListItem", "position": 1, "name": "Trang chủ", "item": "{{ site_origin }}/"},
+    {"@type": "ListItem", "position": 2, "name": {{ lp.nav_label|tojson }}, "item": "{{ site_origin }}/{{ lp.slug }}"}
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Service",
+  "name": {{ lp.h1|tojson }},
+  "description": {{ lp.meta_desc|tojson }},
+  "provider": {"@type": "Organization", "name": "TagLuxe", "url": "{{ site_origin }}"},
+  "areaServed": ["TP. Hồ Chí Minh", "Hà Nội", "Việt Nam"],
+  "url": "{{ site_origin }}/{{ lp.slug }}"
+}
+</script>
+{% if lp.faqs %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {% for item in lp.faqs %}
+    {
+      "@type": "Question",
+      "name": {{ item.q|tojson }},
+      "acceptedAnswer": {"@type": "Answer", "text": {{ item.a|tojson }}}
+    }{% if not loop.last %},{% endif %}
+    {% endfor %}
+  ]
+}
+</script>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="seo-wrap">
+  <nav aria-label="Breadcrumb" style="font-size:13px;color:#475569;margin-bottom:14px;">
+    <a href="/" style="color:#050506;font-weight:600;text-decoration:none;">Trang chủ</a> ›
+    <span>{{ lp.nav_label }}</span>
+  </nav>
+
+  <section class="seo-hero">
+    <span class="seo-badge">{{ lp.badge }}</span>
+    <h1>{{ lp.h1 }}</h1>
+    <p>{{ lp.subtitle }}</p>
+    <div class="seo-cta-row">
+      <a href="/bao-gia?cat={{ lp.calc_cat }}&qty={{ lp.calc_qty }}&width={{ lp.calc_width }}" style="display:inline-flex;align-items:center;gap:6px;background:#34d399;color:#052016;padding:13px 22px;border-radius:14px;font-weight:800;font-size:14px;text-decoration:none;">
+        Tính giá &amp; tải PDF báo giá ngay →
+      </a>
+      <a href="/tao-mockup-mien-phi" style="display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,0.14);color:#ffffff;border:1px solid rgba(255,255,255,0.28);padding:13px 20px;border-radius:14px;font-weight:700;font-size:14px;text-decoration:none;">
+        Tự tạo Mockup 2D miễn phí
+      </a>
+      <a href="https://zalo.me/0343019097" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,0.08);color:#ffffff;border:1px solid rgba(255,255,255,0.22);padding:13px 18px;border-radius:14px;font-weight:700;font-size:14px;text-decoration:none;">
+        Nhắn Zalo xưởng (0343 019 097)
+      </a>
+    </div>
+  </section>
+
+  <section class="seo-card">
+    <h2>Vì sao khách hàng chọn TagLuxe cho hạng mục {{ lp.nav_label }}?</h2>
+    <div class="seo-hl-grid">
+      {% for title, desc in lp.highlights %}
+      <article class="seo-hl">
+        <strong>✦ {{ title }}</strong>
+        <p>{{ desc }}</p>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="seo-card">
+    <h2>{{ lp.pricing_title }}</h2>
+    <p style="margin:0 0 14px;font-size:13.5px;color:#475569;">Bảng giá niêm yết trực tiếp từ cơ sở dữ liệu xưởng TagLuxe (chưa gồm VAT 8%). Bấm <strong>Tính nhanh mốc này</strong> để tự động áp dụng số lượng &amp; xuất file PDF mẫu Công ty Đức Anh:</p>
+    <div class="seo-table-wrap">
+      <table class="seo-price-tbl">
+        <thead>
+          <tr>
+            <th>Mốc số lượng</th>
+            <th>Đơn giá bậc xưởng</th>
+            <th>Tạm tính tối thiểu</th>
+            <th>Thao tác nhanh</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in price_rows %}
+          <tr>
+            <td><strong>{{ row.range_label }}</strong></td>
+            <td class="price">{{ '{:,.0f}'.format(row.unit_price).replace(',', '.') }} đ / {{ 'bộ' if lp.pricing_key == 'combo' else 'cái' }}</td>
+            <td>{{ '{:,.0f}'.format(row.unit_price * row.min_qty).replace(',', '.') }} đ</td>
+            <td>
+              <a href="/bao-gia?cat={{ lp.calc_cat }}&qty={{ row.min_qty }}&width={{ lp.calc_width }}" style="font-weight:700;color:#065f46;text-decoration:underline;">
+                Tính nhanh mốc {{ row.min_qty }} →
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="seo-card">
+    <h2>Quy cách &amp; Thông số đề xuất</h2>
+    <ul class="seo-spec-list">
+      {% for sp in lp.specs %}<li>{{ sp }}</li>{% endfor %}
+    </ul>
+  </section>
+
+  {% if lp.faqs %}
+  <section class="seo-card">
+    <h2>Câu hỏi thường gặp về {{ lp.nav_label }}</h2>
+    {% for item in lp.faqs %}
+    <div class="seo-faq-item">
+      <h3>{{ item.q }}</h3>
+      <p>{{ item.a }}</p>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <section class="seo-card">
+    <h2>Khám phá thêm giải pháp &amp; cẩm nang đặt in TagLuxe</h2>
+    <div class="seo-links-grid">
+      {% for other in all_landings if other.slug != lp.slug %}
+      <a class="seo-pill-link" href="/{{ other.slug }}">{{ other.nav_label }}</a>
+      {% endfor %}
+      <a class="seo-pill-link" href="/kien-thuc">Cẩm nang in ấn →</a>
+      <a class="seo-pill-link" href="/tao-mockup-mien-phi">Tạo Mockup 2D miễn phí →</a>
+    </div>
+  </section>
+</div>
+{% endblock %}

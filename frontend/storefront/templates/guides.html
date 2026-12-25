@@ -1,0 +1,123 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ article.title ~ ' | Cẩm Nang In Ấn TagLuxe' if article else 'Cẩm Nang In Dây Đeo Thẻ, Thẻ Nhựa PVC & Bao Đựng Thẻ | TagLuxe' }}{% endblock %}
+{% block meta_desc %}{{ article.meta_desc if article else 'Tổng hợp hướng dẫn chọn chất liệu lụa satin vs polyester, bảng kích thước dây đeo thẻ & thẻ PVC, thiết kế file in CMYK và kinh nghiệm đặt in sự kiện gấp tại TagLuxe.' }}{% endblock %}
+{% block og_title %}{{ article.title if article else 'Cẩm Nang In Dây Đeo Thẻ & Thẻ Nhân Viên | TagLuxe' }}{% endblock %}
+{% block og_desc %}{{ article.meta_desc if article else 'Kiến thức thực chiến giúp doanh nghiệp, sự kiện & CLB đặt in dây đeo thẻ đẹp chuẩn màu và tối ưu ngân sách.' }}{% endblock %}
+{% block canonical_url %}{{ site_origin }}/kien-thuc{% if article %}/{{ article.slug }}{% endif %}{% endblock %}
+
+{% block extra_head %}
+<style>
+  .kb-wrap { max-width: 1040px; margin: 108px auto 68px; padding: 0 20px; }
+  .kb-card { background: rgba(255,255,255,0.84); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.92); border-radius: 22px; padding: 28px; box-shadow: 0 18px 44px rgba(10,24,18,0.08); margin-bottom: 20px; }
+  .kb-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .kb-item { display: flex; flex-direction: column; justify-content: space-between; padding: 22px; border-radius: 18px; background: rgba(255,255,255,0.86); border: 1px solid rgba(15,23,42,0.09); text-decoration: none; color: #050506; transition: transform 0.16s ease, box-shadow 0.16s ease; }
+  .kb-item:hover { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(10,24,18,0.1); }
+  .kb-tag { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #ecfdf5; color: #065f46; font-size: 11.5px; font-weight: 800; margin-bottom: 10px; }
+  .kb-item h2 { margin: 0 0 8px; font-size: 17.5px; line-height: 1.35; font-weight: 800; }
+  .kb-item p { margin: 0 0 14px; font-size: 13.5px; color: #475569; line-height: 1.55; }
+  .kb-article h1 { margin: 8px 0 12px; font-size: clamp(23px, 3vw, 32px); line-height: 1.25; font-weight: 800; color: #050506; }
+  .kb-article h2 { margin: 22px 0 10px; font-size: 19px; font-weight: 800; color: #050506; }
+  .kb-article p, .kb-article li { font-size: 15px; line-height: 1.72; color: #1e293b; }
+  .kb-article ul { padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+  .kb-cta-box { margin-top: 26px; padding: 22px; border-radius: 18px; background: linear-gradient(135deg, #0b2018 0%, #14402f 100%); color: #fff; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; }
+  @media (max-width: 760px) { .kb-grid { grid-template-columns: 1fr; } .kb-card { padding: 20px 16px; } }
+</style>
+{% endblock %}
+
+{% block schema %}
+{{ super() }}
+{% if article %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": {{ article.title|tojson }},
+  "description": {{ article.meta_desc|tojson }},
+  "datePublished": {{ article.published|tojson }},
+  "dateModified": {{ article.published|tojson }},
+  "author": {"@type": "Organization", "name": "TagLuxe"},
+  "publisher": {"@type": "Organization", "name": "TagLuxe", "url": "{{ site_origin }}"},
+  "mainEntityOfPage": "{{ site_origin }}/kien-thuc/{{ article.slug }}"
+}
+</script>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="kb-wrap">
+  <nav aria-label="Breadcrumb" style="font-size:13px;color:#475569;margin-bottom:14px;">
+    <a href="/" style="color:#050506;font-weight:600;text-decoration:none;">Trang chủ</a> ›
+    {% if article %}
+    <a href="/kien-thuc" style="color:#050506;font-weight:600;text-decoration:none;">Cẩm nang in ấn</a> ›
+    <span>{{ article.category }}</span>
+    {% else %}
+    <span>Cẩm nang in ấn</span>
+    {% endif %}
+  </nav>
+
+  {% if article %}
+  <article class="kb-card kb-article">
+    <span class="kb-tag">{{ article.category }} · {{ article.read_time }}</span>
+    <h1>{{ article.title }}</h1>
+    <p style="color:#475569;font-size:14px;margin-bottom:18px;">Cập nhật: {{ article.published }} · Đội ngũ kỹ thuật xưởng in TagLuxe</p>
+    {% for sec in article.sections %}
+      <h2>{{ sec.h2 }}</h2>
+      {% if sec.body %}<p>{{ sec.body }}</p>{% endif %}
+      {% if sec.bullets %}
+      <ul>{% for b in sec.bullets %}<li>{{ b }}</li>{% endfor %}</ul>
+      {% endif %}
+    {% endfor %}
+
+    <div class="kb-cta-box">
+      <div>
+        <strong style="display:block;font-size:17px;margin-bottom:4px;">Cần dự toán nhanh hoặc file PDF báo giá cho phòng kế toán?</strong>
+        <span style="font-size:13.5px;opacity:0.86;">Tra giá tức thì từ 10 dây, miễn phí thiết kế Demo 2D trước khi in.</span>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a href="/bao-gia?cat={{ article.cta_cat }}&qty={{ article.cta_qty }}" class="btn-lg-black" style="background:#34d399;color:#052016;padding:11px 18px;border-radius:12px;font-weight:800;">
+          Tra giá ngay →
+        </a>
+        <a href="/tao-mockup-mien-phi" class="btn-lg-glass" style="background:rgba(255,255,255,0.14);color:#fff;border-color:rgba(255,255,255,0.28);padding:11px 16px;border-radius:12px;">
+          Tạo Mockup 2D
+        </a>
+      </div>
+    </div>
+  </article>
+
+  <section class="kb-card">
+    <h2 style="margin:0 0 14px;font-size:19px;">Bài viết hướng dẫn khác</h2>
+    <div class="kb-grid">
+      {% for g in guides if g.slug != article.slug %}
+      <a class="kb-item" href="/kien-thuc/{{ g.slug }}">
+        <div>
+          <span class="kb-tag">{{ g.category }}</span>
+          <h2>{{ g.title }}</h2>
+          <p>{{ g.excerpt }}</p>
+        </div>
+        <strong style="font-size:13px;color:#065f46;">Đọc hướng dẫn →</strong>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  {% else %}
+  <section class="kb-card">
+    <span class="kb-tag">CẨM NANG THỰC CHIẾN TỪ XƯỞNG IN TAGLUXE</span>
+    <h1 style="margin:6px 0 10px;font-size:clamp(24px,3.2vw,34px);font-weight:800;color:#050506;">Kiến Thức Đặt In Dây Đeo Thẻ, Thẻ Nhựa PVC &amp; Bao Đựng Thẻ</h1>
+    <p style="margin:0 0 22px;font-size:15px;color:#475569;max-width:760px;">Tất cả hướng dẫn về chất liệu lụa satin, kích thước tiêu chuẩn, chuẩn bị file in CMYK, chọn phụ kiện và mẹo tối ưu ngân sách đặt in cho doanh nghiệp &amp; sự kiện.</p>
+    <div class="kb-grid">
+      {% for g in guides %}
+      <a class="kb-item" href="/kien-thuc/{{ g.slug }}">
+        <div>
+          <span class="kb-tag">{{ g.category }} · {{ g.read_time }}</span>
+          <h2>{{ g.title }}</h2>
+          <p>{{ g.excerpt }}</p>
+        </div>
+        <strong style="font-size:13.5px;color:#065f46;">Đọc chi tiết →</strong>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

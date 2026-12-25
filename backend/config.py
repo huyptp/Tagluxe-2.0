@@ -90,10 +90,10 @@ PERMANENT_SESSION_LIFETIME = timedelta(days=7)
 
 
 def site_origin():
-    value = os.environ.get('SITE_URL', 'https://tagluxe.onrender.com').rstrip('/')
+    value = os.environ.get('SITE_URL', 'https://tagluxe.store').rstrip('/')
     parsed = urlsplit(value)
     if parsed.scheme != 'https' or not parsed.netloc or parsed.path or parsed.query or parsed.fragment or parsed.username:
-        return 'https://tagluxe.onrender.com'
+        return 'https://tagluxe.store'
     return value
 
 def allowed_image_file(filename):

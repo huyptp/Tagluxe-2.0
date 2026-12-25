@@ -54,7 +54,10 @@ def api_get_holder_pricing():
 @api_bp.route('/request-demo', methods=['POST'])
 @rate_limit(limit=5, window_sec=60, error_message='Bạn gửi yêu cầu quá thường xuyên. Vui lòng đợi 1 phút trước khi gửi tiếp.')
 def api_request_demo():
-    has_files = bool(request.files and len(request.files) > 0)
+    has_files = any(
+        bool((f.filename or '').strip())
+        for f in request.files.values()
+    ) if request.files else False
     data, is_valid_structure = _extract_request_data(request)
     if not is_valid_structure:
         return jsonify({
@@ -73,10 +76,19 @@ def api_request_demo():
     idemp_key = idempotency.generate_key('demo', request_id=request_id, content_hash=content_hash)
 
     status_code, resp = create_demo_with_idempotency(clean_data, idemp_key, request_id, content_hash)
+    if status_code in (200, 201) and resp.get('success'):
+        from backend.services.telemetry import record_traffic_event
+        record_traffic_event(
+            'demo_submit',
+            path=clean_data.get('landing_page') or '/lien-he',
+            utm_source=clean_data.get('utm_source') or 'direct',
+            utm_campaign=clean_data.get('utm_campaign') or '',
+        )
     return jsonify(resp), status_code
 
 @api_bp.route('/calculate-price', methods=['POST'])
 def api_calculate_price():
+    from backend.services.data_service import compute_upsell_hints
     data, is_valid_structure = _extract_request_data(request)
     if not is_valid_structure:
         return jsonify({
@@ -102,6 +114,21 @@ def api_calculate_price():
         size=clean_data['size'],
         punched_hole=clean_data['punched_hole']
     )
+    result['upsell_hints'] = compute_upsell_hints(
+        category=clean_data['category'],
+        quantity=clean_data['quantity'],
+        current_pricing=result,
+        width=clean_data['width'],
+        accessories=clean_data['accessories'],
+        finish=clean_data['finish'],
+        effects=clean_data['effects'],
+        orientation=clean_data['orientation'],
+        printed_logo=clean_data['printed_logo'],
+        holder_type=clean_data['holder_type'],
+        include_vat=clean_data['include_vat'],
+        size=clean_data['size'],
+        punched_hole=clean_data['punched_hole'],
+    )
     return jsonify({'success': True, 'data': result})
 
 @api_bp.route('/submit-quote', methods=['POST'])
@@ -125,7 +152,81 @@ def api_submit_quote():
     idemp_key = idempotency.generate_key('quote', request_id=request_id, content_hash=content_hash)
 
     status_code, resp = create_quote_with_idempotency(clean_data, idemp_key, request_id, content_hash)
+    if status_code in (200, 201) and resp.get('success'):
+        from backend.services.telemetry import record_traffic_event
+        q_total = int((resp.get('quote') or {}).get('total_price') or 0)
+        record_traffic_event(
+            'quote_submit',
+            path=clean_data.get('landing_page') or '/bao-gia',
+            utm_source=clean_data.get('utm_source') or 'direct',
+            utm_campaign=clean_data.get('utm_campaign') or '',
+            value_vnd=q_total,
+        )
     return jsonify(resp), status_code
+
+
+@api_bp.route('/quote/<quote_id>/pdf', methods=['GET'])
+@rate_limit(limit=25, window_sec=60)
+def api_public_quote_pdf(quote_id):
+    """Public cryptographically signed official Duc Anh PDF quote download for B2B buyers."""
+    import secrets as _sec
+    from flask import Response
+    from backend.database import db
+    from backend.models import CustomerProfile, Quote
+    from backend.services.quote_pdf import generate_quote_pdf_from_model
+    from backend.services.telemetry import record_traffic_event
+
+    tok = (request.args.get('t') or '').strip()
+    quote = db.session.get(Quote, quote_id)
+    stored_tok = (getattr(quote, 'share_token', '') or '').strip() if quote else ''
+    if not quote or not stored_tok or not tok or not _sec.compare_digest(tok, stored_tok):
+        return jsonify({'success': False, 'error': 'Liên kết báo giá không hợp lệ hoặc đã hết hạn.'}), 404
+
+    profile = db.session.get(CustomerProfile, quote.phone) if quote.phone else None
+    pdf_bytes, filename = generate_quote_pdf_from_model(quote, customer_profile=profile)
+    record_traffic_event(
+        'pdf_download',
+        path=getattr(quote, 'landing_page', '') or '/bao-gia',
+        utm_source=getattr(quote, 'utm_source', '') or 'direct',
+        utm_campaign=getattr(quote, 'utm_campaign', '') or '',
+        value_vnd=int(quote.total_price or 0),
+    )
+    disp = 'inline' if request.args.get('view') == '1' else 'attachment'
+    resp = Response(pdf_bytes, mimetype='application/pdf')
+    resp.headers['Content-Disposition'] = f'{disp}; filename="{filename}"'
+    resp.headers['Cache-Control'] = 'private, no-store'
+    resp.headers['X-Robots-Tag'] = 'noindex, nofollow'
+    return resp
+
+
+@api_bp.route('/track', methods=['POST'])
+@rate_limit(limit=90, window_sec=60)
+def api_track_event():
+    """Lightweight first-party storefront traffic & funnel telemetry collector (returns 204)."""
+    import json as _json
+    from flask import Response
+    from backend.services.telemetry import is_bot_user_agent, record_traffic_event
+
+    if is_bot_user_agent(request.headers.get('User-Agent', '')):
+        return Response('', status=204)
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        try:
+            payload = _json.loads(request.get_data(as_text=True) or '{}')
+        except Exception:
+            payload = {}
+    if not isinstance(payload, dict):
+        return Response('', status=204)
+
+    record_traffic_event(
+        event_name=payload.get('event') or payload.get('event_name') or '',
+        path=payload.get('path') or '/',
+        utm_source=payload.get('utm_source') or 'direct',
+        utm_campaign=payload.get('utm_campaign') or '',
+        value_vnd=payload.get('value_vnd') or 0,
+    )
+    return Response('', status=204)
 
 
 @api_bp.route('/accessories', methods=['GET'])
@@ -158,5 +259,6 @@ def api_get_campaign_banner():
         'success': True,
         'data': get_campaign_banner_config()
     })
+
 
 
