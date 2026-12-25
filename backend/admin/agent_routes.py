@@ -58,6 +58,9 @@ def admin_ai_company_config():
         'max_auto_discount_pct': request.form.get('max_auto_discount_pct'),
         'min_gross_margin_pct': request.form.get('min_gross_margin_pct'),
         'max_daily_outreach_emails': request.form.get('max_daily_outreach_emails'),
+        'max_daily_prospects_discovered': request.form.get('max_daily_prospects_discovered'),
+        'min_lead_score': request.form.get('min_lead_score'),
+        'min_event_lead_days': request.form.get('min_event_lead_days'),
         'hotline_phone': request.form.get('hotline_phone'),
         'secondary_hotline': request.form.get('secondary_hotline'),
         'gemini_model': request.form.get('gemini_model', 'gemini-2.5-flash'),
@@ -203,17 +206,17 @@ def admin_ai_company_hunter_add():
         'estimated_qty': request.form.get('estimated_qty', '100'),
         'signal_summary': request.form.get('signal_summary', ''),
     }
-    actor = f'agent:hunter({session.get("admin_username", "admin")})'
+    actor = f'admin:{session.get("admin_username", "admin")}'
     origin = request.url_root.rstrip('/') if request.url_root.startswith('https://') else 'https://tagluxe.store'
-    res = agent_ingest_prospects([payload], actor=actor, site_origin=origin)
+    res = agent_ingest_prospects([payload], actor=actor, site_origin=origin, bypass_qualification=True)
     if not res.get('success'):
         flash(res.get('error', 'Không thể thêm khách tiềm năng.'), 'error')
     elif res.get('created_count'):
-        flash('Đã thêm khách tiềm năng & soạn sẵn email chào hàng B2B kèm link Mockup/Báo giá!', 'success')
+        flash('Đã thêm khách tiềm năng & soạn sẵn email chào giá ngắn gọn kèm 3 ảnh sản phẩm thực tế!', 'success')
     elif res.get('skipped_duplicates_count'):
         flash('Email này đã tồn tại trong danh sách săn khách hoặc CRM khách hàng nên hệ thống tự bỏ qua để tránh gửi trùng.', 'error')
     else:
-        reason = (res.get('skipped_invalid') or [{}])[0].get('reason', 'Thông tin email hoặc tên đơn vị chưa hợp lệ.')
+        reason = (res.get('skipped_invalid') or res.get('skipped_unqualified') or [{}])[0].get('reason', 'Thông tin email hoặc tên đơn vị chưa hợp lệ.')
         flash(reason, 'error')
     return redirect(url_for('admin.admin_ai_company') + '#leadHunterStudio')
 

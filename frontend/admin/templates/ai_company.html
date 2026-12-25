@@ -189,34 +189,32 @@
 
   <!-- LIVE RELENTLESS LEAD HUNTER DECK + ADMIN TEST EMAIL MODE -->
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:12px;margin-bottom:16px">
-    <!-- 1. Relentless Find New Customer Radar -->
+    <!-- 1. Qualified High-Intent Lead Hunter Radar -->
     <div style="padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,rgba(15,23,42,0.92),rgba(30,41,59,0.88));color:#f8fafc;border:1px solid rgba(255,255,255,0.12)">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-        <strong style="font-size:13.5px;color:#fff">🎯 Radar Săn Khách Mới 24/24 (Chạy đến khi ra khách)</strong>
+        <strong style="font-size:13.5px;color:#fff">🎯 Radar Săn Khách Có Khả Năng Mua Thật</strong>
         <span style="font-size:11px;padding:3px 8px;border-radius:999px;background:rgba(16,185,129,0.22);color:#6ee7b7;font-weight:700">
-          {{ 'Lần cuối: ' ~ ht.last_hunt_at if ht.last_hunt_at else 'Sẵn sàng quét' }}
+          Hôm nay: {{ ht.discovered_today or 0 }} / {{ ht.max_daily_prospects_discovered or cfg.max_daily_prospects_discovered or 8 }} khách
         </span>
       </div>
       <p style="margin:0 0 10px;font-size:12px;color:rgba(241,245,249,0.82);line-height:1.45">
-        Bấm nút bên dưới để Nhân viên #5 tự động xoay vòng nhiều nguồn (Doanh nghiệp VN, Trường học, Bệnh viện, Tổ chức/Sự kiện), tự lọc trùng CRM và chạy liên tục nhiều đợt cho tới khi dò ra ít nhất <strong>1 khách mới có email công khai thật</strong>.
+        <strong>Bộ lọc khóa cứng (không cào đại):</strong> Chỉ lấy khách đạt điểm mua <strong>≥ {{ cfg.min_lead_score or 65 }}/100</strong> trong hạn mức <strong>{{ cfg.max_daily_prospects_discovered or 8 }} khách/ngày</strong>. Tự chặn sự kiện đã qua/sát ngày (&lt; {{ cfg.min_event_lead_days or 10 }} ngày), cơ quan nhà nước/công an (<code>.gov.vn</code>), đối thủ in ấn &amp; nhóm nhỏ lẻ.
       </p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <select id="huntIcpSelect" class="form-control" style="max-width:170px;background:#fff;color:#0f172a;font-size:12.5px;min-height:36px;padding:6px 10px">
-          <option value="all">Tất cả ngành B2B</option>
-          <option value="doanh_nghiep">Doanh nghiệp / Tech</option>
-          <option value="truong_hoc">Trường học / Đại học</option>
-          <option value="benh_vien">Bệnh viện / Y tế</option>
-          <option value="su_kien">Hiệp hội / Sự kiện</option>
-          <option value="clb_fandom">CLB / Cộng đồng</option>
+        <select id="huntIcpSelect" class="form-control" style="max-width:175px;background:#fff;color:#0f172a;font-size:12.5px;min-height:36px;padding:6px 10px">
+          <option value="all">Tất cả ngành tiềm năng</option>
+          <option value="doanh_nghiep">Doanh nghiệp tư nhân / Tech</option>
+          <option value="truong_hoc">Trường Đại học / Học viện</option>
+          <option value="benh_vien">Bệnh viện / Phòng khám tư</option>
         </select>
         <button type="button" id="btnHuntNewLead" class="btn btn-primary btn-sm" style="background:#10b981;border-color:#10b981;color:#052e16;font-weight:800">
-          🔍 Tìm Khách Mới Ngay
+          🔍 Tìm 1 Khách Đạt Chuẩn
         </button>
         <button type="button" id="btnStopHunt" class="btn btn-danger btn-sm" hidden>⏹ Dừng</button>
       </div>
-      <div id="huntLiveLog" style="margin-top:10px;padding:8px 10px;border-radius:10px;background:rgba(2,6,23,0.58);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;line-height:1.5;color:#cbd5e1;max-height:140px;overflow-y:auto;display:none"></div>
+      <div id="huntLiveLog" style="margin-top:10px;padding:8px 10px;border-radius:10px;background:rgba(2,6,23,0.58);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;line-height:1.5;color:#cbd5e1;max-height:150px;overflow-y:auto;display:none"></div>
       {% if ht.last_hunt_summary %}
-      <div style="margin-top:8px;font-size:11.5px;color:#94a3b8">Gần nhất ({{ ht.total_hunts or 0 }} phiên): {{ ht.last_hunt_summary }}</div>
+      <div style="margin-top:8px;font-size:11.5px;color:#94a3b8">Gần nhất ({{ ht.total_hunts or 0 }} phiên · {{ ht.last_hunt_at }}): {{ ht.last_hunt_summary }}</div>
       {% endif %}
     </div>
 
@@ -801,12 +799,36 @@
           <input id="cfgMaxOutreach" name="max_daily_outreach_emails" type="number" min="1" max="100" value="{{ cfg.max_daily_outreach_emails or 15 }}" class="form-control">
         </div>
         <div class="form-group">
+          <label for="cfgMaxDiscover">Giới hạn cào khách mới / ngày (chống cào rác)</label>
+          <input id="cfgMaxDiscover" name="max_daily_prospects_discovered" type="number" min="1" max="30" value="{{ cfg.max_daily_prospects_discovered or 8 }}" class="form-control">
+        </div>
+      </div>
+
+      <div class="form-two-columns">
+        <div class="form-group">
+          <label for="cfgMinScore">Điểm tiềm năng mua tối thiểu (40–95/100)</label>
+          <input id="cfgMinScore" name="min_lead_score" type="number" min="40" max="95" value="{{ cfg.min_lead_score or 65 }}" class="form-control">
+        </div>
+        <div class="form-group">
+          <label for="cfgMinEventDays">Sự kiện phải diễn ra sau tối thiểu (ngày)</label>
+          <input id="cfgMinEventDays" name="min_event_lead_days" type="number" min="3" max="60" value="{{ cfg.min_event_lead_days or 10 }}" class="form-control">
+        </div>
+      </div>
+
+      <div class="form-two-columns">
+        <div class="form-group">
           <label for="cfgModel">Mô hình Gemini AI (khi cài GEMINI_API_KEY)</label>
           <select id="cfgModel" name="gemini_model" class="form-control">
             <option value="gemini-2.5-flash" {% if cfg.gemini_model == 'gemini-2.5-flash' %}selected{% endif %}>gemini-2.5-flash (Nhanh &amp; tiết kiệm)</option>
             <option value="gemini-2.5-pro" {% if cfg.gemini_model == 'gemini-2.5-pro' %}selected{% endif %}>gemini-2.5-pro (Suy luận sâu)</option>
             <option value="gemini-2.0-flash" {% if cfg.gemini_model == 'gemini-2.0-flash' %}selected{% endif %}>gemini-2.0-flash</option>
           </select>
+        </div>
+        <div class="form-group">
+          <label>Bộ lọc chất lượng đang khóa cứng</label>
+          <div class="muted" style="font-size:12px;line-height:1.45;padding:7px 10px;border-radius:10px;background:rgba(15,23,42,0.04)">
+            Tự chặn: sự kiện đã qua / sát ngày (&lt; {{ cfg.min_event_lead_days or 10 }} ngày), cơ quan nhà nước / công an (<code>.gov.vn</code>), đối thủ in ấn &amp; nhóm cá nhân nhỏ lẻ.
+          </div>
         </div>
       </div>
 
@@ -1019,15 +1041,16 @@ document.getElementById('btnPreviewAiQuote')?.addEventListener('click', async ()
     logEl.innerHTML = '';
 
     const icp = icpEl ? icpEl.value : 'all';
-    const maxRounds = 25;
+    const maxRounds = 10;
     let totalFound = 0;
     let totalSites = 0;
     let totalDups = 0;
+    let totalFiltered = 0;
 
     try {
       for (let round = 1; round <= maxRounds; round++) {
         if (stopFlag) break;
-        appendLog(`▶ Đợt ${round}/${maxRounds}: Đang dò nguồn B2B (${icp}) & quét email công khai...`, '#93c5fd');
+        appendLog(`▶ Đợt ${round}/${maxRounds}: Đang dò nguồn B2B (${icp}) & chấm điểm tiềm năng mua...`, '#93c5fd');
         const resp = await fetch('{{ url_for("admin.admin_ai_company_hunter_hunt_step") }}', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
@@ -1040,13 +1063,17 @@ document.getElementById('btnPreviewAiQuote')?.addEventListener('click', async ()
         }
         totalSites += Number(data.scanned_sites || 0);
         totalDups += Number(data.skipped_duplicates || 0);
-        (data.trace || []).forEach(t => appendLog('   ' + t, t.startsWith('✓') ? '#6ee7b7' : '#cbd5e1'));
+        totalFiltered += Number(data.skipped_unqualified || 0);
+        (data.trace || []).forEach(t => {
+          const col = t.startsWith('✓') ? '#6ee7b7' : (t.startsWith('🛑') ? '#fca5a5' : (t.startsWith('✕') ? '#fcd34d' : '#cbd5e1'));
+          appendLog('   ' + t, col);
+        });
 
         if (Number(data.found_count || 0) >= 1) {
           totalFound += Number(data.found_count || 0);
           const first = (data.prospects || [])[0] || {};
           appendLog(
-            `★ THÀNH CÔNG! Tìm ra ${totalFound} khách mới: ${first.company_or_org || ''} (${first.email || ''}) — đã tự soạn email chuẩn số {{ cfg.hotline_phone or '0343 019 097' }}! Đang tải lại bảng...`,
+            `★ ĐẠT CHUẨN! Tìm ra ${first.company_or_org || ''} (${first.email || ''}) · Hôm nay: ${data.discovered_today || 0}/${data.max_daily_prospects_discovered || 8} khách. Đang tải lại bảng...`,
             '#4ade80'
           );
           setTimeout(() => {
@@ -1055,10 +1082,14 @@ document.getElementById('btnPreviewAiQuote')?.addEventListener('click', async ()
           }, 1600);
           return;
         }
-        appendLog(`   Chưa ra khách mới ở đợt ${round} (đã quét ${totalSites} trang, bỏ qua ${totalDups} trùng) — tự động dò tiếp đợt ${round + 1}...`, '#fde68a');
+        if (data.capped || data.has_more === false) {
+          appendLog(`🛑 Đã dừng theo giới hạn an toàn: ${data.message || 'Đủ chỉ tiêu khách chất lượng hôm nay.'}`, '#fca5a5');
+          break;
+        }
+        appendLog(`   Chưa có khách đạt điểm ≥ {{ cfg.min_lead_score or 65 }} ở đợt ${round} (đã quét ${totalSites} trang, lọc bỏ ${totalFiltered} không đạt, ${totalDups} trùng) — dò tiếp đợt ${round + 1}...`, '#fde68a');
       }
       if (totalFound === 0 && !stopFlag) {
-        appendLog(`⚠ Đã quét hết ${maxRounds} đợt (${totalSites} website, ${totalDups} trùng). Bấm lại để tiếp tục vòng nguồn kế tiếp.`, '#fcd34d');
+        appendLog(`⚠ Đã quét xong (${totalSites} site · lọc bỏ ${totalFiltered} rác/không đạt · ${totalDups} trùng). Hệ thống chỉ giữ khách có khả năng mua thật.`, '#fcd34d');
       }
     } catch (_err) {
       appendLog('✕ Mất kết nối mạng khi quét. Bấm lại để tiếp tục.', '#fca5a5');

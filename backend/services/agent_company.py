@@ -61,6 +61,9 @@ DEFAULT_COMPANY_CONFIG = {
     'auto_hunt_prospects': True,
     'require_outreach_approval': True,
     'max_daily_outreach_emails': 15,
+    'max_daily_prospects_discovered': 8,
+    'min_lead_score': 65,
+    'min_event_lead_days': 10,
     'hotline_phone': '0343 019 097',
     'secondary_hotline': '0355 314 012',
     'gemini_model': 'gemini-2.5-flash',
@@ -77,8 +80,8 @@ AGENT_ROLES = {
     'hunter': {
         'name': 'Chuyên viên Săn Khách (Agent Reach)',
         'short': 'Săn khách MXH',
-        'mission': 'Dùng Agent Reach quét mạng xã hội & web tìm sự kiện, doanh nghiệp, trường học đang có nhu cầu in dây đeo thẻ / thẻ PVC / vỏ thẻ, lọc email công khai và chào hàng chuẩn B2B.',
-        'authority': 'Tự thu thập khách tiềm năng công khai, chống trùng CRM, soạn email cá nhân hóa & gửi qua Gmail theo hạn mức ngày sau duyệt 1 chạm.',
+        'mission': 'Dùng Agent Reach & bộ lọc chất lượng tìm doanh nghiệp, trường học, bệnh viện tư nhân và sự kiện SẮP DIỄN RA (≥ 10 ngày tới) có khả năng mua thật, soạn email ngắn gọn kèm ảnh sản phẩm.',
+        'authority': 'Chỉ nạp khách đạt điểm mua ≥ ngưỡng trong giới hạn ngày (chặn sự kiện cũ, cơ quan nhà nước & đối thủ) và chờ chủ shop duyệt trước khi gửi.',
         'skill': 'tagluxe-lead-hunter',
     },
     'sales': {
@@ -201,6 +204,9 @@ def save_company_config(data: dict) -> dict:
     _int_val('max_auto_discount_pct', 0, 30)
     _int_val('min_gross_margin_pct', 5, 80)
     _int_val('max_daily_outreach_emails', 1, 100)
+    _int_val('max_daily_prospects_discovered', 1, 30)
+    _int_val('min_lead_score', 40, 95)
+    _int_val('min_event_lead_days', 3, 60)
 
     for bkey in (
         'company_enabled',
@@ -1117,8 +1123,12 @@ def compute_revenue_briefing() -> dict:
         OutboundProspect.sent_at.isnot(None),
         OutboundProspect.sent_at >= today_start,
     ).count()
+    hunter_discovered_today = OutboundProspect.query.filter(
+        OutboundProspect.created_at >= today_start,
+    ).count()
     recent_prospects = OutboundProspect.query.order_by(OutboundProspect.created_at.desc()).limit(25).all()
     daily_limit = max(1, int(cfg.get('max_daily_outreach_emails', 15)))
+    max_daily_discover = max(1, int(cfg.get('max_daily_prospects_discovered', 8)))
     hunt_meta = read_setting('_hunter_discovery_state')
     if not isinstance(hunt_meta, dict):
         hunt_meta = {}
@@ -1156,6 +1166,10 @@ def compute_revenue_briefing() -> dict:
             'opted_out_total': hunter_opted_out,
             'daily_limit': daily_limit,
             'remaining_today': max(0, daily_limit - hunter_sent_today),
+            'discovered_today': hunter_discovered_today,
+            'max_daily_prospects_discovered': max_daily_discover,
+            'min_lead_score': int(cfg.get('min_lead_score', 65)),
+            'min_event_lead_days': int(cfg.get('min_event_lead_days', 10)),
             'last_hunt_at': hunt_meta.get('last_hunt_at', ''),
             'last_hunt_summary': hunt_meta.get('last_hunt_summary', ''),
             'total_hunts': int(hunt_meta.get('total_hunts') or 0),
@@ -2032,8 +2046,15 @@ def _today_outreach_sent_count() -> int:
     ).count()
 
 
-def agent_ingest_prospects(prospects: list, actor: str = 'agent:hunter', site_origin: str = 'https://tagluxe.store') -> dict:
-    """Ingests public B2B leads discovered by Agent Reach, deduplicates against CRM/Quotes, drafts outreach emails & applies guardrails."""
+def agent_ingest_prospects(
+    prospects: list,
+    actor: str = 'agent:hunter',
+    site_origin: str = 'https://tagluxe.store',
+    bypass_qualification: bool = False,
+) -> dict:
+    """Ingests public B2B leads, enforcing strict buyer-intent qualification, future-event dates, daily cap & CRM dedup."""
+    from backend.services.lead_qualification import evaluate_prospect_qualification
+
     cfg = get_company_config()
     if not cfg['company_enabled'] or not cfg.get('auto_hunt_prospects', True):
         return {'success': False, 'error': 'Phòng Săn Khách (Lead Hunter) đang tạm tắt trong cấu hình.'}
@@ -2044,8 +2065,14 @@ def agent_ingest_prospects(prospects: list, actor: str = 'agent:hunter', site_or
         return {'success': False, 'error': 'Danh sách khách tiềm năng trống.'}
 
     now = vietnam_now()
+    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     daily_limit = max(1, int(cfg.get('max_daily_outreach_emails', 15)))
+    max_daily_discover = max(1, int(cfg.get('max_daily_prospects_discovered', 8)))
+    min_lead_score = max(40, int(cfg.get('min_lead_score', 65)))
+    min_event_lead_days = max(3, int(cfg.get('min_event_lead_days', 10)))
     require_approval = bool(cfg.get('require_outreach_approval', True))
+
+    discovered_today = OutboundProspect.query.filter(OutboundProspect.created_at >= today_start).count()
 
     # Preload existing emails in CRM / Quotes / OutboundProspects for strict dedup
     existing_prospect_emails = {
@@ -2070,6 +2097,7 @@ def agent_ingest_prospects(prospects: list, actor: str = 'agent:hunter', site_or
     created_items = []
     skipped_duplicates = []
     skipped_invalid = []
+    skipped_unqualified = []
 
     for raw in prospects[:50]:
         if not isinstance(raw, dict):
@@ -2088,7 +2116,6 @@ def agent_ingest_prospects(prospects: list, actor: str = 'agent:hunter', site_or
         if email in seen_in_batch or email in existing_prospect_emails or email in existing_crm_emails or email in existing_quote_emails:
             skipped_duplicates.append({'email': email, 'company_or_org': company})
             continue
-        seen_in_batch.add(email)
 
         platform = str(raw.get('source_platform') or 'agent_reach').strip().lower()[:40]
         if platform not in _ALLOWED_PLATFORMS:
@@ -2102,12 +2129,59 @@ def agent_ingest_prospects(prospects: list, actor: str = 'agent:hunter', site_or
         except (TypeError, ValueError):
             qty = 100
 
+        # Hard Guardrail: enforce daily discovery cap & strict buyer-intent qualification for all automated ingests
+        qual_score = 0
+        qual_reason = ''
+        if not bypass_qualification:
+            if (discovered_today + len(created_items)) >= max_daily_discover:
+                skipped_unqualified.append({
+                    'company_or_org': company,
+                    'email': email,
+                    'score': 0,
+                    'reason': f'Đã chạm giới hạn cào khách mới hôm nay ({max_daily_discover} khách/ngày)',
+                })
+                continue
+            qual = evaluate_prospect_qualification(
+                {
+                    'company_or_org': company,
+                    'email': email,
+                    'source_url': raw.get('source_url', ''),
+                    'website': raw.get('website', '') or raw.get('source_url', ''),
+                    'source_platform': platform,
+                    'icp_segment': icp,
+                    'signal_summary': raw.get('signal_summary', ''),
+                    'event_date': raw.get('event_date', ''),
+                    'estimated_qty': qty,
+                },
+                today=now.date(),
+                min_event_lead_days=min_event_lead_days,
+                min_lead_score=min_lead_score,
+            )
+            if not qual['qualified']:
+                skipped_unqualified.append({
+                    'company_or_org': company,
+                    'email': email,
+                    'score': qual['score'],
+                    'reason': qual['reason'],
+                })
+                continue
+            qual_score = qual['score']
+            qual_reason = qual['reason']
+
+        seen_in_batch.add(email)
+
+        raw_signal = str(raw.get('signal_summary') or '').strip()
+        if qual_score and not raw_signal.startswith('[Điểm mua'):
+            final_signal = f'[Điểm mua {qual_score}/100] {raw_signal or qual_reason}'[:1000]
+        else:
+            final_signal = raw_signal[:1000]
+
         draft = build_outreach_email(
             {
                 'company_or_org': company,
                 'contact_name': raw.get('contact_name', ''),
                 'icp_segment': icp,
-                'signal_summary': raw.get('signal_summary', ''),
+                'signal_summary': final_signal,
                 'recommended_product': cat,
                 'estimated_qty': qty,
             },
@@ -2136,7 +2210,7 @@ def agent_ingest_prospects(prospects: list, actor: str = 'agent:hunter', site_or
             email=email,
             phone=str(raw.get('phone') or '').strip()[:30],
             icp_segment=icp,
-            signal_summary=str(raw.get('signal_summary') or '').strip()[:1000],
+            signal_summary=final_signal,
             recommended_product=draft['recommended_product'],
             estimated_qty=draft['estimated_qty'],
             estimated_value=draft['estimated_value'],
@@ -2183,9 +2257,13 @@ def agent_ingest_prospects(prospects: list, actor: str = 'agent:hunter', site_or
         'created_count': len(created_items),
         'skipped_duplicates_count': len(skipped_duplicates),
         'skipped_invalid_count': len(skipped_invalid),
+        'skipped_unqualified_count': len(skipped_unqualified),
         'prospects': created_items,
         'skipped_duplicates': skipped_duplicates,
         'skipped_invalid': skipped_invalid,
+        'skipped_unqualified': skipped_unqualified,
+        'discovered_today': discovered_today + len(created_items),
+        'max_daily_prospects_discovered': max_daily_discover,
         'daily_limit': daily_limit,
         'sent_today': _today_outreach_sent_count(),
     }

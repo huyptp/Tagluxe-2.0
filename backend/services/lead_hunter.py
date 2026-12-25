@@ -70,11 +70,11 @@ _PREFERRED_LOCAL_PREFIXES = (
     'hi', 'hello', 'sales', 'business', 'partnership', 'support',
 )
 
-# Rotating discovery streams covering all Vietnamese B2B ICPs
+# Rotating discovery streams strictly targeting high-purchase-intent Vietnamese B2B buyers
 HUNT_STREAMS = [
     {
         'key': 'github_vn_orgs',
-        'label': 'GitHub Doanh nghiệp & Tech Việt Nam',
+        'label': 'Doanh nghiệp Công nghệ & Tech Việt Nam',
         'kind': 'github_orgs',
         'query': 'location:Vietnam type:org',
         'icp': 'doanh_nghiep',
@@ -84,7 +84,7 @@ HUNT_STREAMS = [
     },
     {
         'key': 'wikidata_universities',
-        'label': 'Trường Đại học & Học viện Việt Nam (Wikidata)',
+        'label': 'Trường Đại học & Học viện Việt Nam',
         'kind': 'wikidata',
         'wd_class': 'Q3918',
         'icp': 'truong_hoc',
@@ -93,28 +93,8 @@ HUNT_STREAMS = [
         'platform': 'web',
     },
     {
-        'key': 'wikidata_hospitals',
-        'label': 'Bệnh viện & Trung tâm Y tế Việt Nam (Wikidata)',
-        'kind': 'wikidata',
-        'wd_class': 'Q16917',
-        'icp': 'benh_vien',
-        'product': 'pvc',
-        'est_qty': 200,
-        'platform': 'web',
-    },
-    {
-        'key': 'github_hcm_orgs',
-        'label': 'Doanh nghiệp & Startup TP.HCM (GitHub)',
-        'kind': 'github_orgs',
-        'query': 'location:"Ho Chi Minh" type:org',
-        'icp': 'doanh_nghiep',
-        'product': 'lanyard',
-        'est_qty': 100,
-        'platform': 'github',
-    },
-    {
         'key': 'wikidata_companies',
-        'label': 'Doanh nghiệp & Tập đoàn Việt Nam (Wikidata)',
+        'label': 'Doanh nghiệp & Tập đoàn Việt Nam',
         'kind': 'wikidata',
         'wd_class': 'Q4830453',
         'icp': 'doanh_nghiep',
@@ -123,32 +103,32 @@ HUNT_STREAMS = [
         'platform': 'web',
     },
     {
-        'key': 'github_hn_orgs',
-        'label': 'Doanh nghiệp & Tổ chức Hà Nội (GitHub)',
+        'key': 'github_hcm_orgs',
+        'label': 'Doanh nghiệp & Startup TP.HCM',
         'kind': 'github_orgs',
-        'query': 'location:Hanoi type:org',
+        'query': 'location:"Ho Chi Minh" type:org',
         'icp': 'doanh_nghiep',
-        'product': 'holder',
+        'product': 'lanyard',
         'est_qty': 100,
         'platform': 'github',
     },
     {
-        'key': 'wikidata_associations',
-        'label': 'Tổ chức, Hiệp hội & Sự kiện Việt Nam (Wikidata)',
+        'key': 'wikidata_hospitals',
+        'label': 'Bệnh viện & Phòng khám Tư nhân / Quốc tế',
         'kind': 'wikidata',
-        'wd_class': 'Q43229',
-        'icp': 'su_kien',
-        'product': 'lanyard',
+        'wd_class': 'Q16917',
+        'icp': 'benh_vien',
+        'product': 'pvc',
         'est_qty': 200,
         'platform': 'web',
     },
     {
-        'key': 'github_dn_orgs',
-        'label': 'Doanh nghiệp & Cộng đồng Đà Nẵng (GitHub)',
+        'key': 'github_hn_orgs',
+        'label': 'Doanh nghiệp & Công ty Hà Nội',
         'kind': 'github_orgs',
-        'query': 'location:"Da Nang" type:org',
-        'icp': 'clb_fandom',
-        'product': 'lanyard',
+        'query': 'location:Hanoi type:org',
+        'icp': 'doanh_nghiep',
+        'product': 'holder',
         'est_qty': 100,
         'platform': 'github',
     },
@@ -168,7 +148,6 @@ def get_hunter_state() -> dict:
 
 
 def _save_hunter_state(state: dict) -> None:
-    # Cap visited_urls to keep SiteSetting tiny on Supabase Free
     visited = state.get('visited_urls') or []
     if len(visited) > 400:
         state['visited_urls'] = visited[-400:]
@@ -234,13 +213,13 @@ def _score_email_candidate(email: str, site_host: str) -> int:
     local, dom = email.split('@', 1)
     score = 10
     if site_host and (dom == site_host or dom.endswith('.' + site_host) or site_host.endswith('.' + dom)):
-        score += 30  # Official org domain match!
+        score += 30
     for idx, pref in enumerate(_PREFERRED_LOCAL_PREFIXES):
         if local == pref or local.startswith(pref + '.') or local.startswith(pref + '_'):
             score += max(8, 28 - idx)
             break
     if dom in ('gmail.com', 'yahoo.com', 'outlook.com'):
-        score -= 4  # Prefer official org domain over generic webmail when both exist
+        score -= 10
     return score
 
 
@@ -248,10 +227,8 @@ def _extract_emails_from_html(html: str, site_host: str = '') -> list:
     if not html:
         return []
     raw_candidates = []
-    # 1. Explicit mailto: links first
     for m in _MAILTO_RE.findall(html):
         raw_candidates.append(m)
-    # 2. Visible text emails (strip scripts/styles to avoid JS asset false matches)
     clean_html = _SCRIPT_STYLE_RE.sub(' ', html)
     for m in _EMAIL_SCAN_RE.findall(clean_html):
         raw_candidates.append(m)
@@ -270,6 +247,15 @@ def _extract_emails_from_html(html: str, site_host: str = '') -> list:
             valid[em] = _score_email_candidate(em, site_host)
 
     return [k for k, _ in sorted(valid.items(), key=lambda kv: (-kv[1], kv[0]))]
+
+
+def _html_to_plain_excerpt(html: str, max_chars: int = 3000) -> str:
+    if not html:
+        return ''
+    no_script = _SCRIPT_STYLE_RE.sub(' ', html)
+    text = re.sub(r'<[^>]+>', ' ', no_script)
+    text = re.sub(r'\s+', ' ', text).strip()
+    return text[:max_chars]
 
 
 def _find_contact_subpages(base_url: str, html: str) -> list:
@@ -294,25 +280,31 @@ def _find_contact_subpages(base_url: str, html: str) -> list:
     return subpages
 
 
-def extract_contact_emails_from_site(url: str) -> list:
-    """Crawls an organization's official homepage + up to 2 contact subpages for verified public B2B emails."""
+def extract_contact_emails_and_text(url: str) -> tuple:
+    """Crawls homepage + up to 2 contact subpages. Returns (emails: list[str], page_text: str)."""
     final_url, html = _safe_fetch_html(url)
     if not html:
-        return []
+        return [], ''
     site_host = (urlsplit(final_url or url).hostname or '').lower().removeprefix('www.')
+    page_text = _html_to_plain_excerpt(html)
     emails = _extract_emails_from_html(html, site_host=site_host)
     if emails:
-        return emails
+        return emails, page_text
     for sub in _find_contact_subpages(final_url or url, html):
         _, sub_html = _safe_fetch_html(sub, max_bytes=180_000, timeout=(3.0, 5.0))
         sub_emails = _extract_emails_from_html(sub_html, site_host=site_host)
         if sub_emails:
-            return sub_emails
-    return []
+            return sub_emails, page_text
+    return [], page_text
+
+
+def extract_contact_emails_from_site(url: str) -> list:
+    emails, _ = extract_contact_emails_and_text(url)
+    return emails
 
 
 def _fetch_github_org_candidates(stream: dict, offset: int, limit: int = 8) -> tuple:
-    """Fetches a page of real Vietnamese GitHub orgs with public emails or official websites."""
+    """Fetches a page of real Vietnamese GitHub orgs with public emails and official company websites."""
     page = max(1, (offset // max(1, limit)) + 1)
     if page > 30:
         page = 1
@@ -350,15 +342,18 @@ def _fetch_github_org_candidates(stream: dict, offset: int, limit: int = 8) -> t
             blog = (u.get('blog') or '').strip()
             if blog and not blog.startswith(('http://', 'https://')):
                 blog = 'https://' + blog
+            # Skip tiny/toy orgs with no real external website
+            if not blog:
+                continue
             loc = (u.get('location') or 'Việt Nam').strip()
             desc = (u.get('description') or '').strip()
-            signal = f'Tổ chức công nghệ tại {loc}'
+            signal = f'Doanh nghiệp công nghệ tại {loc}'
             if desc:
                 signal += f' — {desc[:160]}'
             candidates.append({
                 'company_or_org': org_name,
                 'email': (u.get('email') or '').strip(),
-                'source_url': blog or u.get('html_url') or '',
+                'source_url': blog,
                 'website': blog,
                 'source_platform': stream['platform'],
                 'icp_segment': stream['icp'],
@@ -367,13 +362,13 @@ def _fetch_github_org_candidates(stream: dict, offset: int, limit: int = 8) -> t
                 'contact_name': 'Phòng Hành chính / Nhân sự',
                 'signal_summary': signal,
             })
-        return candidates, offset + len(items), f'GitHub trang {page}: lấy {len(candidates)} tổ chức'
+        return candidates, offset + len(items), f'GitHub trang {page}: lấy {len(candidates)} tổ chức có website riêng'
     except Exception as exc:
         return [], offset, f'Lỗi GitHub API: {type(exc).__name__}'
 
 
 def _fetch_wikidata_candidates(stream: dict, offset: int, limit: int = 12) -> tuple:
-    """Queries Wikidata SPARQL for real Vietnamese universities, hospitals, enterprises & associations with websites."""
+    """Queries Wikidata SPARQL for real Vietnamese universities, private clinics & enterprises with websites."""
     wd_class = stream['wd_class']
     sparql = (
         'SELECT DISTINCT ?itemLabel ?website WHERE {\n'
@@ -398,15 +393,13 @@ def _fetch_wikidata_candidates(stream: dict, offset: int, limit: int = 12) -> tu
 
         contact_by_icp = {
             'truong_hoc': 'Phòng Công tác Sinh viên / Truyền thông',
-            'benh_vien': 'Phòng Hành chính / Nhân sự Bệnh viện',
+            'benh_vien': 'Phòng Hành chính / Nhân sự',
             'doanh_nghiep': 'Phòng Hành chính Nhân sự / Mua hàng',
-            'su_kien': 'Ban Tổ Chức / Phòng Truyền thông',
         }
         signal_by_icp = {
-            'truong_hoc': 'Cơ sở giáo dục / đại học tại Việt Nam tổ chức nhập học, sự kiện sinh viên & hội thảo thường niên',
-            'benh_vien': 'Cơ sở y tế / bệnh viện tại Việt Nam có đội ngũ y bác sĩ & nhân viên cần thẻ nhận diện bền đẹp',
+            'truong_hoc': 'Trường đại học / học viện tại Việt Nam có nhu cầu thẻ & dây đeo sinh viên, CLB định kỳ',
+            'benh_vien': 'Bệnh viện / phòng khám tư nhân quốc tế tại Việt Nam cần thẻ nhận diện đội ngũ y bác sĩ',
             'doanh_nghiep': 'Doanh nghiệp đang hoạt động tại Việt Nam có nhu cầu đồng bộ thẻ & dây đeo nhân viên',
-            'su_kien': 'Tổ chức / hiệp hội tại Việt Nam thường xuyên tổ chức hội nghị, tọa đàm và sự kiện thành viên',
         }
         candidates = []
         seen_urls = set()
@@ -463,7 +456,9 @@ def run_live_hunt_step(
     actor: str = 'agent:hunter',
     site_origin: str = 'https://tagluxe.store',
 ) -> dict:
-    """Runs one bounded live discovery step (safe for Render HTTP timeouts) that can be looped relentlessly until >= target_new prospects are found."""
+    """Runs one bounded live discovery step with strict daily caps & buyer-intent qualification (no blind junk scraping)."""
+    from backend.services.lead_qualification import evaluate_prospect_qualification
+
     cfg = get_company_config()
     if not cfg.get('company_enabled') or not cfg.get('auto_hunt_prospects', True):
         return {
@@ -473,7 +468,43 @@ def run_live_hunt_step(
             'has_more': False,
         }
 
-    target_new = max(1, min(10, int(target_new or 1)))
+    # Hard Guardrail A: Daily qualified discovery cap + pending approval backlog cap
+    now_vn = vietnam_now()
+    today_start = now_vn.replace(hour=0, minute=0, second=0, microsecond=0)
+    discovered_today = OutboundProspect.query.filter(OutboundProspect.created_at >= today_start).count()
+    max_daily_discover = max(1, int(cfg.get('max_daily_prospects_discovered', 8)))
+    pending_backlog = OutboundProspect.query.filter_by(status='pending_approval').count()
+    min_lead_score = max(40, int(cfg.get('min_lead_score', 65)))
+    min_event_lead_days = max(3, int(cfg.get('min_event_lead_days', 10)))
+
+    if discovered_today >= max_daily_discover:
+        msg = f'Đã đạt giới hạn săn khách chất lượng hôm nay ({discovered_today}/{max_daily_discover} khách) — tự dừng để tránh cào rác dữ liệu.'
+        return {
+            'success': True,
+            'capped': True,
+            'found_count': 0,
+            'has_more': False,
+            'discovered_today': discovered_today,
+            'max_daily_prospects_discovered': max_daily_discover,
+            'trace': [f'🛑 {msg}'],
+            'message': msg,
+        }
+
+    if pending_backlog >= 15:
+        msg = f'Đang có {pending_backlog} khách chờ duyệt trên bảng — vui lòng duyệt/bỏ bớt trước khi săn thêm để giữ danh sách sạch.'
+        return {
+            'success': True,
+            'capped': True,
+            'found_count': 0,
+            'has_more': False,
+            'discovered_today': discovered_today,
+            'max_daily_prospects_discovered': max_daily_discover,
+            'trace': [f'🛑 {msg}'],
+            'message': msg,
+        }
+
+    remaining_daily = max(1, max_daily_discover - discovered_today)
+    target_new = max(1, min(remaining_daily, min(10, int(target_new or 1))))
     max_seconds = max(6, min(45, int(max_seconds or 18)))
     started = time.monotonic()
 
@@ -491,9 +522,9 @@ def run_live_hunt_step(
     discovered_ready = []
     scanned_sites = 0
     skipped_dups = 0
+    skipped_unqualified = 0
     stream_idx = int(state.get('stream_index') or 0) % len(streams)
 
-    # Try up to 3 streams inside one HTTP step until target_new is hit or time budget expires
     streams_tried = 0
     while streams_tried < min(3, len(streams)) and len(discovered_ready) < target_new:
         if (time.monotonic() - started) >= max_seconds:
@@ -518,17 +549,30 @@ def run_live_hunt_step(
             site_url = (cand.get('website') or cand.get('source_url') or '').strip()
             norm_site = site_url.rstrip('/').lower()
 
-            # Try direct email from API first (e.g. GitHub org public email)
+            # Pre-check org name / URL BEFORE wasting HTTP crawl time (instant skip for gov/police/competitors/past events)
+            pre_q = evaluate_prospect_qualification(
+                cand,
+                today=now_vn.date(),
+                min_event_lead_days=min_event_lead_days,
+                min_lead_score=1,  # Only run hard blockers in pre-check before email is extracted
+            )
+            if not pre_q['qualified'] and pre_q['score'] == 0:
+                skipped_unqualified += 1
+                trace.append(f'✕ Lọc bỏ: {cand["company_or_org"]} — {pre_q["reason"]}')
+                if norm_site:
+                    visited_set.add(norm_site)
+                continue
+
+            page_text = ''
             chosen_email = _validate_outreach_email(cand.get('email', ''))
             if chosen_email and chosen_email in existing_emails:
                 skipped_dups += 1
                 chosen_email = ''
 
-            # Otherwise crawl the organization's official website & contact subpage
             if not chosen_email and site_url and norm_site not in visited_set:
                 visited_set.add(norm_site)
                 scanned_sites += 1
-                site_emails = extract_contact_emails_from_site(site_url)
+                site_emails, page_text = extract_contact_emails_and_text(site_url)
                 for em in site_emails:
                     if em in existing_emails:
                         skipped_dups += 1
@@ -539,10 +583,26 @@ def run_live_hunt_step(
             if not chosen_email:
                 continue
 
+            cand_check = dict(cand, email=chosen_email)
+            qual = evaluate_prospect_qualification(
+                cand_check,
+                page_text=page_text,
+                today=now_vn.date(),
+                min_event_lead_days=min_event_lead_days,
+                min_lead_score=min_lead_score,
+            )
+            if not qual['qualified']:
+                skipped_unqualified += 1
+                trace.append(f'✕ Lọc bỏ ({qual["score"]}/100): {cand["company_or_org"]} <{chosen_email}> — {qual["reason"]}')
+                continue
+
             existing_emails.add(chosen_email)
             cand['email'] = chosen_email
+            cand['signal_summary'] = f'[Điểm mua {qual["score"]}/100] {qual["reason"]}'
+            if qual.get('detected_event_date'):
+                cand['event_date'] = qual['detected_event_date']
             discovered_ready.append(cand)
-            trace.append(f'✓ Tìm thấy khách mới: {cand["company_or_org"]} ({chosen_email})')
+            trace.append(f'✓ Đạt chuẩn ({qual["score"]}/100): {cand["company_or_org"]} ({chosen_email}) — {qual["reason"]}')
 
     created_prospects = []
     auto_sent_count = 0
@@ -550,11 +610,11 @@ def run_live_hunt_step(
         ing = agent_ingest_prospects(discovered_ready, actor=actor, site_origin=site_origin)
         if ing.get('success'):
             created_prospects = ing.get('prospects') or []
-            # If owner enabled full 24/24 auto-send (require_outreach_approval=False + SMTP configured)
             if (
                 auto_send
                 and not cfg.get('require_outreach_approval', True)
                 and get_email_transport_status().get('configured')
+                and get_email_transport_status().get('provider') != 'smtp'
             ):
                 for pr in created_prospects:
                     if pr.get('status') == 'approved':
@@ -565,25 +625,30 @@ def run_live_hunt_step(
 
     elapsed_sec = round(time.monotonic() - started, 1)
     now_str = vietnam_now().strftime('%d/%m/%Y %H:%M:%S')
+    new_discovered_today = discovered_today + len(created_prospects)
     state['stream_index'] = stream_idx
     state['offsets'] = offsets
     state['visited_urls'] = list(visited_set)[-400:]
     state['last_hunt_at'] = now_str
     state['total_hunts'] = int(state.get('total_hunts') or 0) + 1
     state['last_hunt_summary'] = (
-        f'Tìm được {len(created_prospects)} khách mới (quét {scanned_sites} website, bỏ qua {skipped_dups} trùng) trong {elapsed_sec}s'
+        f'Đạt chuẩn {len(created_prospects)} khách (hôm nay {new_discovered_today}/{max_daily_discover} · quét {scanned_sites} site · lọc bỏ {skipped_unqualified} rác/không phù hợp) trong {elapsed_sec}s'
     )
     _save_hunter_state(state)
 
     return {
         'success': True,
+        'capped': new_discovered_today >= max_daily_discover,
         'found_count': len(created_prospects),
         'auto_sent_count': auto_sent_count,
         'scanned_sites': scanned_sites,
         'skipped_duplicates': skipped_dups,
+        'skipped_unqualified': skipped_unqualified,
+        'discovered_today': new_discovered_today,
+        'max_daily_prospects_discovered': max_daily_discover,
         'elapsed_sec': elapsed_sec,
         'prospects': created_prospects,
         'trace': trace,
-        'has_more': True,
+        'has_more': new_discovered_today < max_daily_discover,
         'last_hunt_at': now_str,
     }
