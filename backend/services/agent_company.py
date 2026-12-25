@@ -1689,33 +1689,39 @@ def build_outreach_email(prospect: dict, cfg: dict = None, site_origin: str = 'h
     except (TypeError, ValueError):
         qty = 100
     signal = str(prospect.get('signal_summary') or '').strip()[:400]
+    signal = re.sub(r'\s*\([^)]*agent\s*reach[^)]*\)', '', signal, flags=re.IGNORECASE).strip()
 
     pricing = calculate_product_price(category=cat, quantity=qty, width='2.0', include_vat=False)
     unit_price = int(pricing.get('unit_price') or 0)
     total_price = int(pricing.get('total_price') or (unit_price * qty))
     prod_name = _HUNTER_PRODUCT_NAMES[cat]
+    prod_short = {
+        'lanyard': 'Dây đeo thẻ lụa satin',
+        'pvc': 'Thẻ nhựa PVC 4 lớp',
+        'holder': 'Vỏ đựng thẻ ABS in UV',
+    }[cat]
 
     mockup_url = f'{origin}/tao-mockup-mien-phi?utm_source=email_outreach&utm_medium=agent_reach&utm_campaign={icp}'
     quote_url = f'{origin}/bao-gia?cat={cat}&qty={qty}&utm_source=email_outreach&utm_medium=agent_reach&utm_campaign={icp}'
 
     greeting = f'Kính gửi {contact} — {company},' if contact else f'Kính gửi Anh/Chị phụ trách tại {company},'
     context_line = (
-        f'Em theo dõi thông tin hoạt động của đơn vị ({signal}) và xin phép gửi lời chào từ xưởng in TAGLUXE.'
+        f'Em rất ấn tượng với các hoạt động của đơn vị ({signal}) và xin phép gửi lời chào hợp tác cho các chương trình sắp tới từ xưởng in TAGLUXE.'
         if signal
-        else f'Em xin phép gửi lời chào từ xưởng in TAGLUXE — đơn vị sản xuất trực tiếp dây đeo thẻ, thẻ nhựa PVC và vỏ đựng thẻ cho doanh nghiệp & sự kiện.'
+        else f'Em xin phép gửi lời chào hợp tác từ xưởng in TAGLUXE — đơn vị sản xuất trực tiếp dây đeo thẻ, thẻ nhựa PVC và vỏ đựng thẻ cho doanh nghiệp & sự kiện.'
     )
 
     if icp == 'su_kien':
-        subject = f'[{company}] Gợi ý {prod_name} in logo gấp 2–4 ngày — TAGLUXE'
+        subject = f'[{company}] Xưởng in {prod_short} cho sự kiện — giao nhanh 2–4 ngày (TAGLUXE)'
         hook = 'Với các chương trình hội thảo / sự kiện có đông khách mời và BTC, TAGLUXE hỗ trợ dựng mockup 2D miễn phí trong 30 phút và in gấp giao tận nơi trong 2–4 ngày.'
     elif icp == 'truong_hoc':
-        subject = f'[{company}] Báo giá xưởng {prod_name} cho sinh viên / sự kiện trường — TAGLUXE'
+        subject = f'[{company}] Báo giá xưởng {prod_short} cho sinh viên / sự kiện trường — TAGLUXE'
         hook = 'Xưởng TAGLUXE nhận in từ 10 cái đến hàng nghìn cái, màu sắc chuẩn nhận diện trường/CLB và xuất đủ hóa đơn VAT 8%.'
     elif icp == 'benh_vien':
-        subject = f'[{company}] Giải pháp {prod_name} bền màu, xuất VAT 8% — TAGLUXE'
+        subject = f'[{company}] Giải pháp {prod_short} bền màu, xuất VAT 8% — TAGLUXE'
         hook = 'Dây lụa satin mịn không xù lông & thẻ nhựa PVC 4 lớp chống nước 100%, phù hợp môi trường bệnh viện/phòng khám.'
     else:
-        subject = f'[{company}] Xưởng in trực tiếp {prod_name} (từ {_fmt_vnd(unit_price)}/cái) — TAGLUXE'
+        subject = f'[{company}] Xưởng in trực tiếp {prod_short} (từ {_fmt_vnd(unit_price)}/cái) — TAGLUXE'
         hook = 'Xưởng sản xuất trực tiếp không qua trung gian, nhận in từ 10 cái, thiết kế demo 2D miễn phí và xuất đầy đủ hóa đơn VAT 8%.'
 
     body = (
