@@ -4,8 +4,11 @@ import logging
 import os
 import re
 import secrets
+import smtplib
 import uuid
 from datetime import timedelta
+from email.message import EmailMessage
+from email.utils import formataddr, make_msgid
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
@@ -58,6 +61,8 @@ DEFAULT_COMPANY_CONFIG = {
     'auto_hunt_prospects': True,
     'require_outreach_approval': True,
     'max_daily_outreach_emails': 15,
+    'hotline_phone': '0343 019 097',
+    'secondary_hotline': '0355 314 012',
     'gemini_model': 'gemini-2.5-flash',
 }
 
@@ -101,8 +106,40 @@ AGENT_ROLES = {
 
 
 # ---------------------------------------------------------------------------
-# Configuration, Token Auth & Gemini Hybrid AI Brain
+# Configuration, Token Auth, Email Transport & Gemini Hybrid AI Brain
 # ---------------------------------------------------------------------------
+
+def get_email_transport_status() -> dict:
+    """Checks whether server-side real email sending (Gmail SMTP or Resend API) is configured via env vars."""
+    smtp_user = (os.environ.get('SMTP_USER') or '').strip()
+    smtp_pass = (os.environ.get('SMTP_PASS') or '').strip()
+    if smtp_user and smtp_pass:
+        host = (os.environ.get('SMTP_HOST') or 'smtp.gmail.com').strip()
+        port_raw = (os.environ.get('SMTP_PORT') or '465').strip()
+        try:
+            port = int(port_raw)
+        except ValueError:
+            port = 465
+        sender = (os.environ.get('SMTP_FROM') or smtp_user).strip()
+        return {
+            'configured': True,
+            'provider': 'smtp',
+            'host': host,
+            'port': port,
+            'sender': sender,
+        }
+    resend_key = (os.environ.get('RESEND_API_KEY') or '').strip()
+    resend_from = (os.environ.get('RESEND_FROM') or '').strip()
+    if resend_key and resend_from:
+        return {
+            'configured': True,
+            'provider': 'resend',
+            'host': 'api.resend.com',
+            'port': 443,
+            'sender': resend_from,
+        }
+    return {'configured': False, 'provider': 'none', 'host': '', 'port': 0, 'sender': ''}
+
 
 def get_company_config() -> dict:
     raw = read_setting(COMPANY_SETTINGS_KEY)
@@ -122,12 +159,14 @@ def get_company_config() -> dict:
             elif isinstance(default_val, str) and isinstance(val, str) and val.strip():
                 cfg[k] = val.strip()[:80]
     cfg['gemini_configured'] = bool((os.environ.get('GEMINI_API_KEY') or '').strip())
+    cfg['email_transport'] = get_email_transport_status()
     return cfg
 
 
 def save_company_config(data: dict) -> dict:
     cur = get_company_config()
     cur.pop('gemini_configured', None)
+    cur.pop('email_transport', None)
 
     def _int_val(key, min_v, max_v):
         if key in data:
@@ -155,6 +194,12 @@ def save_company_config(data: dict) -> dict:
         if bkey in data:
             v = data.get(bkey)
             cur[bkey] = (v is True or str(v).lower() in ('1', 'true', 'on', 'yes'))
+
+    for skey in ('hotline_phone', 'secondary_hotline'):
+        if skey in data:
+            cleaned_phone = re.sub(r'[^0-9 .+\-]', '', str(data.get(skey) or '').strip())[:30]
+            if cleaned_phone or skey == 'secondary_hotline':
+                cur[skey] = cleaned_phone
 
     model_name = (data.get('gemini_model') or '').strip()
     if model_name in ('gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'):
@@ -322,8 +367,8 @@ def build_sales_scripts(customer_name: str, quote_id: str, pricing: dict, upsell
         pay_line = f"Cọc sản xuất 50% ({_fmt_vnd(deposit)}) qua {bank['bank_name']} · STK {bank['account_number']} ({bank['account_name']}) · Nội dung: {ref}"
 
     system_prompt = (
-        'Bạn là Trưởng phòng Sale của TAGLUXE (xưởng in dây đeo thẻ, thẻ nhựa PVC, bao đựng thẻ cao cấp tại TP.HCM). '
-        'Mục tiêu tối thượng là CHỐT ĐƠN nhanh và TĂNG DOANH THU bằng upsell Combo/số lượng tự nhiên, lịch sự, chuyên nghiệp. '
+        'Bạn là Trưởng phòng Sale của TAGLUXE (xưởng in dây đeo thẻ, thẻ nhựa PVC, vỏ đựng thẻ cao cấp tại TP.HCM — KHÔNG nhắc tới Combo). '
+        'Mục tiêu tối thượng là CHỐT ĐƠN nhanh và TĂNG DOANH THU bằng gợi ý bậc số lượng tiết kiệm tự nhiên, lịch sự, chuyên nghiệp. '
         'Luôn trả lời bằng JSON hợp lệ với đúng 3 khóa: "zalo_script", "email_subject", "email_body". Không bọc markdown.'
     )
     user_prompt = (
@@ -1531,7 +1576,23 @@ def resolve_agent_action(action_id: int, decision: str, actor: str = 'admin') ->
         return {'success': True, 'status': 'approved', 'message': f'Đã duyệt chăm sóc lead VIP #{rec.target_id}.'}
 
     if rec.action_type == 'outbound_email' and rec.target_id.isdigit():
-        prospect = db.session.get(OutboundProspect, int(rec.target_id))
+        prospect_id = int(rec.target_id)
+        transport = get_email_transport_status()
+        if transport['configured']:
+            send_res = agent_send_prospect_now(prospect_id, actor=f'owner:{actor}', auto_approve=True)
+            if send_res.get('success'):
+                return send_res
+            # Even if SMTP failed, keep prospect approved and surface honest error
+            prospect = db.session.get(OutboundProspect, prospect_id)
+            if prospect and prospect.status == 'pending_approval':
+                prospect.status = 'approved'
+                prospect.updated_at = now
+            rec.status = 'approved'
+            rec.resolved_at = now
+            rec.resolved_by = actor
+            db.session.commit()
+            return {'success': False, 'error': f'Đã duyệt bản nháp nhưng gửi email thất bại: {send_res.get("error")}'}
+        prospect = db.session.get(OutboundProspect, prospect_id)
         if prospect and prospect.status == 'pending_approval':
             prospect.status = 'approved'
             prospect.updated_at = now
@@ -1540,7 +1601,15 @@ def resolve_agent_action(action_id: int, decision: str, actor: str = 'admin') ->
         rec.resolved_by = actor
         db.session.commit()
         target_email = prospect.email if prospect else rec.target_id
-        return {'success': True, 'status': 'approved', 'message': f'Đã duyệt gửi email chào hàng tới {target_email} (sẵn sàng gửi qua Gmail).'}
+        return {
+            'success': True,
+            'status': 'approved',
+            'sent': False,
+            'message': (
+                f'Đã duyệt bản nháp email tới {target_email} (CHƯA gửi tự động vì web chưa cài SMTP_USER/SMTP_PASS '
+                f'và chưa kết nối Gmail Antigravity). Hãy bấm "Mở Gmail soạn sẵn" ở mục Săn Khách hoặc cấu hình SMTP/Gmail.'
+            ),
+        }
 
     rec.status = 'approved'
     rec.resolved_at = now
@@ -1600,9 +1669,15 @@ def _normalize_hunter_product(raw_cat: str) -> str:
 
 
 def build_outreach_email(prospect: dict, cfg: dict = None, site_origin: str = 'https://tagluxe.store') -> dict:
-    """Drafts a concise, respectful Vietnamese B2B cold outreach email tied to real TAGLUXE pricing & UTM links."""
+    """Drafts a concise, respectful Vietnamese B2B cold outreach email tied to real TAGLUXE pricing, real hotline & UTM links."""
     cfg = cfg or get_company_config()
     origin = (site_origin or 'https://tagluxe.store').rstrip('/')
+    hotline = (cfg.get('hotline_phone') or '0343 019 097').strip()
+    secondary_hotline = (cfg.get('secondary_hotline') or '').strip()
+    hotline_sig = f'{hotline} (Quốc Huy)'
+    if secondary_hotline and secondary_hotline != hotline:
+        hotline_sig += f' · {secondary_hotline} (Thanh Thảo)'
+
     company = str(prospect.get('company_or_org') or 'Quý Đơn Vị').strip()[:180]
     contact = str(prospect.get('contact_name') or '').strip()[:120]
     icp = str(prospect.get('icp_segment') or 'su_kien').strip().lower()
@@ -1652,10 +1727,10 @@ def build_outreach_email(prospect: dict, cfg: dict = None, site_origin: str = 'h
         f'• Công cụ tự thử logo 2D miễn phí: {mockup_url}\n'
         f'• Tra cứu bảng giá nhanh theo số lượng: {quote_url}\n\n'
         f'Nếu Anh/Chị cần nhận file PDF báo giá chính thức (có VAT 8%) hoặc bản thiết kế mockup đính kèm logo của {company}, '
-        f'Anh/Chị chỉ cần phản hồi email này hoặc nhắn Zalo 0394.467.856 để xưởng lên mẫu ngay hôm nay.\n\n'
+        f'Anh/Chị chỉ cần phản hồi email này hoặc nhắn Zalo {hotline} để xưởng lên mẫu ngay hôm nay.\n\n'
         f'Trân trọng,\n'
         f'Đội ngũ tư vấn B2B — TAGLUXE\n'
-        f'Website: {origin} | Zalo/Hotline: 0394.467.856\n\n'
+        f'Website: {origin} | Zalo/Hotline: {hotline_sig}\n\n'
         f'{_OPTOUT_FOOTER}'
     )
 
@@ -1665,6 +1740,7 @@ def build_outreach_email(prospect: dict, cfg: dict = None, site_origin: str = 'h
             'Bạn là chuyên viên phát triển khách hàng B2B của xưởng in TAGLUXE (chỉ kinh doanh 3 dòng sản phẩm: '
             'Dây đeo thẻ lụa satin, Thẻ nhựa PVC 4 lớp, Vỏ đựng thẻ ABS; KHÔNG nhắc tới Combo). '
             'Viết 1 email chào hàng tiếng Việt ngắn gọn (< 150 chữ), lịch sự, không spam, có 1 dòng CTA tự nhiên, '
+            f'dùng ĐÚNG số Zalo/Hotline {hotline} (tuyệt đối không bịa số điện thoại khác), '
             'giữ nguyên 2 link UTM và giữ dòng từ chối nhận tin ở cuối. Trả về đúng định dạng:\n'
             'SUBJECT: <tiêu đề>\nBODY:\n<nội dung>'
         ),
@@ -1672,6 +1748,7 @@ def build_outreach_email(prospect: dict, cfg: dict = None, site_origin: str = 'h
             f'Đơn vị: {company}\nNgười nhận: {contact or "Phòng phụ trách"}\nPhân khúc: {_ICP_LABELS[icp]}\n'
             f'Tín hiệu MXH/Web: {signal or "Hoạt động tổ chức/nhân sự"}\n'
             f'Sản phẩm đề xuất: {prod_name} × {qty} cái (~{_fmt_vnd(unit_price)}/cái)\n'
+            f'Zalo/Hotline bắt buộc: {hotline_sig}\n'
             f'Link Mockup: {mockup_url}\nLink Báo giá: {quote_url}\n'
             f'Footer bắt buộc: {_OPTOUT_FOOTER}'
         ),
@@ -1700,6 +1777,73 @@ def build_outreach_email(prospect: dict, cfg: dict = None, site_origin: str = 'h
         'estimated_value': total_price,
         'ai_engine': ai_engine,
     }
+
+
+def send_outbound_email_direct(to_email: str, subject: str, body: str) -> tuple:
+    """Sends a real email directly from the server via Gmail/SMTP (App Password) or Resend API.
+
+    Returns (ok: bool, message_id_or_error: str, provider: str).
+    """
+    transport = get_email_transport_status()
+    if not transport['configured']:
+        return False, 'Chưa cấu hình SMTP_USER/SMTP_PASS hoặc RESEND_API_KEY trên server.', 'none'
+
+    if transport['provider'] == 'smtp':
+        smtp_user = (os.environ.get('SMTP_USER') or '').strip()
+        smtp_pass = (os.environ.get('SMTP_PASS') or '').strip()
+        from_addr = transport['sender']
+        from_name = (os.environ.get('SMTP_FROM_NAME') or 'TAGLUXE · Xưởng In Dây Đeo Thẻ').strip()
+        msg = EmailMessage()
+        msg['Subject'] = subject
+        msg['From'] = formataddr((from_name, from_addr))
+        msg['To'] = to_email
+        msg['Reply-To'] = from_addr
+        msg_id = make_msgid(domain='tagluxe.store')
+        msg['Message-ID'] = msg_id
+        msg.set_content(body, subtype='plain', charset='utf-8')
+        try:
+            host = transport['host']
+            port = transport['port']
+            if port == 465:
+                with smtplib.SMTP_SSL(host, port, timeout=20) as srv:
+                    srv.login(smtp_user, smtp_pass)
+                    srv.send_message(msg)
+            else:
+                with smtplib.SMTP(host, port, timeout=20) as srv:
+                    srv.ehlo()
+                    srv.starttls()
+                    srv.ehlo()
+                    srv.login(smtp_user, smtp_pass)
+                    srv.send_message(msg)
+            return True, msg_id, 'smtp'
+        except Exception as exc:
+            logger.warning('[OUTBOUND_SMTP_ERROR] to=%s err=%s', to_email, exc)
+            return False, f'Lỗi SMTP ({exc})', 'smtp'
+
+    if transport['provider'] == 'resend':
+        try:
+            import requests
+            api_key = (os.environ.get('RESEND_API_KEY') or '').strip()
+            resp = requests.post(
+                'https://api.resend.com/emails',
+                headers={'Authorization': f'Bearer {api_key}', 'Content-Type': 'application/json'},
+                json={
+                    'from': transport['sender'],
+                    'to': [to_email],
+                    'subject': subject,
+                    'text': body,
+                },
+                timeout=(5, 20),
+            )
+            if 200 <= resp.status_code < 300:
+                rid = (resp.json() or {}).get('id') or f'resend:{uuid.uuid4().hex[:12]}'
+                return True, str(rid), 'resend'
+            return False, f'Lỗi Resend HTTP {resp.status_code}: {resp.text[:160]}', 'resend'
+        except Exception as exc:
+            logger.warning('[OUTBOUND_RESEND_ERROR] to=%s err=%s', to_email, exc)
+            return False, f'Lỗi Resend ({exc})', 'resend'
+
+    return False, 'Không tìm thấy cổng gửi email hợp lệ.', 'none'
 
 
 def _today_outreach_sent_count() -> int:
@@ -1886,9 +2030,118 @@ def agent_list_prospects(status: str = '', limit: int = 30) -> dict:
         'daily_limit': daily_limit,
         'sent_today': sent_today,
         'remaining_today': max(0, daily_limit - sent_today),
+        'email_transport': get_email_transport_status(),
         'count': len(rows),
         'prospects': [r.to_dict() for r in rows],
     }
+
+
+def agent_send_prospect_now(prospect_id: int, actor: str = 'admin', auto_approve: bool = False) -> dict:
+    """Actually transmits an outreach email via server SMTP/Resend, enforcing opt-out & daily limits."""
+    rec = db.session.get(OutboundProspect, prospect_id)
+    if not rec:
+        return {'success': False, 'error': 'Không tìm thấy khách tiềm năng này.'}
+    if rec.status == 'opted_out':
+        return {'success': False, 'error': f'Email {rec.email} đã từ chối nhận tin (opted_out) — tuyệt đối không gửi lại.'}
+    if rec.status == 'rejected':
+        return {'success': False, 'error': 'Khách tiềm năng này đã bị từ chối duyệt.'}
+    if rec.status == 'pending_approval' and not auto_approve:
+        return {'success': False, 'error': 'Bản nháp này chưa được chủ shop duyệt.'}
+
+    cfg = get_company_config()
+    daily_limit = max(1, int(cfg.get('max_daily_outreach_emails', 15)))
+    sent_today = _today_outreach_sent_count()
+    if sent_today >= daily_limit and rec.status != 'sent':
+        return {'success': False, 'error': f'Đã đạt hạn mức gửi tối đa {daily_limit} email chào hàng hôm nay.'}
+
+    # Ensure hotline in body never contains accidental placeholder
+    if '0394.467.856' in (rec.email_body or ''):
+        rec.email_body = rec.email_body.replace('0394.467.856', cfg.get('hotline_phone') or '0343 019 097')
+
+    transport = get_email_transport_status()
+    now = vietnam_now()
+    if not transport['configured']:
+        if rec.status == 'pending_approval' and auto_approve:
+            rec.status = 'approved'
+            rec.updated_at = now
+            for log in AgentActionLog.query.filter_by(action_type='outbound_email', target_id=str(rec.id), status='pending_approval').all():
+                log.status = 'approved'
+                log.resolved_at = now
+                log.resolved_by = actor
+            db.session.commit()
+        return {
+            'success': False,
+            'needs_transport': True,
+            'error': (
+                'Web chưa cấu hình cổng gửi email tự động (SMTP_USER + SMTP_PASS trên Render) nên email CHƯA gửi đi. '
+                'Bạn hãy bấm "Mở Gmail soạn sẵn" ngay cạnh để gửi trong 1 chạm, hoặc cài Gmail App Password trên Render / kết nối Gmail trong Antigravity.'
+            ),
+        }
+
+    ok, result_or_err, provider = send_outbound_email_direct(rec.email, rec.email_subject, rec.email_body)
+    if not ok:
+        if rec.status == 'pending_approval' and auto_approve:
+            rec.status = 'approved'
+            rec.updated_at = now
+            db.session.commit()
+        return {'success': False, 'error': f'Không gửi được email qua {provider.upper()}: {result_or_err}'}
+
+    rec.status = 'sent'
+    rec.sent_at = now
+    rec.updated_at = now
+    rec.gmail_message_id = str(result_or_err)[:120]
+    for log in AgentActionLog.query.filter_by(action_type='outbound_email', target_id=str(rec.id), status='pending_approval').all():
+        log.status = 'approved'
+        log.resolved_at = now
+        log.resolved_by = actor
+    _log_agent_action(
+        agent_role='hunter',
+        action_type='outbound_email_sent',
+        target_type='outbound_prospect',
+        target_id=str(rec.id),
+        status='executed',
+        estimated_revenue=rec.estimated_value,
+        summary=f'Đã gửi email thật ({provider.upper()}) tới {rec.company_or_org} ({rec.email})',
+        payload={'prospect_id': rec.id, 'email': rec.email, 'provider': provider, 'message_id': rec.gmail_message_id},
+        ai_engine=provider,
+        resolved_by=actor,
+    )
+    db.session.commit()
+    return {
+        'success': True,
+        'sent': True,
+        'provider': provider,
+        'prospect': rec.to_dict(),
+        'message': f'Đã gửi email THẬT thành công qua {provider.upper()} tới {rec.email}!',
+    }
+
+
+def agent_refresh_unsent_drafts(actor: str = 'admin', site_origin: str = 'https://tagluxe.store') -> dict:
+    """Regenerates drafts for all pending_approval / approved prospects using current real hotline & DB pricing."""
+    cfg = get_company_config()
+    now = vietnam_now()
+    rows = OutboundProspect.query.filter(OutboundProspect.status.in_(('pending_approval', 'approved'))).all()
+    refreshed = 0
+    for rec in rows:
+        draft = build_outreach_email(
+            {
+                'company_or_org': rec.company_or_org,
+                'contact_name': rec.contact_name,
+                'icp_segment': rec.icp_segment,
+                'signal_summary': rec.signal_summary,
+                'recommended_product': rec.recommended_product,
+                'estimated_qty': rec.estimated_qty,
+            },
+            cfg=cfg,
+            site_origin=site_origin,
+        )
+        rec.email_subject = draft['subject']
+        rec.email_body = draft['body']
+        rec.estimated_value = draft['estimated_value']
+        rec.updated_at = now
+        refreshed += 1
+    db.session.commit()
+    return {'success': True, 'refreshed_count': refreshed, 'hotline_phone': cfg.get('hotline_phone')}
 
 
 def agent_update_prospect_status(
@@ -1896,8 +2149,9 @@ def agent_update_prospect_status(
     action: str,
     gmail_message_id: str = '',
     actor: str = 'admin',
+    site_origin: str = 'https://tagluxe.store',
 ) -> dict:
-    """Updates an OutboundProspect lifecycle state (approve, reject, mark_sent, replied, opt_out) with guardrails."""
+    """Updates an OutboundProspect lifecycle state (approve, approve_and_send, send_now, redraft, reopen, reject, mark_sent, replied, opt_out)."""
     rec = db.session.get(OutboundProspect, prospect_id)
     if not rec:
         return {'success': False, 'error': 'Không tìm thấy khách tiềm năng này.'}
@@ -1907,8 +2161,42 @@ def agent_update_prospect_status(
     daily_limit = max(1, int(cfg.get('max_daily_outreach_emails', 15)))
     act = str(action or '').strip().lower()
 
-    if rec.status == 'opted_out' and act in ('approve', 'mark_sent'):
+    if rec.status == 'opted_out' and act in ('approve', 'approve_and_send', 'send_now', 'mark_sent', 'reopen'):
         return {'success': False, 'error': f'Email {rec.email} đã từ chối nhận tin (opted_out) — tuyệt đối không gửi lại.'}
+
+    if act == 'approve_and_send':
+        return agent_send_prospect_now(prospect_id, actor=actor, auto_approve=True)
+
+    if act == 'send_now':
+        return agent_send_prospect_now(prospect_id, actor=actor, auto_approve=False)
+
+    if act == 'redraft':
+        draft = build_outreach_email(
+            {
+                'company_or_org': rec.company_or_org,
+                'contact_name': rec.contact_name,
+                'icp_segment': rec.icp_segment,
+                'signal_summary': rec.signal_summary,
+                'recommended_product': rec.recommended_product,
+                'estimated_qty': rec.estimated_qty,
+            },
+            cfg=cfg,
+            site_origin=site_origin,
+        )
+        rec.email_subject = draft['subject']
+        rec.email_body = draft['body']
+        rec.estimated_value = draft['estimated_value']
+        rec.updated_at = now
+        db.session.commit()
+        return {'success': True, 'prospect': rec.to_dict(), 'message': f'Đã soạn lại nội dung email với số Zalo/Hotline {cfg.get("hotline_phone")} cho {rec.company_or_org}.'}
+
+    if act == 'reopen':
+        rec.status = 'approved'
+        rec.sent_at = None
+        rec.gmail_message_id = ''
+        rec.updated_at = now
+        db.session.commit()
+        return {'success': True, 'prospect': rec.to_dict(), 'message': f'Đã đưa {rec.company_or_org} ({rec.email}) quay lại hàng chờ gửi.'}
 
     if act == 'approve':
         rec.status = 'approved'
@@ -1918,7 +2206,16 @@ def agent_update_prospect_status(
             log.resolved_at = now
             log.resolved_by = actor
         db.session.commit()
-        return {'success': True, 'prospect': rec.to_dict(), 'message': f'Đã duyệt email chào hàng cho {rec.company_or_org} ({rec.email}).'}
+        transport = get_email_transport_status()
+        if transport['configured']:
+            msg = f'Đã duyệt bản nháp cho {rec.company_or_org} ({rec.email}). Bấm "Gửi Mail Ngay" để gửi tự động qua {transport["provider"].upper()}.'
+        else:
+            msg = (
+                f'Đã duyệt bản nháp cho {rec.company_or_org} ({rec.email}). '
+                'Lưu ý: email CHƯA tự gửi đi vì web chưa cấu hình cổng SMTP/Gmail — hãy bấm "Mở Gmail soạn sẵn" để gửi trong 1 chạm, '
+                'hoặc cài SMTP_USER/SMTP_PASS trên Render / kết nối Gmail trong Antigravity.'
+            )
+        return {'success': True, 'prospect': rec.to_dict(), 'message': msg}
 
     if act == 'reject':
         rec.status = 'rejected'
@@ -1948,13 +2245,13 @@ def agent_update_prospect_status(
             target_id=str(rec.id),
             status='executed',
             estimated_revenue=rec.estimated_value,
-            summary=f'Đã gửi email chào hàng tới {rec.company_or_org} ({rec.email})',
+            summary=f'Ghi nhận đã gửi email chào hàng tới {rec.company_or_org} ({rec.email})',
             payload={'prospect_id': rec.id, 'email': rec.email, 'gmail_message_id': rec.gmail_message_id},
-            ai_engine='antigravity',
+            ai_engine='antigravity' if gmail_message_id else 'manual',
             resolved_by=actor,
         )
         db.session.commit()
-        return {'success': True, 'prospect': rec.to_dict(), 'message': f'Đã ghi nhận gửi email thành công tới {rec.email}.'}
+        return {'success': True, 'prospect': rec.to_dict(), 'message': f'Đã ghi nhận gửi email tới {rec.email}.'}
 
     if act == 'replied':
         rec.status = 'replied'
@@ -1996,4 +2293,5 @@ def agent_opt_out_email(email: str, actor: str = 'agent:hunter') -> dict:
     db.session.add(rec)
     db.session.commit()
     return {'success': True, 'prospect': rec.to_dict(), 'message': f'Đã lưu {clean} vào danh sách không gửi email.'}
+
 

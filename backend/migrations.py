@@ -377,6 +377,21 @@ def run_migrations(app, db):
                     ),
                 ]
             ),
+            (
+                "v014_fix_outreach_hotline_and_reset_unsent",
+                [
+                    (
+                        "outbound_prospects",
+                        None,
+                        "UPDATE outbound_prospects SET email_body = REPLACE(email_body, '0394.467.856', '0343 019 097') WHERE email_body LIKE '%0394.467.856%'",
+                    ),
+                    (
+                        "outbound_prospects",
+                        None,
+                        "UPDATE outbound_prospects SET status = 'approved', sent_at = NULL WHERE status = 'sent' AND (gmail_message_id IS NULL OR gmail_message_id = '')",
+                    ),
+                ]
+            ),
         ]
 
         for version, tasks in migrations:

@@ -8,6 +8,8 @@ from backend.services.agent_company import (
     agent_ingest_prospects,
     agent_list_prospects,
     agent_opt_out_email,
+    agent_refresh_unsent_drafts,
+    agent_send_prospect_now,
     agent_update_prospect_status,
     agent_update_quote,
     compute_revenue_briefing,
@@ -241,5 +243,29 @@ def api_agent_hunter_opt_out_email():
     actor = str(data.get('actor') or 'agent:hunter')[:60]
     res = agent_opt_out_email(str(data.get('email') or ''), actor=actor)
     return _json_resp(res, 200 if res.get('success') else 400)
+
+
+@api_bp.route('/agent/hunter/prospects/<int:prospect_id>/send-now', methods=['POST'])
+@rate_limit(limit=30, window_sec=60)
+def api_agent_hunter_prospect_send_now(prospect_id):
+    if not _check_auth():
+        return _unauthorized()
+    data = request.get_json(silent=True) or {}
+    actor = str(data.get('actor') or 'agent:hunter')[:60]
+    res = agent_send_prospect_now(prospect_id, actor=actor, auto_approve=bool(data.get('auto_approve', False)))
+    return _json_resp(res, 200 if res.get('success') else 400)
+
+
+@api_bp.route('/agent/hunter/prospects/refresh-drafts', methods=['POST'])
+@rate_limit(limit=15, window_sec=60)
+def api_agent_hunter_refresh_drafts():
+    if not _check_auth():
+        return _unauthorized()
+    data = request.get_json(silent=True) or {}
+    actor = str(data.get('actor') or 'agent:hunter')[:60]
+    origin = request.url_root.rstrip('/') if request.url_root.startswith('https://') else 'https://tagluxe.store'
+    res = agent_refresh_unsent_drafts(actor=actor, site_origin=origin)
+    return _json_resp(res, 200)
+
 
 

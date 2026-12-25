@@ -7,6 +7,7 @@ from backend.services.agent_company import (
     AGENT_ROLES,
     agent_create_quote,
     agent_ingest_prospects,
+    agent_refresh_unsent_drafts,
     agent_update_prospect_status,
     compute_revenue_briefing,
     get_company_config,
@@ -50,12 +51,15 @@ def admin_ai_company_config():
     if not validate_csrf():
         abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
 
+    prev_cfg = get_company_config()
     form_data = {
         'monthly_revenue_target': request.form.get('monthly_revenue_target'),
         'max_auto_order_value': request.form.get('max_auto_order_value'),
         'max_auto_discount_pct': request.form.get('max_auto_discount_pct'),
         'min_gross_margin_pct': request.form.get('min_gross_margin_pct'),
         'max_daily_outreach_emails': request.form.get('max_daily_outreach_emails'),
+        'hotline_phone': request.form.get('hotline_phone'),
+        'secondary_hotline': request.form.get('secondary_hotline'),
         'gemini_model': request.form.get('gemini_model', 'gemini-2.5-flash'),
         'company_enabled': request.form.get('company_enabled') == '1',
         'auto_create_quotes': request.form.get('auto_create_quotes') == '1',
@@ -66,13 +70,18 @@ def admin_ai_company_config():
         'require_outreach_approval': request.form.get('require_outreach_approval') == '1',
     }
     cfg = save_company_config(form_data)
+    if (
+        cfg.get('hotline_phone') != prev_cfg.get('hotline_phone')
+        or cfg.get('secondary_hotline') != prev_cfg.get('secondary_hotline')
+    ):
+        agent_refresh_unsent_drafts(actor=session.get('admin_username', 'admin'))
     record_audit(
         'update_ai_company_config',
         'setting',
         'agent_company_config',
-        f'Cập nhật mục tiêu {cfg["monthly_revenue_target"]:,} đ · ngưỡng tự động {cfg["max_auto_order_value"]:,} đ · hạn mức chào hàng {cfg["max_daily_outreach_emails"]}/ngày',
+        f'Cập nhật mục tiêu {cfg["monthly_revenue_target"]:,} đ · hotline {cfg["hotline_phone"]} · hạn mức chào hàng {cfg["max_daily_outreach_emails"]}/ngày',
     )
-    flash('Đã lưu cấu hình mục tiêu doanh thu và giới hạn an toàn cho Công ty AI.', 'success')
+    flash('Đã lưu cấu hình mục tiêu doanh thu, hotline và giới hạn an toàn cho Công ty AI.', 'success')
     return redirect(url_for('admin.admin_ai_company'))
 
 
@@ -209,6 +218,20 @@ def admin_ai_company_hunter_add():
     return redirect(url_for('admin.admin_ai_company') + '#leadHunterStudio')
 
 
+@admin_bp.route('/ai-company/hunter/refresh-drafts', methods=['POST'])
+@login_required
+def admin_ai_company_hunter_refresh_drafts():
+    if not validate_csrf():
+        abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
+    origin = request.url_root.rstrip('/') if request.url_root.startswith('https://') else 'https://tagluxe.store'
+    res = agent_refresh_unsent_drafts(actor=session.get('admin_username', 'admin'), site_origin=origin)
+    flash(
+        f'Đã soạn lại {res["refreshed_count"]} bản nháp email chưa gửi với số Zalo/Hotline {res["hotline_phone"]}.',
+        'success',
+    )
+    return redirect(url_for('admin.admin_ai_company') + '#leadHunterStudio')
+
+
 @admin_bp.route('/ai-company/hunter/prospects/<int:prospect_id>/action', methods=['POST'])
 @login_required
 def admin_ai_company_hunter_action(prospect_id):
@@ -217,7 +240,8 @@ def admin_ai_company_hunter_action(prospect_id):
 
     act = (request.form.get('action') or '').strip()
     actor = session.get('admin_username', 'admin')
-    res = agent_update_prospect_status(prospect_id, act, actor=actor)
+    origin = request.url_root.rstrip('/') if request.url_root.startswith('https://') else 'https://tagluxe.store'
+    res = agent_update_prospect_status(prospect_id, act, actor=actor, site_origin=origin)
     if res.get('success'):
         flash(res.get('message', 'Đã cập nhật trạng thái khách tiềm năng.'), 'success')
     else:

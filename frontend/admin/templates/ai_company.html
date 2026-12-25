@@ -160,14 +160,33 @@
 </section>
 
 <!-- 2A. EMPLOYEE #5: SOCIAL LEAD HUNTER (AGENT REACH -> B2B EMAIL OUTREACH) -->
+{% set mail_tx = cfg.email_transport or {} %}
 <section id="leadHunterStudio" class="admin-card" style="margin-bottom:20px" aria-label="Phòng Săn Khách MXH bằng Agent Reach và Email Chào Hàng">
   <div class="panel-title">
     <div>
       <h2>Phòng Săn Khách MXH (Agent Reach → Email Chào Hàng B2B)</h2>
-      <p class="muted">Nhân viên AI quét sự kiện, doanh nghiệp, trường học trên MXH/Web qua <code>agent-reach</code>, tự lọc trùng CRM/báo giá, soạn email cá nhân hóa có link Mockup 2D &amp; Báo giá (Dây · Thẻ PVC · Vỏ thẻ) và gửi Gmail trong hạn mức ngày.</p>
+      <p class="muted">Nhân viên AI quét sự kiện, doanh nghiệp, trường học trên MXH/Web qua <code>agent-reach</code>, tự lọc trùng CRM/báo giá và soạn email chuẩn số Zalo/Hotline <strong>{{ cfg.hotline_phone or '0343 019 097' }}</strong>.</p>
     </div>
-    <span class="badge badge-live">Hạn mức hôm nay: {{ ht.sent_today or 0 }} / {{ ht.daily_limit or 15 }} email</span>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      {% if mail_tx.configured %}
+      <span class="badge badge-live">● Gửi tự động: {{ mail_tx.provider|upper }} ({{ mail_tx.sender }})</span>
+      {% else %}
+      <span class="badge" style="background:rgba(254,243,199,0.9);color:#92400e;border-color:rgba(217,119,6,0.35)">⚠ Chưa cài SMTP/Gmail trên web</span>
+      {% endif %}
+      <span class="badge badge-live">Hạn mức hôm nay: {{ ht.sent_today or 0 }} / {{ ht.daily_limit or 15 }} email</span>
+    </div>
   </div>
+
+  {% if not mail_tx.configured %}
+  <div style="padding:12px 14px;border-radius:14px;background:rgba(254,243,199,0.55);border:1px solid rgba(217,119,6,0.32);margin-bottom:14px;font-size:12.5px;line-height:1.55;color:#78350f">
+    <strong>Vì sao bấm "Duyệt" chưa tự gửi mail?</strong> Máy chủ web hiện chưa có cấu hình Gmail SMTP nên nút <em>Duyệt bản nháp</em> chỉ xác nhận nội dung (chưa truyền mail đi). Bạn có <strong>3 cách gửi mail thật ngay</strong>:
+    <div style="margin-top:6px;display:grid;gap:4px">
+      <div><strong>1. Gửi ngay 1 chạm (không cần cài gì):</strong> Bấm nút <strong>Mở Gmail soạn sẵn ↗</strong> ở từng dòng — Gmail sẽ mở sẵn người nhận, tiêu đề &amp; nội dung chuẩn số <strong>{{ cfg.hotline_phone or '0343 019 097' }}</strong>, bạn chỉ cần bấm <em>Gửi</em>.</div>
+      <div><strong>2. Tự gửi trực tiếp khi bấm Duyệt trên web:</strong> Vào <em>Render → Environment</em> thêm 2 biến <code>SMTP_USER</code> (email Gmail của bạn) và <code>SMTP_PASS</code> (Mật khẩu ứng dụng Google 16 ký tự).</div>
+      <div><strong>3. Nhân viên AI tự gửi qua Antigravity:</strong> Kết nối plugin Gmail trong khung chat Antigravity, nhân viên sẽ tự gửi toàn bộ bản đã duyệt.</div>
+    </div>
+  </div>
+  {% endif %}
 
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-bottom:16px">
     <div style="padding:12px 14px;border-radius:14px;background:rgba(255,255,255,0.65);border:1px solid rgba(15,23,42,0.08)">
@@ -195,7 +214,10 @@
   <!-- Quick Add Prospect & Auto-Draft B2B Outreach Email -->
   <form method="POST" action="{{ url_for('admin.admin_ai_company_hunter_add') }}" style="padding:14px;border-radius:16px;background:rgba(255,255,255,0.52);border:1px solid rgba(15,23,42,0.08);margin-bottom:16px">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <div style="font-weight:700;font-size:13px;margin-bottom:10px">Thêm nhanh khách tiềm năng từ MXH / Sự kiện để AI tự soạn Email chào hàng:</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      <div style="font-weight:700;font-size:13px">Thêm nhanh khách tiềm năng từ MXH / Sự kiện để AI tự soạn Email chào hàng:</div>
+      <button type="submit" form="refreshHunterDraftsForm" class="btn btn-secondary btn-sm">Cập nhật lại toàn bộ bản nháp theo Hotline {{ cfg.hotline_phone or '0343 019 097' }}</button>
+    </div>
     <div class="ai-quote-spec-grid">
       <div class="form-group">
         <label for="htCompany">Công ty / Ban Tổ Chức <span class="required-mark">*</span></label>
@@ -261,6 +283,9 @@
       </button>
     </div>
   </form>
+  <form id="refreshHunterDraftsForm" method="POST" action="{{ url_for('admin.admin_ai_company_hunter_refresh_drafts') }}" style="display:none">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  </form>
 
   {% if ht.recent_prospects %}
   <div class="table-scroll">
@@ -276,6 +301,7 @@
       </thead>
       <tbody>
         {% for pr in ht.recent_prospects %}
+        {% set gmail_compose_url = 'https://mail.google.com/mail/?view=cm&fs=1&to=' ~ (pr.email|urlencode) ~ '&su=' ~ (pr.email_subject|urlencode) ~ '&body=' ~ (pr.email_body|urlencode) %}
         <tr>
           <td style="min-width:210px">
             <strong>{{ pr.company_or_org }}</strong>
@@ -298,41 +324,73 @@
           <td style="white-space:nowrap">
             <span class="badge {{ 'badge-live' if pr.status in ('approved','sent','replied') else '' }}">{{ pr.status }}</span>
             {% if pr.sent_at %}<div class="muted" style="font-size:11px;margin-top:3px">Gửi: {{ pr.sent_at }}</div>{% endif %}
+            {% if pr.status == 'sent' %}
+            <div class="muted" style="font-size:10.5px;margin-top:2px">{{ '✓ Đã truyền (' ~ pr.gmail_message_id[:16] ~ '…)' if pr.gmail_message_id else 'Ghi nhận thủ công' }}</div>
+            {% endif %}
           </td>
-          <td style="min-width:260px">
+          <td style="min-width:280px">
             <details class="ai-hunter-mail-details">
               <summary>Xem nội dung email ({{ pr.email_subject[:42] }}{% if pr.email_subject|length > 42 %}…{% endif %})</summary>
               <div class="ai-hunter-mail-box" id="hunterMail_{{ pr.id }}">Tiêu đề: {{ pr.email_subject }}
 
 {{ pr.email_body }}</div>
-              <div style="margin-top:6px">
+              <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
                 <button type="button" class="btn btn-secondary btn-sm" onclick="copyTextEl('hunterMail_{{ pr.id }}')">Chép toàn bộ email</button>
+                <a class="btn btn-secondary btn-sm" href="{{ gmail_compose_url }}" target="_blank" rel="noopener noreferrer">Mở Gmail soạn sẵn ↗</a>
               </div>
             </details>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
               {% if pr.status == 'pending_approval' %}
-              <form method="POST" action="{{ url_for('admin.admin_ai_company_hunter_action', prospect_id=pr.id) }}" style="margin:0">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <input type="hidden" name="action" value="approve">
-                <button type="submit" class="btn btn-primary btn-sm">✓ Duyệt gửi</button>
-              </form>
-              <form method="POST" action="{{ url_for('admin.admin_ai_company_hunter_action', prospect_id=pr.id) }}" style="margin:0">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <input type="hidden" name="action" value="reject">
-                <button type="submit" class="btn btn-danger btn-sm">✕ Bỏ</button>
-              </form>
+                {% if mail_tx.configured %}
+                <form method="POST" action="{{ url_for('admin.admin_ai_company_hunter_action', prospect_id=pr.id) }}" style="margin:0">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="action" value="approve_and_send">
+                  <button type="submit" class="btn btn-primary btn-sm">✈ Duyệt &amp; Gửi ngay</button>
+                </form>
+                {% else %}
+                <form method="POST" action="{{ url_for('admin.admin_ai_company_hunter_action', prospect_id=pr.id) }}" style="margin:0">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="action" value="approve">
+                  <button type="submit" class="btn btn-primary btn-sm">✓ Duyệt bản nháp</button>
+                </form>
+                <a class="btn btn-secondary btn-sm" href="{{ gmail_compose_url }}" target="_blank" rel="noopener noreferrer">Mở Gmail ↗</a>
+                {% endif %}
+                <form method="POST" action="{{ url_for('admin.admin_ai_company_hunter_action', prospect_id=pr.id) }}" style="margin:0">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="action" value="reject">
+                  <button type="submit" class="btn btn-danger btn-sm">✕ Bỏ</button>
+                </form>
               {% elif pr.status == 'approved' %}
-              <form method="POST" action="{{ url_for('admin.admin_ai_company_hunter_action', prospect_id=pr.id) }}" style="margin:0">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <input type="hidden" name="action" value="mark_sent">
-                <button type="submit" class="btn btn-primary btn-sm">Đã gửi Gmail</button>
-              </form>
+                {% if mail_tx.configured %}
+                <form method="POST" action="{{ url_for('admin.admin_ai_company_hunter_action', prospect_id=pr.id) }}" style="margin:0">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="action" value="send_now">
+                  <button type="submit" class="btn btn-primary btn-sm">✈ Gửi Mail Ngay</button>
+                </form>
+                {% else %}
+                <a class="btn btn-primary btn-sm" href="{{ gmail_compose_url }}" target="_blank" rel="noopener noreferrer">Mở Gmail soạn sẵn ↗</a>
+                {% endif %}
+                <form method="POST" action="{{ url_for('admin.admin_ai_company_hunter_action', prospect_id=pr.id) }}" style="margin:0" onsubmit="return confirm('Chỉ bấm xác nhận SAU KHI bạn đã thực sự bấm Gửi trong Gmail. Tiếp tục?');">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="action" value="mark_sent">
+                  <button type="submit" class="btn btn-secondary btn-sm">Đánh dấu đã gửi tay</button>
+                </form>
+                <form method="POST" action="{{ url_for('admin.admin_ai_company_hunter_action', prospect_id=pr.id) }}" style="margin:0">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="action" value="redraft">
+                  <button type="submit" class="btn btn-secondary btn-sm">Soạn lại</button>
+                </form>
               {% elif pr.status == 'sent' %}
-              <form method="POST" action="{{ url_for('admin.admin_ai_company_hunter_action', prospect_id=pr.id) }}" style="margin:0">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <input type="hidden" name="action" value="replied">
-                <button type="submit" class="btn btn-secondary btn-sm">Khách đã phản hồi</button>
-              </form>
+                <form method="POST" action="{{ url_for('admin.admin_ai_company_hunter_action', prospect_id=pr.id) }}" style="margin:0">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="action" value="replied">
+                  <button type="submit" class="btn btn-secondary btn-sm">Khách đã phản hồi</button>
+                </form>
+                <form method="POST" action="{{ url_for('admin.admin_ai_company_hunter_action', prospect_id=pr.id) }}" style="margin:0">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="action" value="reopen">
+                  <button type="submit" class="btn btn-secondary btn-sm">Đưa lại hàng chờ</button>
+                </form>
               {% endif %}
               {% if pr.status != 'opted_out' %}
               <form method="POST" action="{{ url_for('admin.admin_ai_company_hunter_action', prospect_id=pr.id) }}" style="margin:0">
@@ -664,6 +722,17 @@
         <div class="form-group">
           <label for="cfgMinMargin">Biên lãi gộp tối thiểu an toàn (%)</label>
           <input id="cfgMinMargin" name="min_gross_margin_pct" type="number" min="5" max="80" value="{{ cfg.min_gross_margin_pct }}" class="form-control">
+        </div>
+      </div>
+
+      <div class="form-two-columns">
+        <div class="form-group">
+          <label for="cfgHotline">Zalo / Hotline chính trong email AI</label>
+          <input id="cfgHotline" name="hotline_phone" type="text" value="{{ cfg.hotline_phone or '0343 019 097' }}" class="form-control" placeholder="0343 019 097">
+        </div>
+        <div class="form-group">
+          <label for="cfgHotline2">Zalo / Hotline phụ (tùy chọn)</label>
+          <input id="cfgHotline2" name="secondary_hotline" type="text" value="{{ cfg.secondary_hotline or '0355 314 012' }}" class="form-control" placeholder="0355 314 012">
         </div>
       </div>
 
