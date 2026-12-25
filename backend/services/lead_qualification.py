@@ -204,8 +204,9 @@ def evaluate_prospect_qualification(
                 'reasons_pos': [],
                 'detected_event_date': '',
             }
+    gov_check_text = re.sub(r'\bcơ\s+sở\b', '', title_and_signal)
     for kw in _GOV_NAME_KEYWORDS:
-        if kw in title_and_signal or kw in email_local:
+        if kw in gov_check_text or kw in email_local:
             return {
                 'qualified': False,
                 'score': 0,
