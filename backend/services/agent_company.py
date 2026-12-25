@@ -2438,8 +2438,21 @@ def agent_update_prospect_status(
     if act == 'replied':
         rec.status = 'replied'
         rec.updated_at = now
+        note_clean = str(gmail_message_id or '').strip()[:300]
+        _log_agent_action(
+            agent_role='hunter',
+            action_type='outbound_reply_received',
+            target_type='outbound_prospect',
+            target_id=str(rec.id),
+            status='executed',
+            estimated_revenue=rec.estimated_value,
+            summary=f'🔥 Khách phản hồi email: {rec.company_or_org} ({rec.email})' + (f' — {note_clean[:120]}' if note_clean else ''),
+            payload={'prospect_id': rec.id, 'email': rec.email, 'reply_note': note_clean},
+            ai_engine='antigravity',
+            resolved_by=actor,
+        )
         db.session.commit()
-        return {'success': True, 'prospect': rec.to_dict(), 'message': f'Tuyệt vời! Đã đánh dấu {rec.company_or_org} đã phản hồi email.'}
+        return {'success': True, 'prospect': _serialize_prospect(rec), 'message': f'Tuyệt vời! Đã đánh dấu {rec.company_or_org} đã phản hồi email.'}
 
     if act == 'opt_out':
         rec.status = 'opted_out'

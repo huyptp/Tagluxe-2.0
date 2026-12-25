@@ -224,6 +224,18 @@ def api_agent_hunter_prospect_sent(prospect_id):
     return _json_resp(res, 200 if res.get('success') else 400)
 
 
+@api_bp.route('/agent/hunter/prospects/<int:prospect_id>/replied', methods=['POST'])
+@rate_limit(limit=40, window_sec=60)
+def api_agent_hunter_prospect_replied(prospect_id):
+    if not _check_auth():
+        return _unauthorized()
+    data = request.get_json(silent=True) or {}
+    actor = str(data.get('actor') or 'agent:reply-monitor')[:60]
+    reply_note = str(data.get('reply_note') or data.get('snippet') or '').strip()[:300]
+    res = agent_update_prospect_status(prospect_id, 'replied', gmail_message_id=reply_note, actor=actor)
+    return _json_resp(res, 200 if res.get('success') else 400)
+
+
 @api_bp.route('/agent/hunter/prospects/<int:prospect_id>/opt-out', methods=['POST'])
 @rate_limit(limit=40, window_sec=60)
 def api_agent_hunter_prospect_opt_out(prospect_id):
