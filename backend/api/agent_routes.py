@@ -325,5 +325,21 @@ def api_agent_hunter_test_email():
     return _json_resp(res, 200 if res.get('success') else 400)
 
 
+@api_bp.route('/agent/test-gemini', methods=['POST'])
+@rate_limit(limit=15, window_sec=60)
+def api_agent_test_gemini():
+    from backend.services.agent_company import agent_test_gemini_connection
+
+    if not _check_auth():
+        return _unauthorized()
+    data = request.get_json(silent=True) or {}
+    res = agent_test_gemini_connection(
+        model_override=str(data.get('model') or '').strip(),
+        thinking_override=str(data.get('thinking_level') or '').strip(),
+    )
+    return _json_resp(res, 200 if res.get('success') else 400)
+
+
+
 
 

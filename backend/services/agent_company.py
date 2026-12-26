@@ -48,6 +48,62 @@ logger = logging.getLogger(__name__)
 COMPANY_SETTINGS_KEY = 'agent_company_config'
 AGENT_TOKEN_KEY = '_agent_company_token'
 
+GEMINI_MODEL_CATALOG = [
+    {
+        'id': 'gemini-helium',
+        'label': 'Gemini Helium — Mới nhất 12/2026 · Thông minh vượt trội (Miễn phí & Trả phí)',
+        'tier': 'free_and_paid',
+        'thinking_levels': ('minimal', 'low', 'medium', 'high', 'xhigh'),
+    },
+    {
+        'id': 'gemini-4-neon',
+        'label': 'Gemini 4 Neon — Tư duy cận đỉnh & tốc độ cao (Gói trả phí AI Studio)',
+        'tier': 'paid',
+        'thinking_levels': ('low', 'medium', 'high', 'xhigh'),
+    },
+    {
+        'id': 'gemini-4-carbon',
+        'label': 'Gemini 4 Carbon — Suy luận sâu nhất dòng Gemini 4 (Gói trả phí AI Studio)',
+        'tier': 'paid',
+        'thinking_levels': ('low', 'medium', 'high'),
+    },
+    {
+        'id': 'gemini-3.8-flash',
+        'label': 'Gemini 3.8 Flash — Ổn định cho tác vụ doanh nghiệp (Gói trả phí AI Studio)',
+        'tier': 'paid',
+        'thinking_levels': ('low', 'medium', 'high'),
+    },
+    {
+        'id': 'gemini-3.5-flash-lite',
+        'label': 'Gemini 3.5 Flash-Lite — Siêu nhanh & tiết kiệm (Miễn phí & Trả phí)',
+        'tier': 'free_and_paid',
+        'thinking_levels': ('minimal', 'low', 'medium', 'high'),
+    },
+]
+ALLOWED_GEMINI_MODELS = {m['id'] for m in GEMINI_MODEL_CATALOG}
+FREE_TIER_GEMINI_MODELS = {m['id'] for m in GEMINI_MODEL_CATALOG if m['tier'] == 'free_and_paid'}
+LEGACY_GEMINI_MODEL_MAP = {
+    'gemini-2.5-flash': 'gemini-helium',
+    'gemini-2.5-pro': 'gemini-helium',
+    'gemini-2.0-flash': 'gemini-helium',
+    'gemini-2.0-flash-lite': 'gemini-3.5-flash-lite',
+    'gemini-4-hydrogen': 'gemini-helium',
+    'gemini-4-argon': 'gemini-4-carbon',
+    'gemini-3.7-flash': 'gemini-3.8-flash',
+}
+DEFAULT_GEMINI_MODEL = 'gemini-helium'
+
+
+def normalize_gemini_model(model_name: str) -> str:
+    """Upgrades retired/legacy Gemini 2.x/Hydrogen model IDs to current Gemini Helium / Gemini 4."""
+    clean = str(model_name or '').strip()
+    if clean in ALLOWED_GEMINI_MODELS:
+        return clean
+    if clean in LEGACY_GEMINI_MODEL_MAP:
+        return LEGACY_GEMINI_MODEL_MAP[clean]
+    return DEFAULT_GEMINI_MODEL
+
+
 DEFAULT_COMPANY_CONFIG = {
     'company_enabled': True,
     'monthly_revenue_target': 50_000_000,
@@ -66,7 +122,8 @@ DEFAULT_COMPANY_CONFIG = {
     'min_event_lead_days': 10,
     'hotline_phone': '0343 019 097',
     'secondary_hotline': '0355 314 012',
-    'gemini_model': 'gemini-2.5-flash',
+    'gemini_model': DEFAULT_GEMINI_MODEL,
+    'gemini_thinking_level': 'medium',
 }
 
 AGENT_ROLES = {
@@ -181,6 +238,9 @@ def get_company_config() -> dict:
                     pass
             elif isinstance(default_val, str) and isinstance(val, str) and val.strip():
                 cfg[k] = val.strip()[:80]
+    cfg['gemini_model'] = normalize_gemini_model(cfg.get('gemini_model'))
+    if cfg.get('gemini_thinking_level') not in ('low', 'medium', 'high'):
+        cfg['gemini_thinking_level'] = 'medium'
     cfg['gemini_configured'] = bool((os.environ.get('GEMINI_API_KEY') or '').strip())
     cfg['email_transport'] = get_email_transport_status()
     return cfg
@@ -228,8 +288,12 @@ def save_company_config(data: dict) -> dict:
                 cur[skey] = cleaned_phone
 
     model_name = (data.get('gemini_model') or '').strip()
-    if model_name in ('gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'):
-        cur['gemini_model'] = model_name
+    if model_name:
+        cur['gemini_model'] = normalize_gemini_model(model_name)
+
+    thinking_lvl = (data.get('gemini_thinking_level') or '').strip().lower()
+    if thinking_lvl in ('low', 'medium', 'high'):
+        cur['gemini_thinking_level'] = thinking_lvl
 
     row = db.session.get(SiteSetting, COMPANY_SETTINGS_KEY)
     if row is None:
@@ -281,38 +345,238 @@ def verify_agent_token(auth_header: str) -> bool:
     return secrets.compare_digest(supplied.encode('utf-8'), expected.encode('utf-8'))
 
 
-def _call_gemini_text(system_prompt: str, user_prompt: str, cfg: dict = None):
-    """Calls Gemini REST API if GEMINI_API_KEY is configured; returns (text, 'gemini') or (None, 'rule')."""
-    api_key = (os.environ.get('GEMINI_API_KEY') or '').strip()
-    if not api_key:
-        return None, 'rule'
-    cfg = cfg or get_company_config()
-    model = cfg.get('gemini_model') or 'gemini-2.5-flash'
-    url = f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
-    payload = {
+def _build_gemini_payload(
+    system_prompt: str,
+    user_prompt: str,
+    *,
+    thinking_level: str = 'medium',
+    max_output_tokens: int = 4096,
+    response_mime_type: str = '',
+) -> dict:
+    """Builds a Gemini Helium / Gemini 4 / Gemini 3 compliant generateContent payload."""
+    level = thinking_level if thinking_level in ('low', 'medium', 'high') else 'medium'
+    gen_cfg = {
+        'maxOutputTokens': max(512, min(16384, int(max_output_tokens or 4096))),
+        'thinkingConfig': {'thinkingLevel': level},
+    }
+    if response_mime_type:
+        gen_cfg['responseMimeType'] = response_mime_type
+    return {
         'system_instruction': {'parts': [{'text': system_prompt}]},
         'contents': [{'role': 'user', 'parts': [{'text': user_prompt}]}],
-        'generationConfig': {'temperature': 0.5, 'maxOutputTokens': 700},
+        'generationConfig': gen_cfg,
     }
+
+
+def _extract_gemini_text(body: dict) -> str:
+    """Extracts final visible answer text while excluding internal thought summary parts."""
+    candidates = body.get('candidates') if isinstance(body, dict) else None
+    if not candidates or not isinstance(candidates, list):
+        return ''
+    parts = (candidates[0].get('content') or {}).get('parts') or []
+    visible = [
+        p.get('text', '')
+        for p in parts
+        if isinstance(p, dict) and not p.get('thought') and p.get('text')
+    ]
+    return ''.join(visible).strip()
+
+
+def _call_gemini_text(
+    system_prompt: str,
+    user_prompt: str,
+    cfg: dict = None,
+    *,
+    thinking_level: str = None,
+    max_output_tokens: int = 4096,
+    response_mime_type: str = '',
+    model_override: str = '',
+    return_error: bool = False,
+):
+    """Calls Gemini REST API (Helium / Gemini 4 / Gemini 3) if GEMINI_API_KEY is configured.
+
+    Returns (text, 'gemini:<model>') on success or (None, 'rule') on fallback.
+    When return_error=True, returns (text_or_none, engine_or_model, error_message).
+    """
+    api_key = (os.environ.get('GEMINI_API_KEY') or '').strip()
+    if not api_key:
+        return (None, 'rule', 'Chưa cấu hình biến môi trường GEMINI_API_KEY trên Render.') if return_error else (None, 'rule')
+
+    cfg = cfg or get_company_config()
+    requested_model = normalize_gemini_model(model_override or cfg.get('gemini_model'))
+    eff_thinking = (thinking_level or cfg.get('gemini_thinking_level') or 'medium').strip().lower()
+    if eff_thinking not in ('low', 'medium', 'high'):
+        eff_thinking = 'medium'
+
+    models_to_try = [requested_model]
+    if requested_model != DEFAULT_GEMINI_MODEL:
+        # Auto-fallback to Gemini Helium (available on both Free & Paid tiers) if Paid-only model rejects Free key
+        models_to_try.append(DEFAULT_GEMINI_MODEL)
+
+    payload = _build_gemini_payload(
+        system_prompt,
+        user_prompt,
+        thinking_level=eff_thinking,
+        max_output_tokens=max_output_tokens,
+        response_mime_type=response_mime_type,
+    )
+    headers = {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': api_key,
+    }
+    last_err = ''
     try:
         import requests
-        resp = requests.post(
-            url,
-            params={'key': api_key},
-            json=payload,
-            timeout=(5, 18),
-        )
-        if resp.status_code != 200:
-            logger.warning('[AGENT_GEMINI] HTTP %s', resp.status_code)
-            return None, 'rule'
-        body = resp.json()
-        parts = body.get('candidates', [{}])[0].get('content', {}).get('parts', [])
-        text = ''.join(p.get('text', '') for p in parts if isinstance(p, dict)).strip()
-        if text:
-            return text, 'gemini'
+        for idx, model in enumerate(models_to_try):
+            url = f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
+            resp = requests.post(url, headers=headers, json=payload, timeout=(6, 25))
+            if resp.status_code == 200:
+                text = _extract_gemini_text(resp.json())
+                if text:
+                    return (text, model, '') if return_error else (text, model)
+                last_err = f'Model {model} trả về nội dung rỗng.'
+                continue
+
+            err_detail = ''
+            try:
+                err_json = resp.json()
+                err_detail = str((err_json.get('error') or {}).get('message') or '')[:220]
+            except Exception:
+                err_detail = (resp.text or '')[:180]
+            last_err = f'HTTP {resp.status_code} ({model}): {err_detail or "Lỗi API Gemini"}'
+            logger.warning('[AGENT_GEMINI] %s', last_err)
+            # Only retry fallback model on quota/permission/not-found errors
+            if idx == 0 and resp.status_code in (400, 403, 404, 429) and len(models_to_try) > 1:
+                continue
+            break
     except Exception as exc:
+        last_err = str(exc)[:220]
         logger.warning('[AGENT_GEMINI] Fallback to rule engine: %s', exc)
-    return None, 'rule'
+
+    return (None, 'rule', last_err) if return_error else (None, 'rule')
+
+
+def agent_test_gemini_connection(model_override: str = '', thinking_override: str = '') -> dict:
+    """Tests live Gemini API connectivity and returns latency + sample reply for Admin HQ."""
+    import time as _time
+
+    cfg = get_company_config()
+    req_model = normalize_gemini_model(model_override or cfg.get('gemini_model'))
+    req_thinking = (thinking_override or cfg.get('gemini_thinking_level') or 'low').strip().lower()
+    if req_thinking not in ('low', 'medium', 'high'):
+        req_thinking = 'low'
+
+    if not cfg.get('gemini_configured'):
+        return {
+            'success': False,
+            'configured': False,
+            'requested_model': req_model,
+            'used_model': '',
+            'thinking_level': req_thinking,
+            'latency_ms': 0,
+            'reply': '',
+            'error': 'Server chưa có biến môi trường GEMINI_API_KEY. Lấy key miễn phí tại https://aistudio.google.com/apikey rồi thêm vào Render → Environment → GEMINI_API_KEY.',
+        }
+
+    t0 = _time.monotonic()
+    text, engine, err = _call_gemini_text(
+        system_prompt='Bạn là trợ lý kinh doanh xưởng in TAGLUXE. Trả lời đúng 1 câu tiếng Việt thân thiện, ngắn gọn (< 25 chữ).',
+        user_prompt='Xác nhận kết nối thành công và chào chủ shop TAGLUXE.',
+        cfg=cfg,
+        thinking_level='low',
+        max_output_tokens=1024,
+        model_override=req_model,
+        return_error=True,
+    )
+    latency_ms = int((_time.monotonic() - t0) * 1000)
+    if text and engine.startswith('gemini'):
+        used_model = engine
+        note = ''
+        if used_model != req_model:
+            note = f' (Key hiện tại dùng gói Miễn phí nên đã tự chuyển từ {req_model} sang {used_model})'
+        return {
+            'success': True,
+            'configured': True,
+            'requested_model': req_model,
+            'used_model': used_model,
+            'thinking_level': req_thinking,
+            'latency_ms': latency_ms,
+            'reply': text[:240],
+            'message': f'Kết nối {used_model} thành công ({latency_ms}ms){note}.',
+        }
+    return {
+        'success': False,
+        'configured': True,
+        'requested_model': req_model,
+        'used_model': '',
+        'thinking_level': req_thinking,
+        'latency_ms': latency_ms,
+        'reply': '',
+        'error': err or 'Không nhận được phản hồi từ Gemini API.',
+    }
+
+
+def ai_verify_prospect_with_gemini(candidate: dict, page_text: str = '', cfg: dict = None) -> dict | None:
+    """Optional Gemini Helium/4 buyer-intent verification for live discovered B2B leads.
+
+    Returns None when GEMINI_API_KEY is not configured or API fails (safe fallback to hard rules).
+    Returns {'approved': bool, 'score': int, 'reason': str, 'model': str} when AI responds cleanly.
+    """
+    cfg = cfg or get_company_config()
+    if not cfg.get('gemini_configured'):
+        return None
+
+    company = str(candidate.get('company_or_org') or '').strip()
+    email = str(candidate.get('email') or '').strip()
+    icp = str(candidate.get('icp_segment') or 'doanh_nghiep').strip()
+    source_url = str(candidate.get('source_url') or candidate.get('website') or '').strip()
+    signal = str(candidate.get('signal_summary') or '').strip()
+    snippet = re.sub(r'\s+', ' ', str(page_text or ''))[:1400]
+
+    today_str = vietnam_now().strftime('%Y-%m-%d')
+    system_prompt = (
+        'Bạn là Chuyên gia thẩm định khách hàng B2B cho xưởng in TAGLUXE (bán Dây đeo thẻ lụa satin, Thẻ nhựa PVC, Vỏ đựng thẻ). '
+        f'Hôm nay là ngày {today_str}. Nhiệm vụ: thẩm định xem đơn vị dưới đây có PHẢI khách hàng có khả năng mua thật qua email hay không.\n'
+        'PHẢI TỪ CHỐI (approved=false) nếu gặp bất kỳ dấu hiệu nào:\n'
+        '1. Cơ quan nhà nước, bộ/sở/ban/ngành, UBND, công an, quân đội, bệnh viện CÔNG LẬP (như BV Từ Dũ, BV Thống Nhất, BV Chợ Rẫy, BV đa khoa tỉnh...).\n'
+        '2. Email kỹ thuật/quản trị web không mua hàng (web.admin@, webmaster@, it@, noreply@).\n'
+        '3. Sự kiện đã diễn ra trong quá khứ hoặc sắp diễn ra quá gấp (< 10 ngày kể từ hôm nay).\n'
+        '4. Đối thủ cùng ngành in ấn/quà tặng hoặc nhóm sinh viên/dự án bài tập nhỏ.\n'
+        'Trả về JSON hợp lệ đúng 3 khóa: {"approved": true/false, "score": 0-100, "reason": "<lý do ngắn <= 140 ký tự tiếng Việt>"}.'
+    )
+    user_prompt = (
+        f'Tên đơn vị: {company}\n'
+        f'Email: {email}\n'
+        f'Nhóm ngành: {icp}\n'
+        f'Website: {source_url}\n'
+        f'Tín hiệu: {signal}\n'
+        f'Trích đoạn web: {snippet or "(không có)"}'
+    )
+    ai_raw, engine = _call_gemini_text(
+        system_prompt,
+        user_prompt,
+        cfg=cfg,
+        thinking_level='low',
+        max_output_tokens=1024,
+        response_mime_type='application/json',
+    )
+    if not ai_raw or not engine.startswith('gemini'):
+        return None
+    cleaned = ai_raw.strip()
+    if cleaned.startswith('```'):
+        cleaned = cleaned.split('\n', 1)[-1].rsplit('```', 1)[0].strip()
+    try:
+        parsed = json.loads(cleaned)
+        if isinstance(parsed, dict) and 'approved' in parsed:
+            return {
+                'approved': bool(parsed.get('approved')),
+                'score': max(0, min(100, int(parsed.get('score') or 0))),
+                'reason': str(parsed.get('reason') or '').strip()[:180],
+                'model': engine,
+            }
+    except Exception:
+        pass
+    return None
 
 
 def _log_agent_action(
@@ -411,7 +675,12 @@ def build_sales_scripts(customer_name: str, quote_id: str, pricing: dict, upsell
         "3) email_body: nội dung email báo giá rõ ràng, có bảng tóm tắt giá, phương án upsell và bước chốt mockup."
     )
 
-    ai_raw, engine = _call_gemini_text(system_prompt, user_prompt, cfg)
+    ai_raw, engine = _call_gemini_text(
+        system_prompt,
+        user_prompt,
+        cfg,
+        response_mime_type='application/json',
+    )
     if ai_raw:
         cleaned = ai_raw.strip()
         if cleaned.startswith('```'):

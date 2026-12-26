@@ -596,13 +596,32 @@ def run_live_hunt_step(
                 trace.append(f'✕ Lọc bỏ ({qual["score"]}/100): {cand["company_or_org"]} <{chosen_email}> — {qual["reason"]}')
                 continue
 
+            final_score = qual['score']
+            final_reason = qual['reason']
+            ai_tag = ''
+            if cfg.get('gemini_configured'):
+                from backend.services.agent_company import ai_verify_prospect_with_gemini
+                ai_check = ai_verify_prospect_with_gemini(cand_check, page_text=page_text, cfg=cfg)
+                if ai_check is not None:
+                    if not ai_check['approved'] or ai_check['score'] < min_lead_score:
+                        skipped_unqualified += 1
+                        trace.append(
+                            f'✕ AI {ai_check["model"]} lọc bỏ ({ai_check["score"]}/100): '
+                            f'{cand["company_or_org"]} <{chosen_email}> — {ai_check["reason"] or "Không đủ tín hiệu mua B2B"}'
+                        )
+                        continue
+                    final_score = int(round((qual['score'] + ai_check['score']) / 2))
+                    if ai_check.get('reason'):
+                        final_reason = ai_check['reason']
+                    ai_tag = f'AI {ai_check["model"]} · '
+
             existing_emails.add(chosen_email)
             cand['email'] = chosen_email
-            cand['signal_summary'] = f'[Điểm mua {qual["score"]}/100] {qual["reason"]}'
+            cand['signal_summary'] = f'[{ai_tag}Điểm mua {final_score}/100] {final_reason}'
             if qual.get('detected_event_date'):
                 cand['event_date'] = qual['detected_event_date']
             discovered_ready.append(cand)
-            trace.append(f'✓ Đạt chuẩn ({qual["score"]}/100): {cand["company_or_org"]} ({chosen_email}) — {qual["reason"]}')
+            trace.append(f'✓ Đạt chuẩn ({ai_tag}{final_score}/100): {cand["company_or_org"]} ({chosen_email}) — {final_reason}')
 
     created_prospects = []
     auto_sent_count = 0

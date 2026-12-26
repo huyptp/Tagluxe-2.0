@@ -5,9 +5,12 @@ from backend.models import AgentActionLog
 from backend.admin.routes import admin_bp, login_required, record_audit, validate_csrf
 from backend.services.agent_company import (
     AGENT_ROLES,
+    DEFAULT_GEMINI_MODEL,
+    GEMINI_MODEL_CATALOG,
     agent_create_quote,
     agent_ingest_prospects,
     agent_refresh_unsent_drafts,
+    agent_test_gemini_connection,
     agent_update_prospect_status,
     compute_revenue_briefing,
     get_company_config,
@@ -37,6 +40,7 @@ def admin_ai_company():
         briefing=briefing,
         cfg=cfg,
         agent_roles=AGENT_ROLES,
+        gemini_models=GEMINI_MODEL_CATALOG,
         pending_actions=pending_actions,
         recent_logs=recent_logs,
         agent_token=agent_token,
@@ -63,7 +67,8 @@ def admin_ai_company_config():
         'min_event_lead_days': request.form.get('min_event_lead_days'),
         'hotline_phone': request.form.get('hotline_phone'),
         'secondary_hotline': request.form.get('secondary_hotline'),
-        'gemini_model': request.form.get('gemini_model', 'gemini-2.5-flash'),
+        'gemini_model': request.form.get('gemini_model', DEFAULT_GEMINI_MODEL),
+        'gemini_thinking_level': request.form.get('gemini_thinking_level', 'medium'),
         'company_enabled': request.form.get('company_enabled') == '1',
         'auto_create_quotes': request.form.get('auto_create_quotes') == '1',
         'auto_update_status': request.form.get('auto_update_status') == '1',
@@ -82,9 +87,9 @@ def admin_ai_company_config():
         'update_ai_company_config',
         'setting',
         'agent_company_config',
-        f'Cập nhật mục tiêu {cfg["monthly_revenue_target"]:,} đ · hotline {cfg["hotline_phone"]} · hạn mức chào hàng {cfg["max_daily_outreach_emails"]}/ngày',
+        f'Cập nhật mục tiêu {cfg["monthly_revenue_target"]:,} đ · model {cfg["gemini_model"]} ({cfg["gemini_thinking_level"]}) · hạn mức {cfg["max_daily_prospects_discovered"]} khách/ngày',
     )
-    flash('Đã lưu cấu hình mục tiêu doanh thu, hotline và giới hạn an toàn cho Công ty AI.', 'success')
+    flash(f'Đã lưu cấu hình Công ty AI (Mô hình: {cfg["gemini_model"]} · suy luận: {cfg["gemini_thinking_level"]}).', 'success')
     return redirect(url_for('admin.admin_ai_company'))
 
 
@@ -388,4 +393,17 @@ def admin_ai_company_rotate_token():
     record_audit('rotate_agent_token', 'setting', '_agent_company_token', 'Xoay vòng TAGLUXE Agent API Token')
     flash('Đã tạo mã Agent API Token mới (mã cũ đã bị thu hồi ngay lập tức).', 'success')
     return redirect(url_for('admin.admin_ai_company'))
+
+
+@admin_bp.route('/ai-company/test-gemini', methods=['POST'])
+@login_required
+def admin_ai_company_test_gemini():
+    if not validate_csrf():
+        return jsonify(success=False, error='Phiên làm việc đã hết hạn. Vui lòng tải lại trang.'), 400
+    payload = request.get_json(silent=True) or {}
+    model = str(payload.get('model') or request.form.get('model') or '').strip()
+    thinking = str(payload.get('thinking_level') or request.form.get('thinking_level') or '').strip()
+    res = agent_test_gemini_connection(model_override=model, thinking_override=thinking)
+    return jsonify(res), (200 if res.get('success') else 400)
+
 

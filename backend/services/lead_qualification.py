@@ -194,6 +194,21 @@ def evaluate_prospect_qualification(
     title_and_signal = f'{company} {signal}'.lower()
     full_text = f'{company} {signal} {event_date_raw} {source_url} {page_text[:4000]}'.lower()
 
+    # --- HARD CHECK 0: Non-buyer technical / webmaster / system inbox addresses ---
+    _non_buyer_locals = {
+        'web.admin', 'webmaster', 'sysadmin', 'postmaster', 'hostmaster', 'admin.web',
+        'it', 'it.support', 'noreply', 'no-reply', 'donotreply', 'mailer-daemon',
+        'root', 'abuse', 'security', 'privacy', 'dpo', 'legal',
+    }
+    if email_local and (email_local in _non_buyer_locals or email_local.startswith(('web.admin', 'webmaster', 'noreply', 'no-reply'))):
+        return {
+            'qualified': False,
+            'score': 0,
+            'reason': f'Bỏ qua hộp thư kỹ thuật/quản trị web ({email_local}@) — không phải bộ phận mua hàng',
+            'reasons_pos': [],
+            'detected_event_date': '',
+        }
+
     # --- HARD CHECK 1: Government / Police / Military / Public-bidding entities ---
     for dom in (email_dom, site_host, source_host):
         if dom and any(dom == suf.lstrip('.') or dom.endswith(suf) for suf in _GOV_DOMAIN_SUFFIXES):
@@ -247,9 +262,10 @@ def evaluate_prospect_qualification(
                 'detected_event_date': '',
             }
 
-    # --- HARD CHECK 4: Private/International filter for Hospitals (block public provincial hospitals) ---
+    # --- HARD CHECK 4: Private/International filter for Hospitals (check org name/domain, NOT generic page prose) ---
     if icp == 'benh_vien':
-        is_private_medical = any(kw in full_text for kw in _PRIVATE_MEDICAL_KEYWORDS)
+        medical_identity = f'{company} {site_host} {email_dom}'.lower()
+        is_private_medical = any(kw in medical_identity for kw in _PRIVATE_MEDICAL_KEYWORDS)
         if not is_private_medical:
             return {
                 'qualified': False,
