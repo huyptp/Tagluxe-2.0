@@ -448,8 +448,8 @@ def _call_gemini_text(
                 err_detail = (resp.text or '')[:180]
             last_err = f'HTTP {resp.status_code} ({model}): {err_detail or "Lỗi API Gemini"}'
             logger.warning('[AGENT_GEMINI] %s', last_err)
-            # Retry next free-tier fallback model on quota/permission/not-found errors
-            if idx < len(models_to_try) - 1 and resp.status_code in (400, 403, 404, 429):
+            # Retry next free-tier fallback model on quota/permission/not-found or transient 5xx high-demand spikes
+            if idx < len(models_to_try) - 1 and resp.status_code in (400, 403, 404, 429, 500, 502, 503, 504):
                 continue
             break
     except Exception as exc:
@@ -496,7 +496,7 @@ def agent_test_gemini_connection(model_override: str = '', thinking_override: st
         used_model = engine
         note = ''
         if used_model != req_model:
-            note = f' (Key hiện tại dùng gói Miễn phí nên đã tự chuyển từ {req_model} sang {used_model})'
+            note = f' ({req_model} đang quá tải tạm thời hoặc cần gói trả phí nên đã tự chuyển sang {used_model} miễn phí)'
         return {
             'success': True,
             'configured': True,
