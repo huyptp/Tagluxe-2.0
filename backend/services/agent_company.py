@@ -410,8 +410,11 @@ def _call_gemini_text(
 
     models_to_try = [requested_model]
     if requested_model != DEFAULT_GEMINI_MODEL:
-        # Auto-fallback to Gemini Helium (available on both Free & Paid tiers) if Paid-only model rejects Free key
+        # Auto-fallback to Gemini Helium (Free & Paid) if Paid-only model rejects Free key
         models_to_try.append(DEFAULT_GEMINI_MODEL)
+    if 'gemini-3.5-flash-lite' not in models_to_try:
+        # Secondary Free-tier fallback if Gemini Helium hits free-tier rate limits (HTTP 429)
+        models_to_try.append('gemini-3.5-flash-lite')
 
     payload = _build_gemini_payload(
         system_prompt,
@@ -445,8 +448,8 @@ def _call_gemini_text(
                 err_detail = (resp.text or '')[:180]
             last_err = f'HTTP {resp.status_code} ({model}): {err_detail or "Lỗi API Gemini"}'
             logger.warning('[AGENT_GEMINI] %s', last_err)
-            # Only retry fallback model on quota/permission/not-found errors
-            if idx == 0 and resp.status_code in (400, 403, 404, 429) and len(models_to_try) > 1:
+            # Retry next free-tier fallback model on quota/permission/not-found errors
+            if idx < len(models_to_try) - 1 and resp.status_code in (400, 403, 404, 429):
                 continue
             break
     except Exception as exc:
