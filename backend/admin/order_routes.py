@@ -2,7 +2,7 @@
 import os
 import uuid
 from datetime import date
-from flask import Response, abort, flash, redirect, render_template, request, session, url_for
+from flask import Response, abort, flash, g, redirect, render_template, request, session, url_for
 from sqlalchemy import or_
 from sqlalchemy.exc import SQLAlchemyError
 from backend.config import UPLOAD_FOLDER
@@ -345,6 +345,14 @@ def admin_order_create():
             ip_address=request.remote_addr,
         ))
         db.session.commit()
+        g.admin_saved = {
+            'order_id': order.id,
+            'batch_key': batch_key,
+            'batch_label': batch_label(batch_key, short=True),
+            'order_month': batch_key[:7],
+            'customer_phone': phone,
+            'customer_name': name,
+        }
         flash(f'Đã ghi đơn hàng #{order.id} vào {batch_label(batch_key, short=True)} và cập nhật giá nhập cụm.', 'success')
     except SQLAlchemyError:
         db.session.rollback()
@@ -464,6 +472,11 @@ def admin_order_edit(order_id):
                 ip_address=request.remote_addr,
             ))
             db.session.commit()
+            g.admin_saved = {
+                'order_id': order.id,
+                'batch_key': new_batch,
+                'batch_label': batch_label(new_batch),
+            }
             flash(f'Đã cập nhật đơn hàng #{order.id}.', 'success')
             return redirect(_safe_admin_return(url_for('admin.admin_customer_detail', phone=order.customer_phone)))
         except SQLAlchemyError:
@@ -553,6 +566,11 @@ def admin_order_quick_update(order_id):
 
         record_audit('quick_update_order', 'order', order.id, f'Chỉnh nhanh đơn #{order.id} ({batch_label(order.batch_key, short=True)})')
         db.session.commit()
+        g.admin_saved = {
+            'order_id': order.id,
+            'batch_key': order.batch_key,
+            'supplier_paid': bool(order.supplier_paid),
+        }
         flash(f'Đã cập nhật đơn #{order.id}.', 'success')
     except SQLAlchemyError:
         db.session.rollback()
@@ -577,6 +595,7 @@ def admin_order_delete(order_id):
         recalculate_batch_costs(bkey, include_manual=False)
         record_audit('delete_order', 'order', order_id, f'Xóa đơn #{order_id}')
         db.session.commit()
+        g.admin_saved = {'order_id': order_id, 'batch_key': bkey, 'deleted': True}
         flash(f'Đã xóa đơn hàng #{order_id} và tính lại cụm {batch_label(bkey, short=True)}.', 'success')
     except SQLAlchemyError:
         db.session.rollback()

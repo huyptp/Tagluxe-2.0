@@ -1,6 +1,6 @@
 {% extends 'admin/base.html' %}
 {% block content %}
-<div class="page-heading">
+<div class="page-heading" id="orderEditHeading">
   <div>
     <div class="eyebrow">ĐƠN HÀNG &amp; ĐỐI SOÁT NCC</div>
     <h1>Chỉnh sửa đơn #{{ order.id }}</h1>
@@ -103,6 +103,7 @@
 
     <div class="form-group">
       <label for="editMockup">Ảnh mockup để dò lại</label>
+      <div id="orderEditMockupWrap">
       {% if order.mockup_url %}
       <div class="mockup-current-bar">
         <button type="button" class="mockup-thumb-btn" data-mockup-preview="{{ order.mockup_url }}" data-mockup-title="Mockup #{{ order.id }} · {{ order.customer_name }}">
@@ -117,6 +118,7 @@
         </div>
       </div>
       {% endif %}
+      </div>
       <div class="mockup-upload-row" style="margin-top:10px">
         <input id="editMockup" name="mockup_file" type="file" accept="image/*" class="form-control" data-mockup-file-input>
         <img class="mockup-upload-preview" data-mockup-file-preview src="" alt="Preview mockup mới" hidden>

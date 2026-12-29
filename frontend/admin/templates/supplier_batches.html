@@ -63,7 +63,7 @@
 <!-- ========================================================================
      1. EXECUTIVE MONTHLY DASHBOARD HEADER & ARCHIVE SWITCHER
      ======================================================================== -->
-<section class="exec-dash-shell" aria-label="Tổng quan quản lý nhập hàng theo năm và tháng">
+<section id="supplierDashShell" class="exec-dash-shell" aria-label="Tổng quan quản lý nhập hàng theo năm và tháng">
   <div class="exec-dash-topbar">
     <div class="exec-dash-heading">
       <div class="exec-dash-title-row">
@@ -601,7 +601,7 @@
         <!-- INLINE QUICK-ADD SPREADSHEET ROW -->
         <tr class="sheet-quick-add-row" data-sheet-row="new">
           <td>
-            <input form="quickAddRowForm" name="product_spec" required class="sheet-cell-input sheet-name-input" maxlength="255" placeholder="+ Nhập tên gợi nhớ mới (VD: 2cm dây toàn trung)…" aria-label="Tên gợi nhớ mới">
+            <input id="quickAddSpec" form="quickAddRowForm" name="product_spec" required class="sheet-cell-input sheet-name-input" maxlength="255" placeholder="+ Nhập tên gợi nhớ mới (VD: 2cm dây toàn trung)…" aria-label="Tên gợi nhớ mới">
           </td>
           <td class="num-col">
             <input form="quickAddRowForm" name="quantity" type="number" min="1" value="20" required class="sheet-cell-input sheet-num-input" data-sheet-qty aria-label="Số lượng mới">
@@ -777,9 +777,9 @@
       <h3 id="quickOrderTitle"><i data-lucide="plus-circle" style="width:18px;height:18px" aria-hidden="true"></i> Ghi đơn hàng đầy đủ (Khách hàng + Mockup + Giá bán)</h3>
       <button type="button" class="modal-close-btn" onclick="closeQuickOrderModal()" aria-label="Đóng">×</button>
     </div>
-    <form method="POST" action="{{ url_for('admin.admin_order_create') }}" enctype="multipart/form-data" data-order-calc-form>
+    <form id="quickOrderForm" method="POST" action="{{ url_for('admin.admin_order_create') }}" enctype="multipart/form-data" data-order-calc-form>
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <input type="hidden" name="return_to" value="{{ request.full_path }}">
+      <input type="hidden" name="return_to" value="{{ request.full_path }}#supplierSheetSection">
       <div class="modal-body">
         <div class="form-two-columns">
           <div class="form-group">
@@ -872,8 +872,9 @@
         </div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" onclick="closeQuickOrderModal()">Hủy</button>
-        <button type="submit" class="btn btn-primary">Lưu đơn hàng</button>
+        <button type="button" class="btn btn-secondary" onclick="closeQuickOrderModal()">Đóng</button>
+        <button type="submit" name="after_save" value="continue" class="btn btn-primary">Lưu &amp; nhập đơn tiếp</button>
+        <button type="submit" name="after_save" value="close" class="btn btn-secondary">Lưu &amp; đóng</button>
       </div>
     </form>
   </div>
@@ -888,6 +889,8 @@ function openQuickOrderModal() {
   if (!m) return;
   m.classList.add('active');
   document.body.classList.add('accessory-dialog-open');
+  const firstInput = document.getElementById('qoPhone');
+  if (firstInput) setTimeout(() => firstInput.focus({preventScroll: true}), 20);
 }
 function closeQuickOrderModal() {
   const m = document.getElementById('quickOrderModal');
@@ -923,7 +926,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeQuickOrderModal();
 });
 
-(function initSupplierDashboardAndSheet() {
+window.initSupplierBatchUI = function initSupplierBatchUI(preserveMode) {
   const rawEl = document.getElementById('supplierDashboardData');
   let dash = null;
   try { dash = rawEl ? JSON.parse(rawEl.textContent) : null; } catch (_e) { dash = null; }
@@ -1038,14 +1041,19 @@ document.addEventListener('keydown', e => {
   }
 
   if (comboEl && dash) {
-    renderCombo('clusters');
+    const activeMode = preserveMode || 'clusters';
     document.querySelectorAll('[data-combo-mode]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('[data-combo-mode]').forEach(b => b.setAttribute('aria-pressed', 'false'));
-        btn.setAttribute('aria-pressed', 'true');
-        renderCombo(btn.getAttribute('data-combo-mode'));
-      });
+      btn.setAttribute('aria-pressed', String(btn.getAttribute('data-combo-mode') === activeMode));
+      if (btn.dataset.comboBound !== '1') {
+        btn.dataset.comboBound = '1';
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-combo-mode]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+          btn.setAttribute('aria-pressed', 'true');
+          renderCombo(btn.getAttribute('data-combo-mode'));
+        });
+      }
     });
+    renderCombo(activeMode);
   }
 
   // 3. SVG Donut Chart (Cơ cấu nhập theo loại SP)
@@ -1079,6 +1087,8 @@ document.addEventListener('keydown', e => {
 
   // 4. Live Spreadsheet Row Calculations + VAT 8%/10% helper + Dirty State Highlight
   document.querySelectorAll('[data-sheet-row]').forEach(row => {
+    if (row.dataset.sheetBound === '1') return;
+    row.dataset.sheetBound = '1';
     const qtyEl = row.querySelector('[data-sheet-qty]');
     const priceEl = row.querySelector('[data-sheet-price]');
     const subEl = row.querySelector('[data-sheet-subtotal]');
@@ -1124,6 +1134,7 @@ document.addEventListener('keydown', e => {
       });
     });
   });
-})();
+};
+window.initSupplierBatchUI('clusters');
 </script>
 {% endblock %}

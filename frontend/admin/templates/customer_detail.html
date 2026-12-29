@@ -29,7 +29,7 @@
 </div>
 {% endif %}
 
-<div class="kpi-grid">
+<div class="kpi-grid" id="customerOrderKpis">
   <article class="kpi-card">
     <div class="kpi-top"><span>Đơn hàng đã ghi</span><i data-lucide="shopping-bag" aria-hidden="true"></i></div>
     <div class="kpi-value">{{ order_metrics.total_orders }}</div>
@@ -64,20 +64,20 @@
     {% endif %}
   </div>
 
-  <details id="addOrderDetails" class="order-composer-box" {% if open_new_order %}open{% endif %}>
+  <details id="addOrderDetails" class="order-composer-box" data-customer-name="{{ customer.customer_name }}" {% if open_new_order %}open{% endif %}>
     <summary class="order-composer-summary">
       <span>
         <i data-lucide="plus-circle" style="width:16px;height:16px;vertical-align:-3px;margin-right:6px" aria-hidden="true"></i>
-        <strong>{% if prefill_order %}Tạo đơn hàng từ báo giá #{{ prefill_order.quote_id }}{% else %}Ghi đơn hàng mới cho {{ customer.customer_name }}{% endif %}</strong>
+        <strong id="addOrderHeading">{% if prefill_order %}Tạo đơn hàng từ báo giá #{{ prefill_order.quote_id }}{% else %}Ghi đơn hàng mới cho {{ customer.customer_name }}{% endif %}</strong>
       </span>
       <span class="badge">{{ 'Đang mở form' if open_new_order else 'Bấm để thêm đơn + mockup' }}</span>
     </summary>
 
-    <form method="POST" action="{{ url_for('admin.admin_order_create') }}" enctype="multipart/form-data" class="order-composer-form" data-order-calc-form>
+    <form id="addOrderForm" method="POST" action="{{ url_for('admin.admin_order_create') }}" enctype="multipart/form-data" class="order-composer-form" data-order-calc-form>
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="customer_phone" value="{{ customer.phone }}">
       <input type="hidden" name="customer_name" value="{{ customer.customer_name }}">
-      <input type="hidden" name="return_to" value="{{ url_for('admin.admin_customer_detail', phone=customer.phone) }}">
+      <input type="hidden" name="return_to" value="{{ url_for('admin.admin_customer_detail', phone=customer.phone, new_order='1') }}#addOrderSection">
       {% if prefill_order %}<input type="hidden" name="quote_id" value="{{ prefill_order.quote_id }}">{% endif %}
 
       <div class="order-composer-grid">
@@ -165,6 +165,7 @@
     </form>
   </details>
 
+  <div id="customerOrdersWrap">
   {% if orders %}
   <div class="table-scroll" style="margin-top:16px">
     <table class="crm-table order-list-table">
@@ -238,7 +239,7 @@
               {% if admin_can('admin.admin_order_delete') %}
               <form method="POST" action="{{ url_for('admin.admin_order_delete', order_id=o.id) }}" style="margin:0" onsubmit="return confirm('Xóa đơn hàng #{{ o.id }}? Cụm tính giá sẽ tự tính lại.');">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <input type="hidden" name="return_to" value="{{ url_for('admin.admin_customer_detail', phone=customer.phone) }}">
+                <input type="hidden" name="return_to" value="{{ url_for('admin.admin_customer_detail', phone=customer.phone) }}#addOrderSection">
                 <button type="submit" class="btn btn-danger btn-sm">Xóa</button>
               </form>
               {% endif %}
@@ -255,6 +256,7 @@
     <p>Bấm <strong>Ghi đơn hàng mới</strong> ở trên để tải ảnh mockup, nhập số lượng in và giá bán. Đơn sẽ tự động gom vào cụm tuần để tính giá nhập NCC.</p>
   </div>
   {% endif %}
+  </div>
 </section>
 
 <!-- SECONDARY: HỒ SƠ LIÊN HỆ & GHI CHÚ -->

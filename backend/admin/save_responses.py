@@ -9,6 +9,9 @@ SAVE_ENDPOINTS = {
     'admin_update_quote_status', 'admin_bulk_quote_status', 'admin_payments', 'admin_staff',
     'admin_staff_edit', 'admin_notifications', 'admin_notification_edit',
     'admin_account_password', 'admin_reminders',
+    'admin_order_create', 'admin_order_edit', 'admin_order_quick_update', 'admin_order_delete',
+    'admin_batch_recalculate', 'admin_batch_apply_rate', 'admin_batch_mark_paid',
+    'admin_supplier_tiers_update', 'admin_ai_company_quote_create', 'admin_ai_company_config',
 }
 
 

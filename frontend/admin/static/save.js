@@ -1,4 +1,4 @@
-/* Save the current editor without navigating away or replacing entered fields. */
+/* Save the current editor without navigating away, reloading, or jumping to top. */
 window.adminInPlaceSave = true;
 window.adminSaveNotice = (message, error = false) => {
   let toast = document.getElementById('adminSaveNotice');
@@ -17,28 +17,83 @@ window.adminSaveNotice = (message, error = false) => {
   toast.timer = setTimeout(() => { toast.hidden = true; }, error ? 12000 : 5000);
 };
 
-window.refreshAdminFragment = async (selector, url = location.href) => {
+async function fetchCleanAdminDocument(url = location.pathname + location.search) {
   const response = await fetch(url, {headers: {'Accept': 'text/html'}, cache: 'no-store'});
   if (!response.ok || response.redirected) throw new Error('refresh');
-  const documentCopy = new DOMParser().parseFromString(await response.text(), 'text/html');
-  const fresh = documentCopy.querySelector(selector), current = document.querySelector(selector);
-  if (!fresh || !current) throw new Error('refresh');
+  return new DOMParser().parseFromString(await response.text(), 'text/html');
+}
+
+function swapFragmentFromDoc(documentCopy, selector) {
+  const fresh = documentCopy.querySelector(selector);
+  const current = document.querySelector(selector);
+  if (!fresh || !current) return false;
   current.replaceChildren(...[...fresh.childNodes].map(node => document.importNode(node, true)));
-  if(selector === '#accessoryRows') {
-    const stats=document.querySelector('.acc-stats-grid'), freshStats=documentCopy.querySelector('.acc-stats-grid');
-    if(stats && freshStats) stats.replaceChildren(...[...freshStats.childNodes].map(node=>document.importNode(node,true)));
-    const tab=document.querySelector('.pricing-page-tabs .badge'), freshTab=documentCopy.querySelector('.pricing-page-tabs .badge');
-    if(tab && freshTab) tab.textContent=freshTab.textContent;
+  return true;
+}
+
+function flashSavedRow(orderId) {
+  if (!orderId) return;
+  const row = document.querySelector(`[data-sheet-row="${CSS.escape(String(orderId))}"]`);
+  if (!row) return;
+  row.classList.remove('is-just-saved');
+  void row.offsetWidth;
+  row.classList.add('is-just-saved');
+  setTimeout(() => row.classList.remove('is-just-saved'), 1800);
+}
+
+function clearFormMockupPreview(form) {
+  form.querySelectorAll('[data-mockup-file-preview]').forEach(img => {
+    img.hidden = true;
+    img.src = '';
+  });
+}
+
+async function refreshSupplierBatchPage({refreshDrawer = false} = {}) {
+  const scrollPos = {top: window.scrollY, left: window.scrollX, behavior: 'instant'};
+  const prevScrollWrap = document.querySelector('.sheet-scroll-wrap');
+  const prevTableScrollLeft = prevScrollWrap ? prevScrollWrap.scrollLeft : 0;
+  const activeComboMode = document.querySelector('[data-combo-mode][aria-pressed="true"]')?.getAttribute('data-combo-mode') || 'clusters';
+  const drawerEl = document.getElementById('costingToolsDrawer');
+  const drawerWasOpen = Boolean(drawerEl?.open);
+
+  const doc = await fetchCleanAdminDocument(location.pathname + location.search);
+  swapFragmentFromDoc(doc, '#supplierDashShell');
+  const freshData = doc.getElementById('supplierDashboardData');
+  const curData = document.getElementById('supplierDashboardData');
+  if (freshData && curData) curData.textContent = freshData.textContent;
+  swapFragmentFromDoc(doc, '#supplierSheetSection');
+  swapFragmentFromDoc(doc, '#customerPhoneList');
+  if (refreshDrawer) {
+    swapFragmentFromDoc(doc, '#costingToolsDrawer');
+    const refreshedDrawer = document.getElementById('costingToolsDrawer');
+    if (refreshedDrawer) refreshedDrawer.open = drawerWasOpen;
+  }
+  window.initSupplierBatchUI?.(activeComboMode);
+  window.lucide?.createIcons();
+
+  const newScrollWrap = document.querySelector('.sheet-scroll-wrap');
+  if (newScrollWrap && prevTableScrollLeft) newScrollWrap.scrollLeft = prevTableScrollLeft;
+  window.scrollTo(scrollPos);
+}
+
+window.refreshAdminFragment = async (selector, url = location.pathname + location.search) => {
+  const documentCopy = await fetchCleanAdminDocument(url);
+  if (!swapFragmentFromDoc(documentCopy, selector)) throw new Error('refresh');
+  if (selector === '#accessoryRows') {
+    swapFragmentFromDoc(documentCopy, '.acc-stats-grid');
+    const tab = document.querySelector('.pricing-page-tabs .badge'), freshTab = documentCopy.querySelector('.pricing-page-tabs .badge');
+    if (tab && freshTab) tab.textContent = freshTab.textContent;
   }
   window.lucide?.createIcons();
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-  const savePath = /^\/admin\/(?:products\/(?:add|edit\/[^/]+|update-specs)|pricing\/update|accessories\/(?:add|edit\/[^/]+)|demo-images\/update|campaign-banner\/update|customers\/(?:new|[^/]+\/edit)|quotes\/(?:[^/]+|status\/[^/]+)|payments|staff(?:\/\d+)?|notifications(?:\/[^/]+)?|account\/password|reminders)$/;
+  const savePath = /^\/admin\/(?:products\/(?:add|edit\/[^/]+|update-specs)|pricing\/update|accessories\/(?:add|edit\/[^/]+)|demo-images\/update|campaign-banner\/update|customers\/(?:new|[^/]+\/edit)|quotes\/(?:[^/]+|status\/[^/]+)|payments|staff(?:\/\d+)?|notifications(?:\/[^/]+)?|account\/password|reminders|orders\/(?:create|[^/]+\/(?:edit|quick-update|delete))|supplier-batches\/(?:recalculate|apply-rate|mark-paid)|supplier-tiers\/update|ai-company\/(?:quote-create|config))$/;
   document.addEventListener('submit', async event => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement) || event.defaultPrevented || form.method.toLowerCase() !== 'post') return;
-    const url = new URL(form.action || location.href, location.href);
+    const rawAction = event.submitter?.getAttribute('formaction') || form.getAttribute('action') || location.href;
+    const url = new URL(rawAction, location.href);
     if (url.origin !== location.origin || !savePath.test(url.pathname)) return;
     if (!event.submitter?.formNoValidate && !form.checkValidity()) return;
     event.preventDefault();
@@ -47,11 +102,22 @@ document.addEventListener('DOMContentLoaded', () => {
     if (event.submitter?.name) payload.append(event.submitter.name, event.submitter.value);
     const controls = [...form.elements].filter(el => 'disabled' in el).map(el => [el, el.disabled]);
     const focus = document.activeElement;
+    const focusedRowField = (focus instanceof HTMLElement && focus.getAttribute('form') === form.id)
+      ? focus.getAttribute('name')
+      : null;
     const button = event.submitter, buttonText = button?.innerHTML;
+    const isCompactIconBtn = Boolean(button?.classList.contains('sheet-act-btn'));
+    const chosenQuickBatch = form.id === 'quickAddRowForm' ? form.elements.namedItem('batch_key')?.value : null;
+    const preservedOrderDate = (form.id === 'quickOrderForm' || form.id === 'addOrderForm') ? form.elements.namedItem('order_date')?.value : null;
+    const preservedOrderBatch = (form.id === 'quickOrderForm' || form.id === 'addOrderForm') ? form.elements.namedItem('batch_key')?.value : null;
+    let nextFocus = null;
     form.dataset.saving = '1';
     form.dispatchEvent(new CustomEvent('admin:save-start'));
     controls.forEach(([el]) => { el.disabled = true; });
-    if (button) { button.textContent = 'Đang lưu…'; button.setAttribute('aria-busy', 'true'); }
+    if (button) {
+      button.textContent = isCompactIconBtn ? '…' : 'Đang lưu…';
+      button.setAttribute('aria-busy', 'true');
+    }
     let saved = false, result;
     try {
       const response = await fetch(url, {
@@ -65,9 +131,9 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
       saved = true;
-      if(result.quote_statuses) document.querySelectorAll('[data-quote-status]').forEach(label=>{
-        const status=result.quote_statuses[label.dataset.quoteStatus];
-        if(status){label.textContent=status;label.dataset.status=status;}
+      if (result.quote_statuses) document.querySelectorAll('[data-quote-status]').forEach(label => {
+        const status = result.quote_statuses[label.dataset.quoteStatus];
+        if (status) { label.textContent = status; label.dataset.status = status; }
       });
       if (result.version !== undefined && form.elements.namedItem('version')) form.elements.namedItem('version').value = result.version;
       if (result.form_action) {
@@ -77,14 +143,20 @@ document.addEventListener('DOMContentLoaded', () => {
           if (url.pathname === '/admin/accessories/add' && button) button.dataset.savedLabel = 'Lưu thay đổi';
           if (/^\/admin\/(customers\/new|products\/add)$/.test(location.pathname)) {
             history.replaceState(null, '', action.pathname);
-            document.querySelector('.page-heading h1').textContent = result.phone ? 'Chỉnh hồ sơ khách' : 'Chỉnh sửa sản phẩm';
-            if (button) buttonText && (button.dataset.savedLabel = result.phone ? 'Lưu hồ sơ' : 'Lưu thông tin');
+            const headingEl = document.querySelector('.page-heading h1');
+            if (headingEl) headingEl.textContent = result.phone ? 'Chỉnh hồ sơ khách' : 'Chỉnh sửa sản phẩm';
+            if (button && buttonText) button.dataset.savedLabel = result.phone ? 'Lưu hồ sơ' : 'Lưu thông tin';
           }
         }
       }
       if (result.phone) {
         const phone = form.elements.namedItem('phone');
         if (phone) { phone.value = result.phone; phone.readOnly = true; }
+        const nextOrderLink = document.getElementById('customerDetailNextLink');
+        if (nextOrderLink) {
+          nextOrderLink.href = `/admin/customers/${encodeURIComponent(result.phone)}?new_order=1#addOrderSection`;
+          nextOrderLink.hidden = false;
+        }
       }
       if (result.images) updateSavedProductImages(form, result);
       if (result.data && url.pathname === '/admin/demo-images/update') {
@@ -94,12 +166,128 @@ document.addEventListener('DOMContentLoaded', () => {
         });
       }
       form.querySelectorAll('input[type=file],input[type=password]').forEach(input => { input.value = ''; });
+
+      let customNotice = null;
       try {
-        if (url.pathname === '/admin/pricing/update') {
-          const group=document.querySelector('[data-price-group][aria-pressed="true"]')?.dataset.priceGroup;
-          const scroll={top:window.scrollY,left:window.scrollX,behavior:'instant'};
+        if (url.pathname === '/admin/orders/create') {
+          if (form.id === 'quickAddRowForm' && document.getElementById('supplierSheetSection')) {
+            await refreshSupplierBatchPage();
+            const newBatchSel = document.querySelector('select[form="quickAddRowForm"][name="batch_key"]');
+            if (newBatchSel && chosenQuickBatch && [...newBatchSel.options].some(o => o.value === chosenQuickBatch)) {
+              newBatchSel.value = chosenQuickBatch;
+            }
+            flashSavedRow(result.order_id);
+            document.querySelector('.sheet-quick-add-row')?.scrollIntoView({block: 'nearest', behavior: 'instant'});
+            nextFocus = document.getElementById('quickAddSpec');
+            customNotice = (result.message || 'Đã lưu đơn hàng.') + ' Sẵn sàng nhập dòng tiếp theo.';
+          } else if (form.id === 'quickOrderForm' && document.getElementById('supplierSheetSection')) {
+            const afterSave = button?.value || 'continue';
+            await refreshSupplierBatchPage();
+            flashSavedRow(result.order_id);
+            form.reset();
+            clearFormMockupPreview(form);
+            const dateEl = form.elements.namedItem('order_date');
+            if (dateEl && preservedOrderDate) dateEl.value = preservedOrderDate;
+            const batchEl = form.elements.namedItem('batch_key');
+            if (batchEl && preservedOrderBatch !== null && [...batchEl.options].some(o => o.value === preservedOrderBatch)) {
+              batchEl.value = preservedOrderBatch;
+            }
+            if (afterSave === 'close') {
+              window.closeQuickOrderModal?.();
+            } else {
+              const modalBody = form.querySelector('.modal-body');
+              if (modalBody) modalBody.scrollTop = 0;
+              nextFocus = document.getElementById('qoPhone');
+              customNotice = (result.message || 'Đã lưu đơn hàng.') + ' Sẵn sàng nhập đơn tiếp theo.';
+            }
+          } else if (form.id === 'addOrderForm' && document.getElementById('customerOrdersWrap')) {
+            const scrollPos = {top: window.scrollY, left: window.scrollX, behavior: 'instant'};
+            const doc = await fetchCleanAdminDocument(location.pathname);
+            swapFragmentFromDoc(doc, '#customerOrderKpis');
+            swapFragmentFromDoc(doc, '#customerOrdersWrap');
+            window.lucide?.createIcons();
+            form.reset();
+            clearFormMockupPreview(form);
+            // Clear any quote-prefilled defaults so the composer is clean for the next order
+            ['product_spec', 'sell_unit_price', 'sell_total', 'cost_unit_price', 'notes'].forEach(name => {
+              const el = form.elements.namedItem(name);
+              if (el) el.value = '';
+            });
+            const qtyEl = form.elements.namedItem('quantity');
+            if (qtyEl) qtyEl.value = '50';
+            const extraEl = form.elements.namedItem('cost_extra');
+            if (extraEl) extraEl.value = '0';
+            const dateEl = form.elements.namedItem('order_date');
+            if (dateEl && preservedOrderDate) dateEl.value = preservedOrderDate;
+            const batchEl = form.elements.namedItem('batch_key');
+            if (batchEl && preservedOrderBatch !== null && [...batchEl.options].some(o => o.value === preservedOrderBatch)) {
+              batchEl.value = preservedOrderBatch;
+            }
+            const quoteHidden = form.querySelector('input[name="quote_id"]');
+            if (quoteHidden) quoteHidden.remove();
+            const detailsEl = document.getElementById('addOrderDetails');
+            if (detailsEl) {
+              detailsEl.open = true;
+              const headingEl = document.getElementById('addOrderHeading');
+              if (headingEl && detailsEl.dataset.customerName) {
+                headingEl.textContent = `Ghi đơn hàng mới cho ${detailsEl.dataset.customerName}`;
+              }
+            }
+            if (location.search.includes('from_quote=')) {
+              history.replaceState(null, '', location.pathname + '?new_order=1#addOrderSection');
+            }
+            window.scrollTo(scrollPos);
+            nextFocus = document.getElementById('orderSpec');
+            customNotice = (result.message || 'Đã lưu đơn hàng.') + ' Sẵn sàng nhập đơn tiếp theo.';
+          }
+        } else if (/^\/admin\/orders\/[^/]+\/(?:quick-update|delete)$/.test(url.pathname)) {
+          if (document.getElementById('supplierSheetSection')) {
+            await refreshSupplierBatchPage();
+            if (url.pathname.endsWith('/quick-update') && result.order_id) {
+              flashSavedRow(result.order_id);
+              if (focusedRowField) {
+                nextFocus = document.querySelector(
+                  `[form="rowForm-${CSS.escape(String(result.order_id))}"][name="${CSS.escape(focusedRowField)}"]`
+                );
+              }
+            }
+          } else if (document.getElementById('customerOrdersWrap')) {
+            const scrollPos = {top: window.scrollY, left: window.scrollX, behavior: 'instant'};
+            const doc = await fetchCleanAdminDocument(location.pathname);
+            swapFragmentFromDoc(doc, '#customerOrderKpis');
+            swapFragmentFromDoc(doc, '#customerOrdersWrap');
+            window.lucide?.createIcons();
+            window.scrollTo(scrollPos);
+          }
+        } else if (/^\/admin\/(?:supplier-batches\/(?:recalculate|apply-rate|mark-paid)|supplier-tiers\/update)$/.test(url.pathname)) {
+          if (document.getElementById('supplierSheetSection')) {
+            await refreshSupplierBatchPage({refreshDrawer: url.pathname === '/admin/supplier-tiers/update'});
+          }
+        } else if (/^\/admin\/orders\/[^/]+\/edit$/.test(url.pathname)) {
+          const scrollPos = {top: window.scrollY, left: window.scrollX, behavior: 'instant'};
+          const doc = await fetchCleanAdminDocument(location.pathname + location.search);
+          swapFragmentFromDoc(doc, '#orderEditHeading');
+          swapFragmentFromDoc(doc, '#orderEditMockupWrap');
+          clearFormMockupPreview(form);
+          window.lucide?.createIcons();
+          window.scrollTo(scrollPos);
+        } else if (url.pathname === '/admin/ai-company/quote-create') {
+          const scrollPos = {top: window.scrollY, left: window.scrollX, behavior: 'instant'};
+          const doc = await fetchCleanAdminDocument(location.pathname + location.search);
+          swapFragmentFromDoc(doc, '#aiCompanySideStack');
+          window.lucide?.createIcons();
+          ['customer_name', 'phone', 'email', 'company', 'delivery_address', 'custom_unit_price', 'item_description'].forEach(name => {
+            const el = form.elements.namedItem(name);
+            if (el) el.value = '';
+          });
+          window.scrollTo(scrollPos);
+          nextFocus = document.getElementById('aqName');
+          customNotice = (result.message || 'Đã tạo báo giá.') + ' Sẵn sàng nhập khách tiếp theo.';
+        } else if (url.pathname === '/admin/pricing/update') {
+          const group = document.querySelector('[data-price-group][aria-pressed="true"]')?.dataset.priceGroup;
+          const scroll = {top: window.scrollY, left: window.scrollX, behavior: 'instant'};
           await refreshAdminFragment('#pricingMatrixForm', '/admin/accessories?tab=pricing');
-          if(group) window.choosePriceGroup?.(group);
+          if (group) window.choosePriceGroup?.(group);
           window.scrollTo(scroll);
         } else if (url.pathname.startsWith('/admin/accessories/')) {
           await refreshAdminFragment('#accessoryRows', '/admin/accessories?tab=accessories');
@@ -109,13 +297,12 @@ document.addEventListener('DOMContentLoaded', () => {
           form.reset();
         } else if (/^\/admin\/staff\/\d+$/.test(url.pathname)) {
           const member = form.closest('details');
-          const response = await fetch(location.href, {cache: 'no-store'});
-          const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+          const doc = await fetchCleanAdminDocument(location.pathname + location.search);
           const freshForm = [...doc.forms].find(item => item.getAttribute('action') === url.pathname);
           const summary = freshForm?.closest('details')?.querySelector('summary');
           if (summary && member) member.querySelector('summary').replaceWith(document.importNode(summary, true));
           const toggle = form.querySelector('[value="toggle"]'), freshToggle = freshForm?.querySelector('[value="toggle"]');
-          if(toggle && freshToggle) toggle.textContent = freshToggle.textContent;
+          if (toggle && freshToggle) toggle.textContent = freshToggle.textContent;
         } else if (url.pathname.startsWith('/admin/notifications')) {
           await refreshAdminFragment('#notificationRecipients');
           if (url.pathname === '/admin/notifications') form.reset();
@@ -124,7 +311,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } else if (/^\/admin\/quotes\/[^/]+$/.test(url.pathname) && document.getElementById('reminderStatus')) {
           await refreshAdminFragment('#reminderStatus');
         }
-        window.adminSaveNotice(result.message || 'Đã lưu thành công.');
+        window.adminSaveNotice(customNotice || result.message || 'Đã lưu thành công.');
       } catch {
         result.ui_refreshed = false;
         window.adminSaveNotice(url.pathname === '/admin/pricing/update' ?
@@ -139,7 +326,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (button) { button.innerHTML = button.dataset.savedLabel || buttonText; button.removeAttribute('aria-busy'); }
       delete form.dataset.saving;
       form.dispatchEvent(new CustomEvent(saved ? 'admin:save-success' : 'admin:save-error', {detail: result}));
-      if (focus?.isConnected) focus.focus({preventScroll: true});
+      const targetFocus = (nextFocus && nextFocus.isConnected) ? nextFocus : (focus?.isConnected ? focus : null);
+      if (targetFocus && typeof targetFocus.focus === 'function') targetFocus.focus({preventScroll: true});
     }
   });
 });

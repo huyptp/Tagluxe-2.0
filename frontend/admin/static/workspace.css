@@ -4241,6 +4241,11 @@ body.admin-auth :focus-visible {
   box-shadow: 0 2px 8px rgba(20, 83, 60, 0.35);
 }
 
+.admin-app .sheet-ledger-table tbody tr.sheet-row.is-just-saved td {
+  box-shadow: inset 0 0 0 9999px rgba(16, 185, 129, 0.16);
+  transition: box-shadow 0.45s ease;
+}
+
 .admin-app .sheet-act-btn.is-paid {
   background: rgba(16, 185, 129, 0.22);
   border-color: rgba(16, 185, 129, 0.45);
