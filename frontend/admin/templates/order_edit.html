@@ -21,6 +21,9 @@
       <div class="form-group">
         <label for="editType">Loại sản phẩm</label>
         <select id="editType" name="product_type" class="form-control">
+          {% if order.product_type not in product_types %}
+          <option value="{{ order.product_type }}" selected disabled>{{ product_type_label(order.product_type) }}</option>
+          {% endif %}
           {% for key, label in product_types.items() %}
           <option value="{{ key }}" {% if key == order.product_type %}selected{% endif %}>{{ label }}</option>
           {% endfor %}
@@ -52,11 +55,11 @@
       </div>
       <div class="form-group">
         <label for="editSellUnit">Đơn giá bán (đ/cái)</label>
-        <input id="editSellUnit" name="sell_unit_price" type="number" min="0" step="100" value="{{ order.sell_unit_price }}" class="form-control" data-calc-sell-unit>
+        <input id="editSellUnit" name="sell_unit_price" type="number" min="0" step="1" value="{{ order.sell_unit_price }}" class="form-control" data-calc-sell-unit>
       </div>
       <div class="form-group">
         <label for="editSellTotal">Tổng giá bán (đ)</label>
-        <input id="editSellTotal" name="sell_total" type="number" min="0" step="500" value="{{ order.sell_total }}" class="form-control" data-calc-sell-total>
+        <input id="editSellTotal" name="sell_total" type="number" min="0" step="1" value="{{ order.sell_total }}" class="form-control" data-calc-sell-total>
       </div>
       <div class="form-group">
         <label for="editStatus">Trạng thái sản xuất</label>
@@ -78,7 +81,7 @@
       </div>
       <div class="form-group">
         <label for="editCostUnit">Đơn giá nhập NCC (đ/cái)</label>
-        <input id="editCostUnit" name="cost_unit_price" type="number" min="0" step="100" value="{{ order.cost_unit_price }}" class="form-control">
+        <input id="editCostUnit" name="cost_unit_price" type="number" min="0" step="1" value="{{ order.cost_unit_price }}" class="form-control">
       </div>
       <div class="form-group">
         <label for="editVatStatus">Xuất VAT</label>

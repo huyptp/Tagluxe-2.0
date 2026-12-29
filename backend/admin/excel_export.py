@@ -2,7 +2,7 @@
 import io
 import zipfile
 from xml.sax.saxutils import escape as xml_escape
-from backend.admin.order_services import PRODUCT_TYPES, batch_label
+from backend.admin.order_services import PRODUCT_TYPES, batch_label, product_type_label
 from backend.time_utils import vietnam_now
 
 
@@ -263,7 +263,7 @@ def generate_supplier_settlement_xlsx(orders, period_title: str, site_origin: st
             return ''
         return url if url.startswith('http') else f'{origin}{url}'
 
-    # --- Sheet 1: Đối soát nhà cung cấp (khớp bảng kê: Tên gợi nhớ, SL, Note, Giá, Tổng, Tuần, Xuất VAT, Tiền VAT + Phí) ---
+    # --- Sheet 1: Đối soát nhà cung cấp (khớp bảng kê: Tên gợi nhớ, Loại SP, SL, Note, Giá, Tổng, Tuần, Xuất VAT, Tiền VAT + Phí) ---
     from backend.admin.order_services import batch_week_tag
     s1_rows = [
         {'height': 30, 'cells': [{'v': f'TAGLUXE · BẢNG ĐỐI SOÁT TIỀN NHẬP NHÀ CUNG CẤP ({period_title})', 's': STYLE_TITLE}]},
@@ -273,7 +273,7 @@ def generate_supplier_settlement_xlsx(orders, period_title: str, site_origin: st
             'height': 28,
             'cells': [
                 {'v': h, 's': STYLE_HEADER} for h in (
-                    'STT', 'Tên gợi nhớ', 'Số lượng', 'Note', 'Giá', 'Tổng',
+                    'STT', 'Tên gợi nhớ', 'Loại SP', 'Số lượng', 'Note', 'Giá', 'Tổng',
                     'Tuần', 'Xuất VAT', 'Tiền VAT + Phí', 'Tổng phải trả NCC',
                     'TT NCC', 'Khách hàng', 'Link ảnh mockup'
                 )
@@ -289,14 +289,15 @@ def generate_supplier_settlement_xlsx(orders, period_title: str, site_origin: st
             'cells': [
                 {'v': idx, 's': st_num},
                 {'v': o.display_label, 's': st_txt},
+                {'v': product_type_label(o.product_type), 's': st_txt},
                 {'v': int(o.quantity or 0), 's': st_num},
                 {'v': o.notes or '', 's': st_txt},
                 {'v': int(o.cost_unit_price or 0), 's': st_cur},
-                {'f': f'C{r}*E{r}', 's': st_cur},
+                {'f': f'D{r}*F{r}', 's': st_cur},
                 {'v': batch_week_tag(o.batch_key), 's': st_txt},
                 {'v': o.vat_status or '', 's': st_txt},
                 {'v': int(o.cost_extra or 0), 's': st_cur},
-                {'f': f'F{r}+I{r}', 's': st_cur},
+                {'f': f'G{r}+J{r}', 's': st_cur},
                 {'v': 'Đã TT' if o.supplier_paid else 'Chưa TT', 's': st_txt},
                 {'v': o.customer_name, 's': st_txt},
                 {'v': full_mockup(o), 's': STYLE_LINK if o.mockup_url else st_txt},
@@ -310,14 +311,15 @@ def generate_supplier_settlement_xlsx(orders, period_title: str, site_origin: st
             'cells': [
                 {'v': '', 's': STYLE_TOTAL_LABEL},
                 {'v': f'TỔNG CỘNG ({len(active_orders)} đơn)', 's': STYLE_TOTAL_LABEL},
-                {'f': f'SUM(C{start_row}:C{end_row})', 's': STYLE_TOTAL_NUM},
+                {'v': '', 's': STYLE_TOTAL_LABEL},
+                {'f': f'SUM(D{start_row}:D{end_row})', 's': STYLE_TOTAL_NUM},
                 {'v': '', 's': STYLE_TOTAL_LABEL},
                 {'v': '', 's': STYLE_TOTAL_LABEL},
-                {'f': f'SUM(F{start_row}:F{end_row})', 's': STYLE_TOTAL_CURRENCY},
+                {'f': f'SUM(G{start_row}:G{end_row})', 's': STYLE_TOTAL_CURRENCY},
                 {'v': '', 's': STYLE_TOTAL_LABEL},
                 {'v': '', 's': STYLE_TOTAL_LABEL},
-                {'f': f'SUM(I{start_row}:I{end_row})', 's': STYLE_TOTAL_CURRENCY},
                 {'f': f'SUM(J{start_row}:J{end_row})', 's': STYLE_TOTAL_CURRENCY},
+                {'f': f'SUM(K{start_row}:K{end_row})', 's': STYLE_TOTAL_CURRENCY},
                 {'v': '', 's': STYLE_TOTAL_LABEL},
                 {'v': '', 's': STYLE_TOTAL_LABEL},
                 {'v': '', 's': STYLE_TOTAL_LABEL},
@@ -327,9 +329,9 @@ def generate_supplier_settlement_xlsx(orders, period_title: str, site_origin: st
     sheets = [{
         'name': 'Doi_soat_NCC',
         'rows': s1_rows,
-        'widths': [6, 32, 11, 22, 14, 16, 12, 13, 16, 18, 12, 22, 32],
+        'widths': [6, 30, 18, 11, 22, 14, 16, 12, 13, 16, 18, 12, 22, 32],
         'freeze_row': 4,
-        'merges': ['A1:M1', 'A2:M2'],
+        'merges': ['A1:N1', 'A2:N2'],
     }]
 
     if mode == 'full':
@@ -352,7 +354,7 @@ def generate_supplier_settlement_xlsx(orders, period_title: str, site_origin: st
         for idx, o in enumerate(active_orders, start=1):
             r = start_row + idx - 1
             st_txt, st_num, st_cur = _cluster_styles_for(o.batch_key)
-            desc = PRODUCT_TYPES.get(o.product_type, o.product_type)
+            desc = product_type_label(o.product_type)
             if o.product_spec:
                 desc = f'{desc} · {o.product_spec}'
             s2_rows.append({
@@ -436,7 +438,7 @@ def generate_supplier_settlement_xlsx(orders, period_title: str, site_origin: st
         st_txt, st_num, st_cur = _cluster_styles_for(bkey)
         row_cells = [
             {'v': batch_label(bkey), 's': st_txt},
-            {'v': PRODUCT_TYPES.get(ptype, ptype), 's': st_txt},
+            {'v': product_type_label(ptype), 's': st_txt},
             {'v': g['count'], 's': st_num},
             {'v': g['qty'], 's': st_num},
             {'v': g['cost'], 's': st_cur},

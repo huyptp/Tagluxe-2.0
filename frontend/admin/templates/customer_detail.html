@@ -80,11 +80,23 @@
       <input type="hidden" name="return_to" value="{{ url_for('admin.admin_customer_detail', phone=customer.phone, new_order='1') }}#addOrderSection">
       {% if prefill_order %}<input type="hidden" name="quote_id" value="{{ prefill_order.quote_id }}">{% endif %}
 
+      <div class="form-group" style="margin-bottom:12px">
+        <label>Chọn nhanh loại sản phẩm (tách riêng từng loại để tính giá nhập mỗi đợt)</label>
+        {% set sel_pt = prefill_order.product_type if (prefill_order and prefill_order.product_type in product_types) else 'lanyard' %}
+        <div class="sheet-type-btn-group" role="group" aria-label="Phân loại sản phẩm đơn hàng">
+          {% for key, label in product_types.items() %}
+          <button type="button" class="sheet-type-btn" data-type-choice="{{ key }}" aria-pressed="{{ 'true' if key == sel_pt else 'false' }}" onclick="const s=document.getElementById('orderProductType');if(s){s.value='{{ key }}';s.dispatchEvent(new Event('change',{bubbles:true}));}this.closest('.sheet-type-btn-group').querySelectorAll('.sheet-type-btn').forEach(b=>b.setAttribute('aria-pressed',String(b===this)));">
+            <i class="sheet-type-dot" aria-hidden="true"></i>
+            <span>{{ label }}</span>
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+
       <div class="order-composer-grid">
         <div class="form-group">
           <label for="orderProductType">Loại sản phẩm</label>
-          <select id="orderProductType" name="product_type" class="form-control">
-            {% set sel_pt = prefill_order.product_type if prefill_order else 'lanyard' %}
+          <select id="orderProductType" name="product_type" class="form-control" onchange="this.closest('form').querySelectorAll('[data-type-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.typeChoice===this.value)));">
             {% for key, label in product_types.items() %}
             <option value="{{ key }}" {% if key == sel_pt %}selected{% endif %}>{{ label }}</option>
             {% endfor %}
@@ -135,7 +147,7 @@
       <div class="order-composer-grid">
         <div class="form-group">
           <label for="orderCostUnit">Đơn giá nhập tay (tùy chọn)</label>
-          <input id="orderCostUnit" name="cost_unit_price" type="number" min="0" step="100" class="form-control" placeholder="Để trống = tự tính theo tổng SL cụm">
+          <input id="orderCostUnit" name="cost_unit_price" type="number" min="0" step="1" class="form-control" placeholder="Để trống = tự tính theo tổng SL cụm">
           <small class="muted">Để trống để hệ thống tự áp bảng giá nhập theo tổng SL trong cụm tuần.</small>
         </div>
         <div class="form-group">

@@ -33,16 +33,35 @@
 {% endmacro %}
 
 {% macro render_sheet_cluster_subtotal(bkey, slot, c_orders, c_qty, c_sub, c_extra, c_total, c_unpaid) %}
+{% set type_items = cluster_type_summary.get(bkey, []) %}
 <tr class="sheet-subtotal-row sheet-c{{ slot }}">
-  <td>
+  <td colspan="2">
     <div class="sheet-sub-title">
       <span class="sheet-cluster-dot" aria-hidden="true"></span>
-      <strong>Tổng tuần {{ batch_week_tag(bkey) }}</strong>
+      <strong>Tổng đợt {{ batch_week_tag(bkey) }}</strong>
       <span class="sheet-sub-meta">({{ c_orders }} đơn{% if c_orders > 0 %}{% if c_unpaid > 0 %} · {{ c_unpaid }} chưa TT{% else %} · ✓ Đã TT{% endif %}{% endif %})</span>
     </div>
+    {% if type_items %}
+    <div class="sheet-sub-types" aria-label="Tổng SL và bậc giá nhập tính riêng cho từng loại sản phẩm trong đợt">
+      {% for pt in type_items %}
+      <span class="sheet-type-pill" data-ptype="{{ pt.type }}" title="Đợt {{ batch_week_tag(bkey) }} · {{ pt.full_label }}: {{ pt.count }} đơn · tổng {{ '{:,.0f}'.format(pt.qty) }} SL → tra bảng giá {{ pt.full_label }}">
+        <i class="sheet-type-dot" aria-hidden="true"></i>
+        <span>{{ pt.label }}: <strong>{{ '{:,.0f}'.format(pt.qty) }}</strong> SL</span>
+        {% if pt.tier_price > 0 %}
+        <span class="sheet-type-rate">→ {{ '{:,.0f}'.format(pt.tier_price) }} đ/cái</span>
+        {% else %}
+        <span class="sheet-type-rate">· giá tay</span>
+        {% endif %}
+      </span>
+      {% endfor %}
+    </div>
+    {% endif %}
   </td>
-  <td class="num-col"><strong>{{ '{:,.0f}'.format(c_qty) }}</strong></td>
-  <td class="sheet-sub-note">Gom SL cụm để tính bậc giá nhập</td>
+  <td class="num-col" title="Tổng SL cộng gộp mọi loại chỉ để tham khảo — giá nhập được dò riêng theo SL từng loại SP bên trái">
+    <span class="sheet-sub-mixed-qty">{{ '{:,.0f}'.format(c_qty) }}</span>
+    <span class="sheet-sub-mixed-label">tổng SL</span>
+  </td>
+  <td class="sheet-sub-note">Dò giá nhập riêng từng loại (Dây / Thẻ / Vỏ)</td>
   <td class="num-col sheet-sub-note">Tiền hàng:</td>
   <td class="num-col sheet-total-col"><strong>{{ '{:,.0f}'.format(c_sub) }} đ</strong></td>
   <td class="center-col"><span class="sheet-week-chip sheet-c{{ slot }}">{{ batch_week_tag(bkey) }}</span></td>
@@ -52,7 +71,7 @@
     <div class="sheet-sub-payable">= {{ '{:,.0f}'.format(c_total) }} đ</div>
   </td>
   <td class="right-col">
-    <a class="sheet-mini-export" href="{{ url_for('admin.admin_supplier_export_excel', month=year_month, batch=bkey, mode='supplier') }}" title="Xuất Excel riêng tuần {{ batch_week_tag(bkey) }}">
+    <a class="sheet-mini-export" href="{{ url_for('admin.admin_supplier_export_excel', month=year_month, batch=bkey, mode='supplier') }}" title="Xuất Excel riêng đợt {{ batch_week_tag(bkey) }}">
       <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
       <span>Excel C{{ slot }}</span>
     </a>
@@ -361,14 +380,14 @@
 
 <!-- ========================================================================
      2. SPREADSHEET-STYLE CONTINUOUS COLOR-CODED IMPORT LIST
-     (Tên gợi nhớ | Số lượng | Note | Giá | Tổng | Tuần | Xuất VAT | Tiền VAT + Phí)
+     (Tên gợi nhớ | Loại SP | Số lượng | Note | Giá | Tổng | Tuần | Xuất VAT | Tiền VAT + Phí)
      ======================================================================== -->
 <section id="supplierSheetSection" class="admin-card sheet-ledger-card" style="margin-bottom:20px">
   <div class="sheet-card-header">
     <div>
       <div class="eyebrow">BẢNG KÊ NHẬP HÀNG DẠNG LIST · {{ month_label|upper }}</div>
       <h2>Danh sách nhập hàng {{ period_title }}</h2>
-      <p class="muted">Sửa trực tiếp từng ô rồi nhấn <strong>Enter</strong> hoặc nút <strong>✓</strong> để lưu. Cùng 1 cụm tuần tô chung 1 màu nền để dò liên tục cả tháng.</p>
+      <p class="muted">Chọn <strong>Loại SP</strong> cho từng dòng — hệ thống tự gom tổng SL theo từng loại sản phẩm trong cùng cụm tuần để tính đúng bậc giá nhập. Nhấn <strong>Enter</strong> hoặc nút <strong>✓</strong> để lưu tại chỗ.</p>
     </div>
 
     <!-- Clickable 4-cluster color legend pills -->
@@ -419,7 +438,7 @@
       {% endif %}
       <button type="button" class="btn btn-secondary btn-sm" onclick="const d=document.getElementById('costingToolsDrawer');d.open=!d.open;if(d.open)d.scrollIntoView({behavior:'smooth'});">
         <i data-lucide="sliders-horizontal" aria-hidden="true"></i>
-        <span>Tính giá &amp; Bảng bậc</span>
+        <span>Bảng giá nhập (Dây / Thẻ / Vỏ)</span>
       </button>
     </div>
   </form>
@@ -456,19 +475,20 @@
     <option value="Đã xuất HĐ">
   </datalist>
 
-  <div class="table-scroll sheet-scroll-wrap">
+  <div class="table-scroll sheet-scroll-wrap" tabindex="0" role="region" aria-label="Bảng kê nhập hàng {{ period_title }}">
     <table class="sheet-ledger-table">
       <thead>
         <tr>
-          <th style="min-width:198px">Tên gợi nhớ</th>
-          <th style="width:64px;text-align:center">Số lượng</th>
-          <th style="min-width:120px">Note</th>
-          <th style="width:92px;text-align:right">Giá</th>
-          <th class="sheet-total-head" style="width:102px;text-align:right">Tổng</th>
-          <th style="width:90px;text-align:center">Tuần</th>
-          <th style="width:104px;text-align:center">Xuất VAT</th>
-          <th style="width:98px;text-align:right">Tiền VAT + Phí</th>
-          <th style="width:116px;text-align:right">Thao tác</th>
+          <th style="min-width:185px">Tên gợi nhớ</th>
+          <th style="width:108px">Loại SP</th>
+          <th style="width:66px;text-align:center">Số lượng</th>
+          <th style="min-width:110px">Note</th>
+          <th style="width:104px;text-align:right">Giá</th>
+          <th class="sheet-total-head" style="width:118px;text-align:right">Tổng</th>
+          <th style="width:88px;text-align:center">Tuần</th>
+          <th style="width:96px;text-align:center">Xuất VAT</th>
+          <th style="width:96px;text-align:right">Tiền VAT + Phí</th>
+          <th style="width:114px;text-align:right">Thao tác</th>
         </tr>
       </thead>
       <tbody>
@@ -501,7 +521,13 @@
 
         <tr {% if is_cluster_start %}id="cluster-{{ o.batch_key }}"{% endif %}
             class="sheet-row sheet-c{{ slot }} {% if is_cluster_start %}is-cluster-first{% endif %} {% if o.order_status == 'Đã hủy' %}is-cancelled-row{% endif %}"
-            data-sheet-row="{{ o.id }}">
+            data-sheet-row="{{ o.id }}"
+            data-orig-ptype="{{ o.product_type }}"
+            data-orig-batch="{{ o.batch_key }}"
+            data-orig-qty="{{ o.quantity }}"
+            data-orig-price="{{ o.cost_unit_price }}"
+            data-manual-cost="{{ '1' if o.manual_cost_override else '0' }}"
+            data-cancelled="{{ '1' if o.order_status == 'Đã hủy' else '0' }}">
           <!-- 1. Tên gợi nhớ + Mockup / Customer micro-links -->
           <td class="sheet-name-cell">
             <div class="sheet-name-wrap">
@@ -519,32 +545,45 @@
             </div>
           </td>
 
-          <!-- 2. Số lượng -->
+          <!-- 2. Loại SP -->
+          <td>
+            <select form="rowForm-{{ o.id }}" name="product_type" class="sheet-cell-select sheet-type-select" data-sheet-type data-ptype="{{ o.product_type }}" title="Phân loại: {{ product_type_label(o.product_type) }} (chỉ tách lẻ Dây / Thẻ / Vỏ — đổi loại rồi bấm ✓ để tính lại giá tuần)" aria-label="Loại sản phẩm đơn {{ o.id }}">
+              {% if o.product_type not in product_types %}
+              <option value="{{ o.product_type }}" selected disabled>{{ product_type_label(o.product_type, short=True) }}</option>
+              {% endif %}
+              {% for key, full_label in product_types.items() %}
+              <option value="{{ key }}" {% if key == o.product_type %}selected{% endif %}>{{ product_type_short.get(key, full_label) }}</option>
+              {% endfor %}
+            </select>
+          </td>
+
+          <!-- 3. Số lượng -->
           <td class="num-col">
             <input form="rowForm-{{ o.id }}" name="quantity" type="number" min="1" value="{{ o.quantity }}" class="sheet-cell-input sheet-num-input" data-sheet-qty aria-label="Số lượng">
           </td>
 
-          <!-- 3. Note -->
+          <!-- 4. Note -->
           <td>
             <input form="rowForm-{{ o.id }}" name="notes" value="{{ o.notes }}" class="sheet-cell-input" placeholder="—" aria-label="Ghi chú">
           </td>
 
-          <!-- 4. Giá (Đơn giá nhập) -->
+          <!-- 5. Giá (Đơn giá nhập) -->
           <td class="num-col">
-            <div class="sheet-price-wrap">
-              <input form="rowForm-{{ o.id }}" name="cost_unit_price" type="number" min="0" step="100" value="{{ o.cost_unit_price }}" class="sheet-cell-input sheet-num-input" data-sheet-price title="{{ 'Giá nhập sửa tay (xóa trống rồi lưu để về tự động theo SL cụm)' if o.manual_cost_override else 'Giá nhập tự động theo bậc SL cụm' }}" aria-label="Đơn giá nhập">
-              {% if o.manual_cost_override %}<span class="sheet-manual-dot" title="Giá nhập chỉnh tay">•</span>{% endif %}
+            <div class="sheet-price-wrap {% if o.manual_cost_override %}is-manual{% endif %}">
+              {% if o.manual_cost_override %}<span class="sheet-manual-badge" title="Đơn giá khóa tay — xóa trống ô Giá rồi bấm ✓ để về tự tính theo tổng SL tuần">Tay</span>{% endif %}
+              <input form="rowForm-{{ o.id }}" name="cost_unit_price" type="number" min="0" step="1" value="{{ o.cost_unit_price }}" class="sheet-cell-input sheet-num-input" data-sheet-price title="{{ 'Giá nhập sửa tay (xóa trống rồi lưu để về tự động theo tổng SL tuần)' if o.manual_cost_override else ('Nhóm này nhập đơn giá tay' if o.product_type not in tier_categories else 'Giá nhập tự động theo tổng SL tuần của ' ~ product_type_label(o.product_type)) }}" aria-label="Đơn giá nhập">
             </div>
           </td>
 
-          <!-- 5. Tổng (SL × Giá) -->
+          <!-- 6. Tổng (SL × Giá) -->
           <td class="num-col sheet-total-col">
             <strong data-sheet-subtotal>{{ '{:,.0f}'.format(o.cost_subtotal) }} đ</strong>
+            <small class="sheet-tier-hint" data-sheet-tier-hint></small>
           </td>
 
-          <!-- 6. Tuần (1-8/12, 9-16/12, ...) -->
+          <!-- 7. Tuần (1-8/12, 9-16/12, ...) -->
           <td class="center-col">
-            <select form="rowForm-{{ o.id }}" name="batch_key" class="sheet-cell-select {% if is_cluster_start %}is-lead-week{% endif %}" title="Đổi cụm tuần tính giá nhập" aria-label="Cụm tuần">
+            <select form="rowForm-{{ o.id }}" name="batch_key" class="sheet-cell-select {% if is_cluster_start %}is-lead-week{% endif %}" data-sheet-batch title="Đổi cụm tuần tính giá nhập" aria-label="Cụm tuần">
               {% set found = namespace(val=false) %}
               {% for opt in batch_options %}
                 {% if opt.key == o.batch_key %}{% set found.val = true %}{% endif %}
@@ -556,17 +595,17 @@
             </select>
           </td>
 
-          <!-- 7. Xuất VAT -->
+          <!-- 8. Xuất VAT -->
           <td class="center-col">
             <input form="rowForm-{{ o.id }}" name="vat_status" list="vatPresetList" value="{{ o.vat_status or '' }}" class="sheet-cell-input sheet-vat-input" placeholder="—" data-sheet-vat aria-label="Xuất VAT">
           </td>
 
-          <!-- 8. Tiền VAT + Phí -->
+          <!-- 9. Tiền VAT + Phí -->
           <td class="num-col">
-            <input form="rowForm-{{ o.id }}" name="cost_extra" type="number" min="0" step="500" value="{{ o.cost_extra }}" class="sheet-cell-input sheet-num-input" data-sheet-extra aria-label="Tiền VAT và phí">
+            <input form="rowForm-{{ o.id }}" name="cost_extra" type="number" min="0" step="1" value="{{ o.cost_extra }}" class="sheet-cell-input sheet-num-input" data-sheet-extra aria-label="Tiền VAT và phí">
           </td>
 
-          <!-- 9. Thao tác nhanh -->
+          <!-- 10. Thao tác nhanh -->
           <td class="right-col">
             <div class="sheet-row-actions">
               <button type="submit" form="rowForm-{{ o.id }}" class="sheet-act-btn is-save" title="Lưu thay đổi dòng này" aria-label="Lưu dòng">
@@ -592,16 +631,47 @@
           {% endif %}
         {% else %}
         <tr>
-          <td colspan="9" class="sheet-empty-row">
+          <td colspan="10" class="sheet-empty-row">
             Chưa có dòng nhập hàng nào trong <strong>{{ period_title }}</strong> — nhập ngay ở dòng thêm nhanh phía dưới hoặc bấm <strong>Ghi đơn + Mockup</strong> ở góc trên.
           </td>
         </tr>
         {% endfor %}
 
+        <!-- 1-TAP CATEGORY PICKER BAR + LIVE PER-CATEGORY WEEKLY PRICE FORMULA -->
+        {% set default_new_type = filters.product_type if filters.product_type in product_types else 'lanyard' %}
+        <tr class="sheet-quick-type-bar">
+          <td colspan="10">
+            <div class="sheet-type-picker-bar">
+              <span class="sheet-picker-label">Phân loại dòng mới:</span>
+              <div class="sheet-type-btn-group" id="quickAddTypeButtons" role="group" aria-label="Chọn nhanh loại sản phẩm khi nhập đơn">
+                {% for key, full_label in product_types.items() %}
+                <button type="button"
+                        class="sheet-type-btn"
+                        data-quick-type-btn="{{ key }}"
+                        data-type-choice="{{ key }}"
+                        aria-pressed="{{ 'true' if key == default_new_type else 'false' }}"
+                        title="{{ full_label }}">
+                  <i class="sheet-type-dot" aria-hidden="true"></i>
+                  <span>{{ product_type_short.get(key, full_label) }}</span>
+                </button>
+                {% endfor %}
+              </div>
+              <span id="quickAddTierSummary" class="sheet-picker-live-rule" aria-live="polite"></span>
+            </div>
+          </td>
+        </tr>
+
         <!-- INLINE QUICK-ADD SPREADSHEET ROW -->
         <tr class="sheet-quick-add-row" data-sheet-row="new">
           <td>
             <input id="quickAddSpec" form="quickAddRowForm" name="product_spec" required class="sheet-cell-input sheet-name-input" maxlength="255" placeholder="+ Nhập tên gợi nhớ mới (VD: 2cm dây toàn trung)…" aria-label="Tên gợi nhớ mới">
+          </td>
+          <td>
+            <select id="quickAddType" form="quickAddRowForm" name="product_type" class="sheet-cell-select sheet-type-select" data-sheet-type data-ptype="{{ default_new_type }}" data-user-picked="{{ '1' if filters.product_type else '0' }}" title="Chọn loại sản phẩm (Dây đeo / Thẻ nhựa / Vỏ thẻ) để tự tính đúng bậc giá đợt" aria-label="Loại sản phẩm mới">
+              {% for key, full_label in product_types.items() %}
+              <option value="{{ key }}" {% if key == default_new_type %}selected{% endif %}>{{ product_type_short.get(key, full_label) }}</option>
+              {% endfor %}
+            </select>
           </td>
           <td class="num-col">
             <input form="quickAddRowForm" name="quantity" type="number" min="1" value="20" required class="sheet-cell-input sheet-num-input" data-sheet-qty aria-label="Số lượng mới">
@@ -610,14 +680,15 @@
             <input form="quickAddRowForm" name="notes" class="sheet-cell-input" placeholder="móc đt, khóa phụ…" aria-label="Ghi chú mới">
           </td>
           <td class="num-col">
-            <input form="quickAddRowForm" name="cost_unit_price" type="number" min="0" step="100" class="sheet-cell-input sheet-num-input" placeholder="Tự tính" data-sheet-price aria-label="Đơn giá nhập mới">
+            <input form="quickAddRowForm" name="cost_unit_price" type="number" min="0" step="1" class="sheet-cell-input sheet-num-input" placeholder="Tự tính" data-sheet-price aria-label="Đơn giá nhập mới">
           </td>
           <td class="num-col sheet-total-col">
             <strong data-sheet-subtotal>Tự tính</strong>
+            <small class="sheet-tier-hint" data-sheet-tier-hint></small>
           </td>
           <td class="center-col">
             {% set default_new_batch = selected_batch if selected_batch != 'all' else (default_batch if default_batch.startswith(year_month) else batch_tabs[0].key) %}
-            <select form="quickAddRowForm" name="batch_key" class="sheet-cell-select" aria-label="Tuần mới">
+            <select form="quickAddRowForm" name="batch_key" class="sheet-cell-select" data-sheet-batch aria-label="Tuần mới">
               {% for b in batch_tabs %}
               <option value="{{ b.key }}" {% if b.key == default_new_batch %}selected{% endif %}>{{ batch_week_tag(b.key) }}</option>
               {% endfor %}
@@ -627,7 +698,7 @@
             <input form="quickAddRowForm" name="vat_status" list="vatPresetList" class="sheet-cell-input sheet-vat-input" placeholder="—" data-sheet-vat aria-label="Xuất VAT mới">
           </td>
           <td class="num-col">
-            <input form="quickAddRowForm" name="cost_extra" type="number" min="0" step="500" value="0" class="sheet-cell-input sheet-num-input" data-sheet-extra aria-label="Tiền VAT và phí mới">
+            <input form="quickAddRowForm" name="cost_extra" type="number" min="0" step="1" value="0" class="sheet-cell-input sheet-num-input" data-sheet-extra aria-label="Tiền VAT và phí mới">
           </td>
           <td class="right-col">
             <button type="submit" form="quickAddRowForm" class="btn btn-primary btn-sm sheet-add-btn">+ Thêm</button>
@@ -637,7 +708,7 @@
       {% if orders %}
       <tfoot>
         <tr class="ledger-grand-total">
-          <td>
+          <td colspan="2">
             <strong>TỔNG {{ period_title|upper }}</strong>
             <span class="ledger-grand-meta"> · {{ metrics.total_orders }} đơn</span>
           </td>
@@ -668,7 +739,7 @@
   <summary class="order-composer-summary" style="padding:2px 0">
     <span>
       <i data-lucide="sliders-horizontal" style="width:16px;height:16px;vertical-align:-3px;margin-right:6px" aria-hidden="true"></i>
-      <strong>Công cụ tính giá cụm tuần, chốt thanh toán NCC &amp; cài đặt bảng giá xưởng</strong>
+      <strong>Bảng giá nhập xưởng (Dây đeo · Thẻ PVC · Vỏ thẻ) &amp; công cụ tính giá cụm tuần</strong>
     </span>
     <span class="badge badge-neutral">Bấm mở / thu gọn</span>
   </summary>
@@ -681,7 +752,7 @@
         <input type="hidden" name="batch_key" value="{{ selected_batch }}">
         <input type="hidden" name="month" value="{{ year_month }}">
         <input type="hidden" name="return_to" value="{{ request.full_path }}">
-        <div class="batch-control-title">1. Tự động tính lại giá nhập theo tổng SL từng cụm</div>
+        <div class="batch-control-title">1. Tự động tính lại giá nhập theo tổng SL từng loại trong tuần</div>
         <div class="batch-control-row">
           <label class="team-checkbox" style="font-size:12.5px">
             <input type="checkbox" name="include_manual" value="1"> Tính lại cả đơn đã chỉnh tay
@@ -714,7 +785,7 @@
             {% endfor %}
             <option value="all">Tất cả SP</option>
           </select>
-          <input name="unit_price" type="number" min="0" step="100" required class="form-control" placeholder="Giá nhập (đ)" style="max-width:120px">
+          <input name="unit_price" type="number" min="0" step="1" required class="form-control" placeholder="Giá nhập (đ)" style="max-width:120px">
           <button type="submit" class="btn btn-primary btn-sm">Áp cụm</button>
         </div>
       </form>
@@ -733,7 +804,9 @@
       </form>
     </div>
 
-    <p class="muted" style="margin:0 0 14px">Cấu hình bảng bậc giá nhập xưởng mặc định (khi thêm dòng mà để trống ô Giá, hệ thống cộng tổng SL cùng nhóm trong cụm tuần để tra bậc giá dưới đây):</p>
+    <p class="muted" style="margin:0 0 14px">
+      <strong>Quy tắc tính giá nhập tự động (KHÔNG tính giá bộ):</strong> Phân loại riêng từng món <strong>Dây đeo thẻ</strong>, <strong>Thẻ nhựa PVC</strong>, <strong>Vỏ đựng thẻ</strong> — hệ thống cộng tổng SL cùng 1 loại sản phẩm trong cụm tuần rồi dò bảng dưới đây. Bấm <strong>Lưu &amp; tính lại</strong> sẽ tự động cập nhật ngay các đơn cùng nhóm.
+    </p>
     <div class="tier-config-grid">
       {% for cat in tier_categories %}
       <form method="POST" action="{{ url_for('admin.admin_supplier_tiers_update') }}" class="tier-config-card">
@@ -754,15 +827,19 @@
               <tr>
                 <td><input name="min_qty[]" type="number" min="1" value="{{ t.min_qty }}" class="form-control" required></td>
                 <td><input name="max_qty[]" type="number" min="1" value="{{ t.max_qty }}" class="form-control" required></td>
-                <td><input name="unit_price[]" type="number" min="0" step="100" value="{{ t.unit_price }}" class="form-control" required></td>
+                <td><input name="unit_price[]" type="number" min="0" step="1" value="{{ t.unit_price }}" class="form-control" required></td>
                 <td><button type="button" class="btn btn-danger btn-sm" onclick="this.closest('tr').remove()" aria-label="Xóa bậc">×</button></td>
               </tr>
               {% endfor %}
             </tbody>
           </table>
         </div>
-        <div style="margin-top:12px;text-align:right">
-          <button type="submit" class="btn btn-primary btn-sm">Lưu bảng giá {{ product_types[cat] }}</button>
+        <div class="tier-card-footer">
+          <label class="team-checkbox" style="font-size:11.5px;margin:0">
+            <input type="checkbox" name="apply_to_manual" value="1">
+            <span>Áp luôn đơn giá tay</span>
+          </label>
+          <button type="submit" class="btn btn-primary btn-sm">Lưu &amp; tính lại {{ product_type_short[cat] }}</button>
         </div>
       </form>
       {% endfor %}
@@ -794,6 +871,18 @@
           <div class="form-group">
             <label for="qoName">Tên khách hàng <span class="required-mark">*</span></label>
             <input id="qoName" name="customer_name" class="form-control" required placeholder="Tên khách hoặc công ty">
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:12px">
+          <label>Chọn nhanh loại sản phẩm (tính riêng từng loại theo SL mỗi đợt)</label>
+          <div class="sheet-type-btn-group" id="qoTypeButtons" role="group" aria-label="Chọn loại sản phẩm đơn hàng">
+            {% for key, label in product_types.items() %}
+            <button type="button" class="sheet-type-btn" data-modal-type-btn="{{ key }}" data-type-choice="{{ key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
+              <i class="sheet-type-dot" aria-hidden="true"></i>
+              <span>{{ product_type_short.get(key, label) }}</span>
+            </button>
+            {% endfor %}
           </div>
         </div>
 
@@ -846,7 +935,8 @@
         <div class="order-composer-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
           <div class="form-group">
             <label for="qoCostUnit">Giá nhập tay (tùy chọn)</label>
-            <input id="qoCostUnit" name="cost_unit_price" type="number" min="0" step="100" class="form-control" placeholder="Trống = tự tính">
+            <input id="qoCostUnit" name="cost_unit_price" type="number" min="0" step="1" class="form-control" placeholder="Trống = tự tính">
+            <small id="qoCostHint" class="sheet-modal-cost-hint" aria-live="polite"></small>
           </div>
           <div class="form-group">
             <label for="qoVat">Xuất VAT</label>
@@ -854,7 +944,7 @@
           </div>
           <div class="form-group">
             <label for="qoCostExtra">Tiền VAT + Phí (đ)</label>
-            <input id="qoCostExtra" name="cost_extra" type="number" min="0" step="500" value="0" class="form-control">
+            <input id="qoCostExtra" name="cost_extra" type="number" min="0" step="1" value="0" class="form-control">
           </div>
         </div>
 
@@ -880,8 +970,9 @@
   </div>
 </div>
 
-<!-- Dashboard JSON Payload for Pure-SVG Charts (CSP-safe, zero CDN dependencies) -->
+<!-- Dashboard & Tier Pricing JSON Payloads (CSP-safe, zero CDN dependencies) -->
 <script id="supplierDashboardData" type="application/json">{{ dashboard_data|tojson }}</script>
+<script id="supplierTierData" type="application/json">{{ tier_calc_payload|tojson }}</script>
 
 <script>
 function openQuickOrderModal() {
@@ -889,6 +980,7 @@ function openQuickOrderModal() {
   if (!m) return;
   m.classList.add('active');
   document.body.classList.add('accessory-dialog-open');
+  window.updateQuickOrderCostHint?.();
   const firstInput = document.getElementById('qoPhone');
   if (firstInput) setTimeout(() => firstInput.focus({preventScroll: true}), 20);
 }
@@ -915,7 +1007,7 @@ function addSupplierTierRow(btn) {
   const tr = document.createElement('tr');
   tr.innerHTML = '<td><input name="min_qty[]" type="number" min="1" value="1" class="form-control" required></td>'
     + '<td><input name="max_qty[]" type="number" min="1" value="100" class="form-control" required></td>'
-    + '<td><input name="unit_price[]" type="number" min="0" step="100" value="0" class="form-control" required></td>'
+    + '<td><input name="unit_price[]" type="number" min="0" step="1" value="0" class="form-control" required></td>'
     + '<td><button type="button" class="btn btn-danger btn-sm" onclick="this.closest(\'tr\').remove()" aria-label="Xóa bậc">×</button></td>';
   tbody.appendChild(tr);
 }
@@ -925,6 +1017,86 @@ document.getElementById('quickOrderModal')?.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeQuickOrderModal();
 });
+
+function readSupplierTierData() {
+  const el = document.getElementById('supplierTierData');
+  try { return el ? JSON.parse(el.textContent) : null; } catch (_e) { return null; }
+}
+function lookupSupplierTierPrice(tierData, ptype, totalQty) {
+  if (!tierData || !tierData.tiers || totalQty <= 0) return 0;
+  const list = tierData.tiers[ptype];
+  if (!Array.isArray(list) || !list.length) return 0;
+  for (const t of list) {
+    if (totalQty >= t.min_qty && totalQty <= t.max_qty) return Number(t.unit_price) || 0;
+  }
+  if (totalQty < list[0].min_qty) return Number(list[0].unit_price) || 0;
+  let matched = list[0];
+  for (const t of list) {
+    if (t.min_qty <= totalQty) matched = t;
+    else break;
+  }
+  return Number(matched.unit_price) || 0;
+}
+function batchKeyFromIsoDate(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((iso || '').trim());
+  if (!m) return '';
+  const day = parseInt(m[3], 10);
+  const slot = day <= 8 ? 1 : (day <= 16 ? 2 : (day <= 24 ? 3 : 4));
+  return `${m[1]}-${m[2]}-C${slot}`;
+}
+function guessProductTypeFromSpec(text) {
+  const low = (text || '').trim().toLowerCase();
+  if (!low) return '';
+  const hasLanyard = low.includes('dây') || /\bday\b/.test(low) || low.includes('lanyard');
+  const hasPvc = ['pvc', 'thẻ nhựa', 'the nhua', 'thẻ pvc', 'the pvc'].some(k => low.includes(k));
+  const hasHolder = ['vỏ', 'vo dung', 'vo the', 'vo trong', 'bao thẻ', 'bao the', 'bao đựng', 'bao dung', 'holder', 'silicon', 'abs'].some(k => low.includes(k));
+  if (hasPvc && !hasLanyard) return 'pvc';
+  if (hasHolder && !hasLanyard) return 'holder';
+  if (hasLanyard) return 'lanyard';
+  if (hasPvc) return 'pvc';
+  if (hasHolder) return 'holder';
+  if (['phụ kiện', 'phu kien', 'yoyo', 'nút chặn', 'nut chan', 'móc', 'khóa'].some(k => low.includes(k))) return 'accessory';
+  return '';
+}
+
+window.updateQuickOrderCostHint = function updateQuickOrderCostHint() {
+  const hintEl = document.getElementById('qoCostHint');
+  const typeEl = document.getElementById('qoType');
+  const qtyEl = document.getElementById('qoQty');
+  const batchEl = document.getElementById('qoBatch');
+  const dateEl = document.getElementById('qoDate');
+  const costEl = document.getElementById('qoCostUnit');
+  if (!hintEl || !typeEl || !qtyEl || !costEl) return;
+
+  const fmtInt = n => Math.round(Number(n || 0)).toLocaleString('en-US');
+  const q = Math.max(0, parseInt(qtyEl.value || '0', 10) || 0);
+  const pRaw = (costEl.value || '').trim();
+  if (pRaw !== '') {
+    const p = Math.max(0, parseInt(pRaw, 10) || 0);
+    hintEl.classList.add('is-manual');
+    hintEl.textContent = q > 0 ? `Giá tay: ${fmtInt(p)} đ → ${fmtInt(q * p)} đ` : `Giá tay: ${fmtInt(p)} đ/cái`;
+    return;
+  }
+
+  const tierData = readSupplierTierData();
+  const ptype = typeEl.value || 'lanyard';
+  const tierCats = tierData?.tier_categories || [];
+  if (!tierCats.includes(ptype)) {
+    hintEl.classList.add('is-manual');
+    hintEl.textContent = 'Nhóm này không có bậc tự động — nhập giá tay';
+    return;
+  }
+  const bkey = (batchEl?.value || '').trim() || batchKeyFromIsoDate(dateEl?.value || '');
+  const existingQty = (bkey && tierData?.cluster_qtys?.[bkey]?.[ptype]) || 0;
+  const projectedQty = existingQty + q;
+  const unit = lookupSupplierTierPrice(tierData, ptype, projectedQty);
+  hintEl.classList.remove('is-manual');
+  if (unit > 0 && q > 0) {
+    hintEl.textContent = `Tự tính: ~${fmtInt(unit)} đ/cái (${fmtInt(projectedQty)} SL cụm → ~${fmtInt(q * unit)} đ)`;
+  } else {
+    hintEl.textContent = 'Để trống để tự tính theo bậc SL cụm';
+  }
+};
 
 window.initSupplierBatchUI = function initSupplierBatchUI(preserveMode) {
   const rawEl = document.getElementById('supplierDashboardData');
@@ -1085,27 +1257,137 @@ window.initSupplierBatchUI = function initSupplierBatchUI(preserveMode) {
       + `</svg>`;
   }
 
-  // 4. Live Spreadsheet Row Calculations + VAT 8%/10% helper + Dirty State Highlight
+  // 4. Live Spreadsheet Row Calculations + Product-Type Tier Preview + VAT 8%/10% + Dirty Highlight
   document.querySelectorAll('[data-sheet-row]').forEach(row => {
     if (row.dataset.sheetBound === '1') return;
     row.dataset.sheetBound = '1';
+    const isNewRow = row.dataset.sheetRow === 'new';
+    const specEl = row.querySelector('input[name="product_spec"]');
+    const typeEl = row.querySelector('[data-sheet-type]');
+    const batchEl = row.querySelector('[data-sheet-batch]');
     const qtyEl = row.querySelector('[data-sheet-qty]');
     const priceEl = row.querySelector('[data-sheet-price]');
     const subEl = row.querySelector('[data-sheet-subtotal]');
+    const hintEl = row.querySelector('[data-sheet-tier-hint]');
     const vatEl = row.querySelector('[data-sheet-vat]');
     const extraEl = row.querySelector('[data-sheet-extra]');
     const saveBtn = row.querySelector('.sheet-act-btn.is-save');
 
+    const computeEffectiveUnitPrice = () => {
+      const tierData = readSupplierTierData();
+      const tierCats = tierData?.tier_categories || [];
+      const ptype = typeEl?.value || row.dataset.origPtype || 'lanyard';
+      const bkey = batchEl?.value || row.dataset.origBatch || '';
+      const q = Math.max(0, parseInt(qtyEl?.value || '0', 10) || 0);
+      const pRaw = (priceEl?.value || '').trim();
+
+      if (isNewRow) {
+        const existingQty = (bkey && tierData?.cluster_qtys?.[bkey]?.[ptype]) || 0;
+        if (pRaw !== '') return {mode: 'manual', unit: Math.max(0, parseInt(pRaw, 10) || 0), existingQty, projectedQty: existingQty + q, ptype, bkey};
+        if (!tierCats.includes(ptype)) return {mode: 'manual_required', unit: 0, existingQty, projectedQty: existingQty + q, ptype, bkey};
+        const projectedQty = existingQty + q;
+        return {mode: 'auto', unit: lookupSupplierTierPrice(tierData, ptype, projectedQty), existingQty, projectedQty, ptype, bkey};
+      }
+
+      const origPriceStr = String(row.dataset.origPrice ?? '');
+      const origPtype = row.dataset.origPtype || 'lanyard';
+      const origBatch = row.dataset.origBatch || '';
+      const origQty = parseInt(row.dataset.origQty || '0', 10) || 0;
+      const isOrigManual = row.dataset.manualCost === '1';
+      const isCancelled = row.dataset.cancelled === '1';
+
+      if (pRaw !== '' && (isOrigManual || pRaw !== origPriceStr)) {
+        return {mode: 'manual', unit: Math.max(0, parseInt(pRaw, 10) || 0), projectedQty: q};
+      }
+
+      const willRecalc = (pRaw === '') || (ptype !== origPtype) || (bkey !== origBatch) || (q !== origQty);
+      if (!willRecalc) {
+        return {mode: 'unchanged', unit: Math.max(0, parseInt(origPriceStr || '0', 10) || 0), projectedQty: q};
+      }
+
+      if (!tierCats.includes(ptype)) {
+        return {mode: 'manual_required', unit: 0, projectedQty: q};
+      }
+      const baseQty = (bkey && tierData?.cluster_qtys?.[bkey]?.[ptype]) || 0;
+      const projectedQty = (!isCancelled && bkey === origBatch && ptype === origPtype)
+        ? Math.max(0, baseQty - origQty) + q
+        : baseQty + q;
+      return {mode: 'auto_preview', unit: lookupSupplierTierPrice(tierData, ptype, projectedQty), projectedQty};
+    };
+
+    const syncQuickTypeButtons = () => {
+      if (!isNewRow || !typeEl) return;
+      document.querySelectorAll('[data-quick-type-btn]').forEach(btn => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.quickTypeBtn === typeEl.value));
+      });
+    };
+
     const updateSubtotal = () => {
       if (!subEl || !qtyEl || !priceEl) return;
-      const q = parseInt(qtyEl.value || '0', 10) || 0;
-      const pRaw = (priceEl.value || '').trim();
-      if (pRaw === '') {
-        subEl.textContent = 'Tự tính';
+      if (typeEl) typeEl.dataset.ptype = typeEl.value;
+      const q = Math.max(0, parseInt(qtyEl.value || '0', 10) || 0);
+      const calc = computeEffectiveUnitPrice();
+
+      if (isNewRow) {
+        syncQuickTypeButtons();
+        const summaryEl = document.getElementById('quickAddTierSummary');
+        const typeText = typeEl?.selectedOptions?.[0]?.textContent?.trim() || calc.ptype;
+        const weekText = batchEl?.selectedOptions?.[0]?.textContent?.trim() || '';
+        if (calc.mode === 'manual') {
+          priceEl.placeholder = 'Tự tính';
+          subEl.textContent = fmtInt(q * calc.unit) + ' đ';
+          if (hintEl) hintEl.textContent = 'Giá tay';
+          if (summaryEl) {
+            summaryEl.classList.add('is-manual');
+            summaryEl.textContent = `Đợt ${weekText} · ${typeText}: áp giá tay ${fmtInt(calc.unit)} đ/cái`;
+          }
+        } else if (calc.mode === 'manual_required') {
+          priceEl.placeholder = 'Nhập giá';
+          subEl.innerHTML = '<span class="sheet-tier-manual">Nhập giá tay</span>';
+          if (hintEl) hintEl.textContent = 'Nhóm không tự tính';
+          if (summaryEl) {
+            summaryEl.classList.add('is-manual');
+            summaryEl.textContent = `${typeText} không có bảng bậc tự động — nhập giá ở ô Giá`;
+          }
+        } else if (calc.unit > 0 && q > 0) {
+          priceEl.placeholder = '~' + fmtInt(calc.unit);
+          subEl.textContent = '~' + fmtInt(q * calc.unit) + ' đ';
+          if (hintEl) hintEl.textContent = `${fmtInt(calc.projectedQty)} SL · ${fmtInt(calc.unit)} đ`;
+          if (summaryEl) {
+            summaryEl.classList.remove('is-manual');
+            const qtyExpr = calc.existingQty > 0
+              ? `đang có ${fmtInt(calc.existingQty)} + ${fmtInt(q)} = ${fmtInt(calc.projectedQty)} SL`
+              : `${fmtInt(q)} SL`;
+            summaryEl.textContent = `Đợt ${weekText} · ${typeText}: ${qtyExpr} → tra bảng ${typeText}: ${fmtInt(calc.unit)} đ/cái`;
+          }
+        } else {
+          priceEl.placeholder = 'Tự tính';
+          subEl.textContent = 'Tự tính';
+          if (hintEl) hintEl.textContent = '';
+          if (summaryEl) {
+            summaryEl.classList.remove('is-manual');
+            summaryEl.textContent = '';
+          }
+        }
         return;
       }
-      const p = parseInt(pRaw, 10) || 0;
-      subEl.textContent = fmtInt(q * p) + ' đ';
+
+      if (calc.mode === 'unchanged') {
+        subEl.textContent = fmtInt(q * calc.unit) + ' đ';
+        if (hintEl) hintEl.textContent = '';
+      } else if (calc.mode === 'manual') {
+        subEl.textContent = fmtInt(q * calc.unit) + ' đ';
+        if (hintEl) hintEl.textContent = 'Giá tay';
+      } else if (calc.mode === 'manual_required') {
+        subEl.innerHTML = '<span class="sheet-tier-manual">Nhập giá tay</span>';
+        if (hintEl) hintEl.textContent = 'Lưu → 0 đ nếu trống';
+      } else if (calc.unit > 0) {
+        subEl.textContent = '~' + fmtInt(q * calc.unit) + ' đ';
+        if (hintEl) hintEl.textContent = `Lưu → ${fmtInt(calc.unit)} đ (${fmtInt(calc.projectedQty)} SL)`;
+      } else {
+        subEl.textContent = 'Tự tính';
+        if (hintEl) hintEl.textContent = '';
+      }
     };
 
     const markDirty = () => {
@@ -1113,17 +1395,49 @@ window.initSupplierBatchUI = function initSupplierBatchUI(preserveMode) {
       if (saveBtn) saveBtn.classList.add('is-dirty');
     };
 
+    if (isNewRow && typeEl) {
+      document.querySelectorAll('[data-quick-type-btn]').forEach(btn => {
+        if (btn.dataset.quickBtnBound === '1') return;
+        btn.dataset.quickBtnBound = '1';
+        btn.addEventListener('click', () => {
+          const val = btn.dataset.quickTypeBtn;
+          if (!val) return;
+          typeEl.value = val;
+          typeEl.dataset.ptype = val;
+          typeEl.dataset.userPicked = '1';
+          updateSubtotal();
+          if (specEl && !specEl.value.trim()) specEl.focus({preventScroll: true});
+        });
+      });
+    }
+
+    if (isNewRow && specEl && typeEl) {
+      specEl.addEventListener('input', () => {
+        if (typeEl.dataset.userPicked === '1') return;
+        const guessed = guessProductTypeFromSpec(specEl.value);
+        if (guessed && guessed !== typeEl.value && [...typeEl.options].some(o => o.value === guessed)) {
+          typeEl.value = guessed;
+          typeEl.dataset.ptype = guessed;
+          updateSubtotal();
+        }
+      });
+    }
+
     row.querySelectorAll('input, select').forEach(ctrl => {
       ctrl.addEventListener('input', () => {
         updateSubtotal();
         markDirty();
       });
-      ctrl.addEventListener('change', () => {
+      ctrl.addEventListener('change', e => {
+        if (ctrl === typeEl && isNewRow && e.isTrusted) {
+          typeEl.dataset.userPicked = '1';
+        }
         if (ctrl === vatEl && extraEl) {
           const vStr = (vatEl.value || '').trim().toLowerCase();
           const curExtra = parseInt(extraEl.value || '0', 10) || 0;
           const q = parseInt(qtyEl?.value || '0', 10) || 0;
-          const p = parseInt(priceEl?.value || '0', 10) || 0;
+          const eff = computeEffectiveUnitPrice();
+          const p = eff.unit || 0;
           if (curExtra === 0 && q > 0 && p > 0) {
             if (vStr.includes('8%')) extraEl.value = String(Math.round(q * p * 0.08));
             else if (vStr.includes('10%')) extraEl.value = String(Math.round(q * p * 0.10));
@@ -1133,7 +1447,59 @@ window.initSupplierBatchUI = function initSupplierBatchUI(preserveMode) {
         markDirty();
       });
     });
+
+    if (isNewRow) updateSubtotal();
   });
+
+  // 5. Bind Quick-Order Modal 1-tap category buttons, live tier hint & spec auto-suggestion once
+  const qoForm = document.getElementById('quickOrderForm');
+  const syncModalTypeButtons = () => {
+    const qoType = document.getElementById('qoType');
+    if (!qoType) return;
+    document.querySelectorAll('[data-modal-type-btn]').forEach(btn => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.modalTypeBtn === qoType.value));
+    });
+  };
+  if (qoForm && qoForm.dataset.tierBound !== '1') {
+    qoForm.dataset.tierBound = '1';
+    const qoSpec = document.getElementById('qoSpec');
+    const qoType = document.getElementById('qoType');
+    if (qoType) {
+      document.querySelectorAll('[data-modal-type-btn]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const val = btn.dataset.modalTypeBtn;
+          if (!val) return;
+          qoType.value = val;
+          qoType.dataset.userPicked = '1';
+          syncModalTypeButtons();
+          window.updateQuickOrderCostHint?.();
+        });
+      });
+    }
+    if (qoSpec && qoType) {
+      qoSpec.addEventListener('input', () => {
+        if (qoType.dataset.userPicked === '1') return;
+        const guessed = guessProductTypeFromSpec(qoSpec.value);
+        if (guessed && guessed !== qoType.value && [...qoType.options].some(o => o.value === guessed)) {
+          qoType.value = guessed;
+          syncModalTypeButtons();
+          window.updateQuickOrderCostHint?.();
+        }
+      });
+      qoType.addEventListener('change', e => {
+        if (e.isTrusted) qoType.dataset.userPicked = '1';
+        syncModalTypeButtons();
+      });
+    }
+    ['qoType', 'qoQty', 'qoBatch', 'qoDate', 'qoCostUnit'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('input', () => window.updateQuickOrderCostHint?.());
+      el.addEventListener('change', () => window.updateQuickOrderCostHint?.());
+    });
+  }
+  syncModalTypeButtons();
+  window.updateQuickOrderCostHint?.();
 };
 window.initSupplierBatchUI('clusters');
 </script>

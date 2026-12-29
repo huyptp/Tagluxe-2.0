@@ -12,13 +12,31 @@ from backend.time_utils import vietnam_now
 PRODUCT_TYPES = {
     'lanyard': 'Dây đeo thẻ',
     'pvc': 'Thẻ nhựa PVC',
-    'holder': 'Bao đựng thẻ',
-    'combo': 'Combo dây + thẻ/bao',
+    'holder': 'Vỏ đựng thẻ',
     'accessory': 'Phụ kiện rời',
     'other': 'Sản phẩm khác',
 }
 
-TIER_CATEGORIES = ('lanyard', 'pvc', 'holder', 'combo')
+PRODUCT_TYPE_SHORT = {
+    'lanyard': 'Dây đeo',
+    'pvc': 'Thẻ nhựa',
+    'holder': 'Vỏ thẻ',
+    'accessory': 'Phụ kiện',
+    'other': 'Khác',
+}
+
+LEGACY_PRODUCT_TYPES = {
+    'combo': 'Bộ cũ (tách lẻ)',
+}
+
+
+def product_type_label(ptype: str, short: bool = False) -> str:
+    if short:
+        return PRODUCT_TYPE_SHORT.get(ptype) or LEGACY_PRODUCT_TYPES.get(ptype) or PRODUCT_TYPES.get(ptype, ptype or 'Khác')
+    return PRODUCT_TYPES.get(ptype) or LEGACY_PRODUCT_TYPES.get(ptype, ptype or 'Sản phẩm khác')
+
+
+TIER_CATEGORIES = ('lanyard', 'pvc', 'holder')
 
 ORDER_STATUSES = (
     'Chờ duyệt mockup',
@@ -44,11 +62,6 @@ DEFAULT_SUPPLIER_TIERS = [
     ('holder', 51, 200, 11000),
     ('holder', 201, 500, 9500),
     ('holder', 501, 9999999, 8000),
-
-    ('combo', 1, 50, 22000),
-    ('combo', 51, 150, 18000),
-    ('combo', 151, 500, 15000),
-    ('combo', 501, 9999999, 13000),
 ]
 
 BATCH_KEY_RE = re.compile(r'^(\d{4})-(\d{2})-C([1-4])$')
@@ -163,13 +176,23 @@ def generate_order_id() -> str:
 
 def infer_product_type(category_text: str) -> str:
     low = (category_text or '').lower()
-    if 'combo' in low:
-        return 'combo'
-    if 'pvc' in low or 'thẻ nhựa' in low or 'the nhua' in low:
+    has_lanyard = ('dây' in low) or bool(re.search(r'\bday\b', low)) or ('lanyard' in low)
+    has_pvc = any(k in low for k in ('pvc', 'thẻ nhựa', 'the nhua', 'thẻ pvc', 'the pvc'))
+    has_holder = any(
+        k in low
+        for k in ('vỏ', 'vo dung', 'vo the', 'vo trong', 'bao thẻ', 'bao the', 'bao đựng', 'bao dung', 'holder', 'silicon', 'abs')
+    )
+    if has_pvc and not has_lanyard:
         return 'pvc'
-    if 'vỏ' in low or 'bao' in low or 'holder' in low:
+    if has_holder and not has_lanyard:
         return 'holder'
-    if 'phụ kiện' in low or 'móc' in low or 'khóa' in low:
+    if has_lanyard:
+        return 'lanyard'
+    if has_pvc:
+        return 'pvc'
+    if has_holder:
+        return 'holder'
+    if any(k in low for k in ('phụ kiện', 'phu kien', 'yoyo', 'nút chặn', 'nut chan', 'móc', 'khóa')):
         return 'accessory'
     return 'lanyard'
 
@@ -187,14 +210,23 @@ def lookup_supplier_tier_price(category: str, total_qty: int) -> int:
             return int(t.unit_price)
     if total_qty < tiers[0].min_qty:
         return int(tiers[0].unit_price)
-    return int(tiers[-1].unit_price)
+    # Gap-safe fallback: pick the highest configured bracket whose min_qty <= total_qty
+    matched = tiers[0]
+    for t in tiers:
+        if t.min_qty <= total_qty:
+            matched = t
+        else:
+            break
+    return int(matched.unit_price)
 
 
-def recalculate_batch_costs(batch_key: str, include_manual: bool = False):
+def recalculate_batch_costs(batch_key: str, include_manual: bool = False, only_category: str = None):
     """
     Recomputes weekly supplier unit cost for every non-cancelled order in `batch_key`
-    based on the combined total quantity per product_type in that batch.
+    based on the combined total quantity per single product_type in that batch
+    (lanyard, pvc, holder calculated separately — never combined as combo/set).
     Orders marked `manual_cost_override=True` are preserved unless `include_manual=True`.
+    When `only_category` is given, only orders of that product_type are updated.
     Returns dict {product_type: {'total_qty': int, 'tier_price': int, 'updated': int}}.
     """
     orders = CustomerOrder.query.filter_by(batch_key=batch_key).all()
@@ -210,6 +242,8 @@ def recalculate_batch_costs(batch_key: str, include_manual: bool = False):
         summary[ptype] = {'total_qty': total_qty, 'tier_price': tier_price, 'updated': 0}
 
     for o in active_orders:
+        if only_category and o.product_type != only_category:
+            continue
         info = summary.get(o.product_type)
         if not info or info['tier_price'] <= 0:
             continue
@@ -262,7 +296,7 @@ def batch_summary_metrics(orders):
         if pt not in by_type:
             by_type[pt] = {
                 'type': pt,
-                'label': PRODUCT_TYPES.get(pt, pt),
+                'label': product_type_label(pt),
                 'count': 0,
                 'qty': 0,
                 'sell_total': 0,
@@ -275,8 +309,10 @@ def batch_summary_metrics(orders):
         entry['sell_total'] += int(o.sell_total or 0)
         entry['cost_total'] += int(o.cost_total or 0)
 
+    distinct_batches = {o.batch_key for o in active if o.batch_key}
+    is_single_batch = len(distinct_batches) == 1
     for pt, entry in by_type.items():
-        entry['tier_price'] = lookup_supplier_tier_price(pt, entry['qty'])
+        entry['tier_price'] = lookup_supplier_tier_price(pt, entry['qty']) if is_single_batch else 0
 
     return {
         'total_orders': total_orders,
@@ -537,7 +573,7 @@ def monthly_supplier_dashboard_data(year: int, month: int):
         reverse=True,
     )
     if not active_pts:
-        active_pts = ['lanyard', 'holder', 'combo', 'pvc']
+        active_pts = ['lanyard', 'pvc', 'holder']
         for pt in active_pts:
             heat_map[pt] = {s: {'cost': 0, 'qty': 0} for s in (1, 2, 3, 4)}
 
@@ -559,7 +595,7 @@ def monthly_supplier_dashboard_data(year: int, month: int):
             cells.append({'slot': s, 'cost': c_cost, 'qty': c_qty, 'intensity': intensity})
         heatmap_rows.append({
             'type': pt,
-            'label': PRODUCT_TYPES.get(pt, pt),
+            'label': product_type_label(pt),
             'cells': cells,
             'total_cost': row_cost,
             'total_qty': row_qty,

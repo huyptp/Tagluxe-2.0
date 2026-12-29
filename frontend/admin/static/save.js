@@ -61,6 +61,9 @@ async function refreshSupplierBatchPage({refreshDrawer = false} = {}) {
   const freshData = doc.getElementById('supplierDashboardData');
   const curData = document.getElementById('supplierDashboardData');
   if (freshData && curData) curData.textContent = freshData.textContent;
+  const freshTierData = doc.getElementById('supplierTierData');
+  const curTierData = document.getElementById('supplierTierData');
+  if (freshTierData && curTierData) curTierData.textContent = freshTierData.textContent;
   swapFragmentFromDoc(doc, '#supplierSheetSection');
   swapFragmentFromDoc(doc, '#customerPhoneList');
   if (refreshDrawer) {
@@ -108,8 +111,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const button = event.submitter, buttonText = button?.innerHTML;
     const isCompactIconBtn = Boolean(button?.classList.contains('sheet-act-btn'));
     const chosenQuickBatch = form.id === 'quickAddRowForm' ? form.elements.namedItem('batch_key')?.value : null;
+    const chosenQuickType = form.id === 'quickAddRowForm' ? form.elements.namedItem('product_type')?.value : null;
     const preservedOrderDate = (form.id === 'quickOrderForm' || form.id === 'addOrderForm') ? form.elements.namedItem('order_date')?.value : null;
     const preservedOrderBatch = (form.id === 'quickOrderForm' || form.id === 'addOrderForm') ? form.elements.namedItem('batch_key')?.value : null;
+    const preservedOrderType = (form.id === 'quickOrderForm' || form.id === 'addOrderForm') ? form.elements.namedItem('product_type')?.value : null;
     let nextFocus = null;
     form.dataset.saving = '1';
     form.dispatchEvent(new CustomEvent('admin:save-start'));
@@ -176,6 +181,15 @@ document.addEventListener('DOMContentLoaded', () => {
             if (newBatchSel && chosenQuickBatch && [...newBatchSel.options].some(o => o.value === chosenQuickBatch)) {
               newBatchSel.value = chosenQuickBatch;
             }
+            const newTypeSel = document.querySelector('select[form="quickAddRowForm"][name="product_type"]');
+            if (newTypeSel && chosenQuickType && [...newTypeSel.options].some(o => o.value === chosenQuickType)) {
+              newTypeSel.value = chosenQuickType;
+              newTypeSel.dataset.ptype = chosenQuickType;
+              newTypeSel.dataset.userPicked = '1';
+              newTypeSel.dispatchEvent(new Event('change', {bubbles: true}));
+            } else if (newBatchSel) {
+              newBatchSel.dispatchEvent(new Event('change', {bubbles: true}));
+            }
             flashSavedRow(result.order_id);
             document.querySelector('.sheet-quick-add-row')?.scrollIntoView({block: 'nearest', behavior: 'instant'});
             nextFocus = document.getElementById('quickAddSpec');
@@ -192,6 +206,12 @@ document.addEventListener('DOMContentLoaded', () => {
             if (batchEl && preservedOrderBatch !== null && [...batchEl.options].some(o => o.value === preservedOrderBatch)) {
               batchEl.value = preservedOrderBatch;
             }
+            const typeEl = form.elements.namedItem('product_type');
+            if (typeEl && preservedOrderType && [...typeEl.options].some(o => o.value === preservedOrderType)) {
+              typeEl.value = preservedOrderType;
+              typeEl.dataset.userPicked = '0';
+            }
+            window.updateQuickOrderCostHint?.();
             if (afterSave === 'close') {
               window.closeQuickOrderModal?.();
             } else {
