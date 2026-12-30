@@ -68,6 +68,7 @@ async function refreshSupplierBatchPage({refreshDrawer = false} = {}) {
   swapFragmentFromDoc(doc, '#customerPhoneList');
   if (refreshDrawer) {
     swapFragmentFromDoc(doc, '#costingToolsDrawer');
+    swapFragmentFromDoc(doc, '#quickOrderTypeWrap');
     const refreshedDrawer = document.getElementById('costingToolsDrawer');
     if (refreshedDrawer) refreshedDrawer.open = drawerWasOpen;
   }
@@ -91,7 +92,7 @@ window.refreshAdminFragment = async (selector, url = location.pathname + locatio
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-  const savePath = /^\/admin\/(?:products\/(?:add|edit\/[^/]+|update-specs)|pricing\/update|accessories\/(?:add|edit\/[^/]+)|demo-images\/update|campaign-banner\/update|customers\/(?:new|[^/]+\/edit)|quotes\/(?:[^/]+|status\/[^/]+)|payments|staff(?:\/\d+)?|notifications(?:\/[^/]+)?|account\/password|reminders|orders\/(?:create|[^/]+\/(?:edit|quick-update|delete))|supplier-batches\/(?:recalculate|apply-rate|mark-paid)|supplier-tiers\/update|ai-company\/(?:quote-create|config))$/;
+  const savePath = /^\/admin\/(?:products\/(?:add|edit\/[^/]+|update-specs)|pricing\/update|accessories\/(?:add|edit\/[^/]+)|demo-images\/update|campaign-banner\/update|customers\/(?:new|[^/]+\/edit)|quotes\/(?:[^/]+|status\/[^/]+)|payments|staff(?:\/\d+)?|notifications(?:\/[^/]+)?|account\/password|reminders|orders\/(?:create|[^/]+\/(?:edit|quick-update|delete))|supplier-batches\/(?:recalculate|apply-rate|mark-paid)|supplier-tiers\/update|supplier-types\/(?:add|delete)|ai-company\/(?:quote-create|config))$/;
   document.addEventListener('submit', async event => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement) || event.defaultPrevented || form.method.toLowerCase() !== 'post') return;
@@ -279,9 +280,14 @@ document.addEventListener('DOMContentLoaded', () => {
             window.lucide?.createIcons();
             window.scrollTo(scrollPos);
           }
-        } else if (/^\/admin\/(?:supplier-batches\/(?:recalculate|apply-rate|mark-paid)|supplier-tiers\/update)$/.test(url.pathname)) {
+        } else if (/^\/admin\/(?:supplier-batches\/(?:recalculate|apply-rate|mark-paid)|supplier-tiers\/update|supplier-types\/(?:add|delete))$/.test(url.pathname)) {
           if (document.getElementById('supplierSheetSection')) {
-            await refreshSupplierBatchPage({refreshDrawer: url.pathname === '/admin/supplier-tiers/update'});
+            const needDrawer = url.pathname === '/admin/supplier-tiers/update' || url.pathname.startsWith('/admin/supplier-types/');
+            await refreshSupplierBatchPage({refreshDrawer: needDrawer});
+            if (url.pathname === '/admin/supplier-types/add') {
+              document.getElementById('addSupplierTypeForm')?.reset();
+              nextFocus = document.getElementById('newTypeName');
+            }
           }
         } else if (/^\/admin\/orders\/[^/]+\/edit$/.test(url.pathname)) {
           const scrollPos = {top: window.scrollY, left: window.scrollX, behavior: 'instant'};

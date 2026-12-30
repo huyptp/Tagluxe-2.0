@@ -85,7 +85,7 @@
         {% set sel_pt = prefill_order.product_type if (prefill_order and prefill_order.product_type in product_types) else 'lanyard' %}
         <div class="sheet-type-btn-group" role="group" aria-label="Phân loại sản phẩm đơn hàng">
           {% for key, label in product_types.items() %}
-          <button type="button" class="sheet-type-btn" data-type-choice="{{ key }}" aria-pressed="{{ 'true' if key == sel_pt else 'false' }}" onclick="const s=document.getElementById('orderProductType');if(s){s.value='{{ key }}';s.dispatchEvent(new Event('change',{bubbles:true}));}this.closest('.sheet-type-btn-group').querySelectorAll('.sheet-type-btn').forEach(b=>b.setAttribute('aria-pressed',String(b===this)));">
+          <button type="button" class="sheet-type-btn" data-type-choice="{{ key }}" style="--ptype-color: {{ product_type_colors.get(key, '#64748B') }}" aria-pressed="{{ 'true' if key == sel_pt else 'false' }}" onclick="const s=document.getElementById('orderProductType');if(s){s.value='{{ key }}';s.dispatchEvent(new Event('change',{bubbles:true}));}this.closest('.sheet-type-btn-group').querySelectorAll('.sheet-type-btn').forEach(b=>b.setAttribute('aria-pressed',String(b===this)));">
             <i class="sheet-type-dot" aria-hidden="true"></i>
             <span>{{ label }}</span>
           </button>
@@ -127,12 +127,12 @@
           <input id="orderQty" name="quantity" type="number" min="1" step="1" required class="form-control" value="{{ prefill_order.quantity if prefill_order else 50 }}" data-calc-qty>
         </div>
         <div class="form-group">
-          <label for="orderSellUnit">Đơn giá bán (đ / cái)</label>
-          <input id="orderSellUnit" name="sell_unit_price" type="number" min="0" step="100" class="form-control" value="{{ prefill_order.sell_unit_price if prefill_order else '' }}" placeholder="VD: 20000" data-calc-sell-unit>
+          <label for="orderSellUnit">Đơn giá bán khách (đ / cái)</label>
+          <input id="orderSellUnit" name="sell_unit_price" type="number" min="0" step="1" class="form-control" value="{{ prefill_order.sell_unit_price if prefill_order else '' }}" placeholder="VD: 20000" data-calc-sell-unit>
         </div>
         <div class="form-group">
-          <label for="orderSellTotal">Tổng giá bán (đ)</label>
-          <input id="orderSellTotal" name="sell_total" type="number" min="0" step="500" class="form-control" value="{{ prefill_order.sell_total if prefill_order else '' }}" placeholder="Tự nhân SL × Đơn giá" data-calc-sell-total>
+          <label for="orderSellTotal">Tổng doanh thu bán (đ)</label>
+          <input id="orderSellTotal" name="sell_total" type="number" min="0" step="1" class="form-control" value="{{ prefill_order.sell_total if prefill_order else '' }}" placeholder="Tự nhân SL × Đơn giá" data-calc-sell-total>
         </div>
         <div class="form-group">
           <label for="orderStatus">Trạng thái sản xuất</label>
@@ -152,7 +152,7 @@
         </div>
         <div class="form-group">
           <label for="orderCostExtra">Phụ phí xưởng (đ)</label>
-          <input id="orderCostExtra" name="cost_extra" type="number" min="0" step="500" class="form-control" value="0" placeholder="Phí khuôn / phụ kiện / ship xưởng">
+          <input id="orderCostExtra" name="cost_extra" type="number" min="0" step="1" class="form-control" value="0" placeholder="Phí khuôn / phụ kiện / ship xưởng">
         </div>
         <div class="form-group" style="grid-column: span 2">
           <label for="orderMockupFile">Ảnh mockup để dò lại (JPG, PNG, WEBP)</label>
@@ -162,6 +162,8 @@
           </div>
         </div>
       </div>
+
+      <div class="order-profit-preview-bar" data-order-profit-preview aria-live="polite"></div>
 
       <div class="form-group" style="margin-bottom:14px">
         <label for="orderNotes">Ghi chú gửi xưởng / lưu ý đơn hàng</label>
@@ -176,6 +178,7 @@
       </div>
     </form>
   </details>
+  <script id="orderTierCalcData" type="application/json">{{ tier_calc_payload|tojson }}</script>
 
   <div id="customerOrdersWrap">
   {% if orders %}
@@ -210,7 +213,7 @@
           <td>
             <strong>#{{ o.id }}</strong>
             <span class="muted"> · {{ o.order_date.strftime('%d/%m/%Y') if o.order_date else '—' }}</span>
-            <div><strong>{{ product_types.get(o.product_type, o.product_type) }}</strong>{% if o.product_spec %} · {{ o.product_spec }}{% endif %}</div>
+            <div><strong>{{ product_type_label(o.product_type) }}</strong>{% if o.product_spec %} · {{ o.product_spec }}{% endif %}</div>
             {% if o.notes %}<div class="muted">{{ o.notes }}</div>{% endif %}
           </td>
           <td style="text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums">
@@ -239,7 +242,9 @@
             </div>
           </td>
           <td style="text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums">
-            <strong class="{{ 'order-profit-pos' if o.profit >= 0 else 'order-profit-neg' }}">{{ '{:,.0f}'.format(o.profit) }} đ</strong>
+            {% set o_margin = ((o.profit / o.sell_total) * 100) if o.sell_total > 0 else 0 %}
+            <strong class="{{ 'order-profit-pos' if o.profit >= 0 else 'order-profit-neg' }}">{{ '+' if o.profit > 0 else '' }}{{ '{:,.0f}'.format(o.profit) }} đ</strong>
+            {% if o.sell_total > 0 %}<div class="muted">{{ '{:.1f}'.format(o_margin) }}%</div>{% endif %}
           </td>
           <td>
             <span class="badge">{{ o.order_status }}</span>

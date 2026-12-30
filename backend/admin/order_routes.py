@@ -15,9 +15,6 @@ from backend.admin.routes import admin_bp, is_valid_image_file, login_required, 
 from backend.admin.workspace_services import local_today
 from backend.admin.order_services import (
     ORDER_STATUSES,
-    PRODUCT_TYPES,
-    PRODUCT_TYPE_SHORT,
-    TIER_CATEGORIES,
     adjacent_batch_options,
     apply_manual_batch_rate,
     available_order_months,
@@ -25,10 +22,18 @@ from backend.admin.order_services import (
     batch_label,
     batch_summary_metrics,
     batch_week_tag,
+    build_tier_calc_payload,
+    create_custom_supplier_category,
     default_batch_key,
+    delete_custom_supplier_category,
     ensure_default_supplier_tiers,
     generate_order_id,
+    get_custom_category_keys,
     get_grouped_supplier_tiers,
+    get_product_type_colors,
+    get_product_type_short,
+    get_product_types,
+    get_tier_categories,
     infer_product_type,
     latest_active_month_in_year,
     lookup_supplier_tier_price,
@@ -80,6 +85,11 @@ def _save_mockup_upload(file_obj):
 @login_required
 def admin_supplier_batches():
     ensure_default_supplier_tiers()
+    product_types = get_product_types()
+    product_type_short = get_product_type_short()
+    product_type_colors = get_product_type_colors()
+    tier_categories = get_tier_categories()
+    custom_category_keys = get_custom_category_keys()
     today = local_today()
     raw_month = (request.args.get('month') or '').strip()
     raw_year = (request.args.get('year') or '').strip()
@@ -101,11 +111,14 @@ def admin_supplier_batches():
         selected_batch = 'all'
 
     product_filter = (request.args.get('product_type') or '').strip()
-    if product_filter not in PRODUCT_TYPES:
+    if product_filter not in product_types:
         product_filter = ''
     paid_filter = (request.args.get('paid') or '').strip()
     if paid_filter not in ('paid', 'unpaid'):
         paid_filter = ''
+    sell_filter = (request.args.get('sell') or '').strip()
+    if sell_filter not in ('missing', 'priced'):
+        sell_filter = ''
     search_q = (request.args.get('q') or '').strip()[:120]
 
     # Full month summary for each of the 4 colored cluster cards
@@ -147,8 +160,8 @@ def admin_supplier_batches():
             by_pt[pt]['cost_total'] += int(o.cost_total or 0)
         for pt, info in by_pt.items():
             info['tier_price'] = lookup_supplier_tier_price(pt, info['qty'])
-        ordered = [by_pt[pt] for pt in PRODUCT_TYPES if pt in by_pt]
-        ordered.extend(v for k, v in by_pt.items() if k not in PRODUCT_TYPES)
+        ordered = [by_pt[pt] for pt in product_types if pt in by_pt]
+        ordered.extend(v for k, v in by_pt.items() if k not in product_types)
         cluster_type_summary[b['key']] = ordered
 
     if selected_batch == 'all':
@@ -164,6 +177,10 @@ def admin_supplier_batches():
         query = query.filter(CustomerOrder.supplier_paid.is_(True))
     elif paid_filter == 'unpaid':
         query = query.filter(CustomerOrder.supplier_paid.is_(False))
+    if sell_filter == 'missing':
+        query = query.filter(CustomerOrder.sell_total <= 0)
+    elif sell_filter == 'priced':
+        query = query.filter(CustomerOrder.sell_total > 0)
     if search_q:
         norm_phone = normalize_phone(search_q)
         query = query.filter(or_(
@@ -197,7 +214,17 @@ def admin_supplier_batches():
             ]
             for cat, rows in supplier_tiers_grouped.items()
         },
-        'tier_categories': list(TIER_CATEGORIES),
+        'tier_categories': list(tier_categories),
+        'colors': product_type_colors,
+        'custom_matchers': [
+            {
+                'key': cat,
+                'label': product_types.get(cat, cat),
+                'short': product_type_short.get(cat, cat),
+            }
+            for cat in tier_categories
+            if cat in custom_category_keys
+        ],
         'cluster_qtys': {
             bkey: {item['type']: int(item['qty']) for item in items}
             for bkey, items in cluster_type_summary.items()
@@ -224,13 +251,15 @@ def admin_supplier_batches():
         batch_options=adjacent_batch_options(year, month),
         orders=orders,
         metrics=metrics,
-        product_types=PRODUCT_TYPES,
-        product_type_short=PRODUCT_TYPE_SHORT,
+        product_types=product_types,
+        product_type_short=product_type_short,
+        product_type_colors=product_type_colors,
         product_type_label=product_type_label,
-        tier_categories=TIER_CATEGORIES,
+        tier_categories=tier_categories,
+        custom_category_keys=custom_category_keys,
         order_statuses=ORDER_STATUSES,
         supplier_tiers=supplier_tiers_grouped,
-        filters={'product_type': product_filter, 'paid': paid_filter, 'q': search_q},
+        filters={'product_type': product_filter, 'paid': paid_filter, 'sell': sell_filter, 'q': search_q},
         today_iso=today.isoformat(),
         default_batch=default_batch_key(today),
         customers_quick=customers_quick,
@@ -296,8 +325,10 @@ def admin_order_create():
         batch_key = auto_batch
         manual_batch = False
 
+    product_types = get_product_types()
+    tier_categories = get_tier_categories()
     raw_ptype = (request.form.get('product_type') or '').strip()
-    if raw_ptype in PRODUCT_TYPES:
+    if raw_ptype in product_types:
         product_type = raw_ptype
     elif is_quick_row and product_spec:
         product_type = infer_product_type(product_spec)
@@ -399,21 +430,28 @@ def admin_order_create():
             'customer_phone': phone,
             'customer_name': name,
             'product_type': order.product_type,
+            'sell_unit_price': int(order.sell_unit_price or 0),
+            'sell_total': int(order.sell_total or 0),
             'cost_unit_price': int(order.cost_unit_price or 0),
             'cost_total': int(order.cost_total or 0),
+            'profit': int(order.profit),
         }
+        profit_note = ''
+        if int(order.sell_total or 0) > 0:
+            sign = '+' if order.profit >= 0 else ''
+            profit_note = f' · Bán {int(order.sell_total):,} đ (Lãi {sign}{int(order.profit):,} đ)'
         if int(order.cost_unit_price or 0) > 0:
             flash(
-                f'Đã ghi đơn #{order.id} ({ptype_short} · {quantity:,} SL · {int(order.cost_unit_price):,} đ/cái) vào {batch_label(batch_key, short=True)}.',
+                f'Đã ghi đơn #{order.id} ({ptype_short} · {quantity:,} SL · nhập {int(order.cost_unit_price):,} đ{profit_note}) vào {batch_label(batch_key, short=True)}.',
                 'success',
             )
-        elif product_type not in TIER_CATEGORIES:
+        elif product_type not in tier_categories:
             flash(
-                f'Đã ghi đơn #{order.id} ({ptype_short} · {quantity:,} SL) vào {batch_label(batch_key, short=True)}. Nhóm này cần nhập đơn giá tay.',
+                f'Đã ghi đơn #{order.id} ({ptype_short} · {quantity:,} SL{profit_note}) vào {batch_label(batch_key, short=True)}. Nhóm này cần nhập đơn giá tay.',
                 'success',
             )
         else:
-            flash(f'Đã ghi đơn hàng #{order.id} vào {batch_label(batch_key, short=True)} và cập nhật giá nhập cụm.', 'success')
+            flash(f'Đã ghi đơn hàng #{order.id}{profit_note} vào {batch_label(batch_key, short=True)} và cập nhật giá nhập cụm.', 'success')
     except SQLAlchemyError:
         db.session.rollback()
         flash('Chưa lưu được đơn hàng. Vui lòng thử lại.', 'error')
@@ -425,6 +463,8 @@ def admin_order_create():
 @login_required
 def admin_order_edit(order_id):
     order = db.get_or_404(CustomerOrder, order_id)
+    product_types = get_product_types()
+    tier_categories = get_tier_categories()
     parsed = parse_batch_key(order.batch_key)
     if parsed:
         y, m, _ = parsed
@@ -461,7 +501,7 @@ def admin_order_edit(order_id):
             manual_batch = False
 
         product_type = (request.form.get('product_type') or order.product_type).strip()
-        if product_type not in PRODUCT_TYPES:
+        if product_type not in product_types:
             product_type = order.product_type
 
         quantity = _parse_int(request.form.get('quantity'), default=order.quantity, min_val=1, max_val=10_000_000)
@@ -478,7 +518,7 @@ def admin_order_edit(order_id):
         cost_extra = _parse_int(request.form.get('cost_extra'), default=0, min_val=0)
         if cost_mode == 'auto':
             order.manual_cost_override = False
-            if product_type not in TIER_CATEGORIES:
+            if product_type not in tier_categories:
                 order.cost_unit_price = 0
         else:
             raw_cost = (request.form.get('cost_unit_price') or '').strip()
@@ -487,7 +527,7 @@ def admin_order_edit(order_id):
                 order.manual_cost_override = True
             else:
                 order.manual_cost_override = False
-                if product_type not in TIER_CATEGORIES:
+                if product_type not in tier_categories:
                     order.cost_unit_price = 0
 
         order_status = (request.form.get('order_status') or order.order_status).strip()
@@ -541,7 +581,11 @@ def admin_order_edit(order_id):
                 'batch_key': new_batch,
                 'batch_label': batch_label(new_batch),
                 'product_type': order.product_type,
+                'sell_unit_price': int(order.sell_unit_price or 0),
+                'sell_total': int(order.sell_total or 0),
                 'cost_unit_price': int(order.cost_unit_price or 0),
+                'cost_total': int(order.cost_total or 0),
+                'profit': int(order.profit),
             }
             flash(f'Đã cập nhật đơn hàng #{order.id}.', 'success')
             return redirect(_safe_admin_return(url_for('admin.admin_customer_detail', phone=order.customer_phone)))
@@ -549,15 +593,17 @@ def admin_order_edit(order_id):
             db.session.rollback()
             flash('Chưa cập nhật được đơn hàng. Vui lòng thử lại.', 'error')
 
+    tier_calc_payload = build_tier_calc_payload([b['key'] for b in batch_options])
     return render_template(
         'admin/order_edit.html',
         page_title=f'Sửa đơn #{order.id}',
         order=order,
-        product_types=PRODUCT_TYPES,
+        product_types=product_types,
         product_type_label=product_type_label,
         order_statuses=ORDER_STATUSES,
         batch_options=batch_options,
         batch_label=batch_label,
+        tier_calc_payload=tier_calc_payload,
         return_to=request.args.get('return_to') or url_for('admin.admin_customer_detail', phone=order.customer_phone),
     )
 
@@ -569,10 +615,15 @@ def admin_order_quick_update(order_id):
         abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
 
     order = db.get_or_404(CustomerOrder, order_id)
+    product_types = get_product_types()
+    tier_categories = get_tier_categories()
     return_to = _safe_admin_return(url_for('admin.admin_supplier_batches'))
     old_batch = order.batch_key
     old_ptype = order.product_type
+    old_qty = int(order.quantity or 0)
     old_cost_unit = int(order.cost_unit_price or 0)
+    old_sell_unit = int(order.sell_unit_price or 0)
+    old_sell_total = int(order.sell_total or 0)
 
     try:
         if 'product_spec' in request.form:
@@ -580,16 +631,46 @@ def admin_order_quick_update(order_id):
 
         if 'product_type' in request.form:
             pt = (request.form.get('product_type') or '').strip()
-            if pt in PRODUCT_TYPES:
+            if pt in product_types:
                 order.product_type = pt
 
         if 'quantity' in request.form:
-            old_qty = int(order.quantity or 0)
             new_qty = _parse_int(request.form.get('quantity'), default=old_qty, min_val=1, max_val=10_000_000)
             if new_qty != old_qty:
                 order.quantity = new_qty
-                if int(order.sell_unit_price or 0) > 0 and int(order.sell_total or 0) == old_qty * int(order.sell_unit_price or 0):
-                    order.sell_total = new_qty * int(order.sell_unit_price or 0)
+
+        # Per-customer selling price -> automatically recalculate order revenue (sell_total)
+        sell_changed = False
+        if 'sell_unit_price' in request.form:
+            raw_su = request.form.get('sell_unit_price', '').strip()
+            if raw_su == '':
+                if old_sell_unit != 0 or old_sell_total != 0:
+                    sell_changed = True
+                order.sell_unit_price = 0
+                if 'sell_total' not in request.form:
+                    order.sell_total = 0
+            else:
+                new_su = _parse_int(raw_su, default=old_sell_unit, min_val=0)
+                if new_su != old_sell_unit:
+                    order.sell_unit_price = new_su
+                    order.sell_total = int(order.quantity or 0) * new_su
+                    sell_changed = True
+                elif int(order.quantity or 0) != old_qty and (old_sell_total == old_qty * old_sell_unit or old_sell_total == 0):
+                    order.sell_total = int(order.quantity or 0) * new_su
+                    sell_changed = True
+        elif int(order.quantity or 0) != old_qty and old_sell_unit > 0 and old_sell_total == old_qty * old_sell_unit:
+            order.sell_total = int(order.quantity or 0) * old_sell_unit
+            sell_changed = True
+
+        if 'sell_total' in request.form:
+            raw_st = request.form.get('sell_total', '').strip()
+            if raw_st != '':
+                new_st = _parse_int(raw_st, default=int(order.sell_total or 0), min_val=0)
+                if new_st != int(order.sell_total or 0):
+                    sell_changed = True
+                order.sell_total = new_st
+                if int(order.sell_unit_price or 0) == 0 and int(order.quantity or 0) > 0 and new_st > 0:
+                    order.sell_unit_price = round(new_st / int(order.quantity))
 
         if 'notes' in request.form:
             order.notes = (request.form.get('notes') or '').strip()[:3000]
@@ -636,7 +717,7 @@ def admin_order_quick_update(order_id):
             order.product_type != old_ptype
             and not order.manual_cost_override
             and not price_manually_changed
-            and order.product_type not in TIER_CATEGORIES
+            and order.product_type not in tier_categories
         ):
             order.cost_unit_price = 0
 
@@ -649,7 +730,7 @@ def admin_order_quick_update(order_id):
         if old_batch != order.batch_key:
             recalculate_batch_costs(old_batch, include_manual=False)
 
-        ptype_short = PRODUCT_TYPE_SHORT.get(order.product_type, PRODUCT_TYPES.get(order.product_type, order.product_type))
+        ptype_short = product_type_label(order.product_type, short=True)
         record_audit(
             'quick_update_order',
             'order',
@@ -661,14 +742,24 @@ def admin_order_quick_update(order_id):
             'order_id': order.id,
             'batch_key': order.batch_key,
             'product_type': order.product_type,
+            'sell_unit_price': int(order.sell_unit_price or 0),
+            'sell_total': int(order.sell_total or 0),
             'cost_unit_price': int(order.cost_unit_price or 0),
             'cost_total': int(order.cost_total or 0),
+            'profit': int(order.profit),
             'supplier_paid': bool(order.supplier_paid),
         }
-        if order.product_type != old_ptype and order.product_type not in TIER_CATEGORIES and int(order.cost_unit_price or 0) == 0:
-            flash(f'Đã đổi đơn #{order.id} sang {ptype_short}. Nhóm này cần nhập đơn giá tay.', 'success')
+        profit_note = ''
+        if int(order.sell_total or 0) > 0:
+            sign = '+' if order.profit >= 0 else ''
+            margin = round((order.profit / order.sell_total) * 100, 1)
+            profit_note = f' · Doanh thu {int(order.sell_total):,} đ · Lãi {sign}{int(order.profit):,} đ ({margin}%)'
+        if order.product_type != old_ptype and order.product_type not in tier_categories and int(order.cost_unit_price or 0) == 0:
+            flash(f'Đã đổi đơn #{order.id} sang {ptype_short}{profit_note}. Nhóm này cần nhập đơn giá tay.', 'success')
         elif order.product_type != old_ptype:
-            flash(f'Đã đổi đơn #{order.id} sang {ptype_short} ({int(order.cost_unit_price):,} đ/cái) và tính lại giá cụm.', 'success')
+            flash(f'Đã đổi đơn #{order.id} sang {ptype_short} ({int(order.cost_unit_price):,} đ/cái{profit_note}) và tính lại giá cụm.', 'success')
+        elif sell_changed and int(order.sell_total or 0) > 0:
+            flash(f'Đã lưu đơn #{order.id}{profit_note}.', 'success')
         else:
             flash(f'Đã cập nhật đơn #{order.id}.', 'success')
     except SQLAlchemyError:
@@ -752,7 +843,7 @@ def admin_batch_apply_rate():
     if unit_price < 0:
         flash('Vui lòng nhập đơn giá nhập hợp lệ (VNĐ).', 'error')
         return redirect(return_to)
-    if product_type != 'all' and product_type not in PRODUCT_TYPES:
+    if product_type != 'all' and product_type not in get_product_types():
         flash('Loại sản phẩm không hợp lệ.', 'error')
         return redirect(return_to)
 
@@ -819,7 +910,7 @@ def admin_supplier_tiers_update():
 
     return_to = _safe_admin_return(url_for('admin.admin_supplier_batches'))
     category = (request.form.get('category') or '').strip()
-    if category not in TIER_CATEGORIES:
+    if category not in get_tier_categories():
         flash('Nhóm sản phẩm bảng giá nhập không hợp lệ.', 'error')
         return redirect(return_to)
 
@@ -891,6 +982,98 @@ def admin_supplier_tiers_update():
     except SQLAlchemyError:
         db.session.rollback()
         flash('Không thể lưu bảng giá nhập.', 'error')
+    return redirect(return_to)
+
+
+@admin_bp.route('/supplier-types/add', methods=['POST'])
+@login_required
+def admin_supplier_type_add():
+    if not validate_csrf():
+        abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
+
+    return_to = _safe_admin_return(url_for('admin.admin_supplier_batches'))
+    name = (request.form.get('name') or '').strip()
+    short_label = (request.form.get('short_label') or '').strip()
+    default_price = _parse_int(request.form.get('default_price'), default=0, min_val=0)
+    color = (request.form.get('color') or '').strip()
+
+    try:
+        entry = create_custom_supplier_category(
+            name=name,
+            short_label=short_label,
+            default_price=default_price,
+            color=color,
+        )
+        record_audit(
+            'add_supplier_product_type',
+            'setting',
+            f'supplier_type:{entry["key"]}',
+            f'Thêm loại sản phẩm xưởng "{entry["label"]}" ({entry["short"]}) · giá mặc định {default_price:,} đ',
+        )
+        db.session.commit()
+        g.admin_saved = {
+            'category': entry['key'],
+            'label': entry['label'],
+            'short': entry['short'],
+            'color': entry['color'],
+            'default_price': default_price,
+        }
+        if default_price > 0:
+            flash(
+                f'Đã thêm "{entry["label"]}" ({default_price:,} đ/cái) vào bảng giá xưởng và đồng bộ vào nút phân loại khi nhập đơn.',
+                'success',
+            )
+        else:
+            flash(
+                f'Đã thêm "{entry["label"]}" vào bảng giá xưởng và đồng bộ vào nút phân loại khi nhập đơn. Hãy nhập bậc giá nhập cho nhóm mới.',
+                'success',
+            )
+    except ValueError as exc:
+        db.session.rollback()
+        flash(str(exc), 'error')
+    except SQLAlchemyError:
+        db.session.rollback()
+        flash('Không thể thêm loại sản phẩm mới. Vui lòng thử lại.', 'error')
+    return redirect(return_to)
+
+
+@admin_bp.route('/supplier-types/delete', methods=['POST'])
+@login_required
+def admin_supplier_type_delete():
+    if not validate_csrf():
+        abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
+
+    return_to = _safe_admin_return(url_for('admin.admin_supplier_batches'))
+    category = (request.form.get('category') or '').strip()
+
+    try:
+        existing_orders = CustomerOrder.query.filter_by(product_type=category).count()
+        removed = delete_custom_supplier_category(category)
+        record_audit(
+            'delete_supplier_product_type',
+            'setting',
+            f'supplier_type:{category}',
+            f'Xóa loại sản phẩm xưởng "{removed["label"]}" (giữ nguyên tên trên {existing_orders} đơn cũ)',
+        )
+        db.session.commit()
+        g.admin_saved = {
+            'deleted_category': category,
+            'deleted_label': removed['label'],
+            'existing_orders': existing_orders,
+        }
+        if existing_orders > 0:
+            flash(
+                f'Đã ẩn loại "{removed["label"]}" khỏi bảng giá & danh sách nhập mới (vẫn giữ nguyên nhãn và giá trên {existing_orders} đơn lịch sử).',
+                'success',
+            )
+        else:
+            flash(f'Đã xóa loại sản phẩm "{removed["label"]}" khỏi bảng giá xưởng và bảng phân loại.', 'success')
+    except ValueError as exc:
+        db.session.rollback()
+        flash(str(exc), 'error')
+    except SQLAlchemyError:
+        db.session.rollback()
+        flash('Không thể xóa loại sản phẩm này. Vui lòng thử lại.', 'error')
     return redirect(return_to)
 
 

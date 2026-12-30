@@ -1,13 +1,19 @@
 """Order management & weekly batch supplier costing engine (1-8, 9-16, 17-24, 25-end of month)."""
 import calendar
+import json
 import re
+import unicodedata
 import uuid
 from datetime import date
+from flask import has_app_context
 from sqlalchemy import func, case
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from backend.database import db
-from backend.models import CustomerOrder, SupplierCostTier
+from backend.models import CustomerOrder, SiteSetting, SupplierCostTier
 from backend.admin.workspace_services import local_today
 from backend.time_utils import vietnam_now
+
+SUPPLIER_TYPES_SETTING_KEY = 'supplier_product_types'
 
 PRODUCT_TYPES = {
     'lanyard': 'Dây đeo thẻ',
@@ -25,16 +31,30 @@ PRODUCT_TYPE_SHORT = {
     'other': 'Khác',
 }
 
+BUILTIN_TIER_ITEMS = (
+    {'key': 'lanyard', 'label': 'Dây đeo thẻ', 'short': 'Dây đeo', 'color': '#14533C', 'tiered': True, 'builtin': True},
+    {'key': 'pvc', 'label': 'Thẻ nhựa PVC', 'short': 'Thẻ nhựa', 'color': '#7C3AED', 'tiered': True, 'builtin': True},
+    {'key': 'holder', 'label': 'Vỏ đựng thẻ', 'short': 'Vỏ thẻ', 'color': '#0284C7', 'tiered': True, 'builtin': True},
+)
+
+BUILTIN_MANUAL_ITEMS = (
+    {'key': 'accessory', 'label': 'Phụ kiện rời', 'short': 'Phụ kiện', 'color': '#DB2777', 'tiered': False, 'builtin': True},
+    {'key': 'other', 'label': 'Sản phẩm khác', 'short': 'Khác', 'color': '#64748B', 'tiered': False, 'builtin': True},
+)
+
+STARTER_CUSTOM_TYPES = (
+    {'key': 'lanyard_plain', 'label': 'Dây đeo trơn', 'short': 'Dây trơn', 'color': '#0D9488'},
+    {'key': 'holder_plain', 'label': 'Vỏ thẻ trơn', 'short': 'Vỏ trơn', 'color': '#2563EB'},
+)
+
+CUSTOM_COLOR_PALETTE = (
+    '#0D9488', '#2563EB', '#D97706', '#059669',
+    '#DC2626', '#4F46E5', '#C026D3', '#0891B2',
+)
+
 LEGACY_PRODUCT_TYPES = {
     'combo': 'Bộ cũ (tách lẻ)',
 }
-
-
-def product_type_label(ptype: str, short: bool = False) -> str:
-    if short:
-        return PRODUCT_TYPE_SHORT.get(ptype) or LEGACY_PRODUCT_TYPES.get(ptype) or PRODUCT_TYPES.get(ptype, ptype or 'Khác')
-    return PRODUCT_TYPES.get(ptype) or LEGACY_PRODUCT_TYPES.get(ptype, ptype or 'Sản phẩm khác')
-
 
 TIER_CATEGORIES = ('lanyard', 'pvc', 'holder')
 
@@ -64,15 +84,225 @@ DEFAULT_SUPPLIER_TIERS = [
     ('holder', 501, 9999999, 8000),
 ]
 
+STARTER_CUSTOM_TIERS = {
+    'lanyard_plain': [
+        (1, 50, 5000),
+        (51, 200, 4000),
+        (201, 9999999, 3500),
+    ],
+    'holder_plain': [
+        (1, 50, 4000),
+        (51, 200, 3000),
+        (201, 9999999, 2500),
+    ],
+}
+
 BATCH_KEY_RE = re.compile(r'^(\d{4})-(\d{2})-C([1-4])$')
+HEX_COLOR_RE = re.compile(r'^#[0-9A-Fa-f]{6}$')
+RESERVED_CATEGORY_KEYS = {'all', 'combo', 'lanyard', 'pvc', 'holder', 'accessory', 'other'}
+
+
+def _strip_accents(text: str) -> str:
+    s = (text or '').replace('đ', 'd').replace('Đ', 'D')
+    return ''.join(ch for ch in unicodedata.normalize('NFD', s) if unicodedata.category(ch) != 'Mn')
+
+
+def _slugify_category_key(name: str, existing_keys: set) -> str:
+    base = re.sub(r'[^a-z0-9]+', '_', _strip_accents(name).lower()).strip('_')
+    if not base or base[0].isdigit() or base in RESERVED_CATEGORY_KEYS:
+        base = f'sp_{base or "moi"}'
+    base = base[:30].rstrip('_') or 'sp_moi'
+    candidate = base
+    n = 2
+    while candidate in existing_keys or candidate in RESERVED_CATEGORY_KEYS:
+        suffix = f'_{n}'
+        candidate = f'{base[:32 - len(suffix)]}{suffix}'
+        n += 1
+    return candidate
+
+
+def _load_supplier_types_setting(seed_if_missing: bool = True) -> dict:
+    if not has_app_context():
+        return {'custom_items': [dict(item) for item in STARTER_CUSTOM_TYPES], 'archived': {}}
+    try:
+        row = db.session.get(SiteSetting, SUPPLIER_TYPES_SETTING_KEY)
+    except SQLAlchemyError:
+        return {'custom_items': [dict(item) for item in STARTER_CUSTOM_TYPES], 'archived': {}}
+
+    if row is None:
+        initial = {'custom_items': [dict(item) for item in STARTER_CUSTOM_TYPES], 'archived': {}}
+        if not seed_if_missing:
+            return initial
+        try:
+            db.session.add(SiteSetting(
+                key=SUPPLIER_TYPES_SETTING_KEY,
+                value_json=json.dumps(initial, ensure_ascii=False),
+            ))
+            for cat_key, tiers in STARTER_CUSTOM_TIERS.items():
+                if SupplierCostTier.query.filter_by(category=cat_key).count() == 0:
+                    for mn, mx, pr in tiers:
+                        db.session.add(SupplierCostTier(category=cat_key, min_qty=mn, max_qty=mx, unit_price=pr))
+            db.session.commit()
+            return initial
+        except IntegrityError:
+            db.session.rollback()
+            row = db.session.get(SiteSetting, SUPPLIER_TYPES_SETTING_KEY)
+        except SQLAlchemyError:
+            db.session.rollback()
+            return initial
+
+    try:
+        data = json.loads(row.value_json or '{}') if row else {}
+    except Exception:
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    raw_items = data.get('custom_items')
+    clean_items = []
+    seen = set(RESERVED_CATEGORY_KEYS)
+    if isinstance(raw_items, list):
+        for idx, it in enumerate(raw_items):
+            if not isinstance(it, dict):
+                continue
+            key = str(it.get('key') or '').strip()[:36]
+            label = str(it.get('label') or '').strip()[:60]
+            if not key or not label or key in seen or not re.match(r'^[a-z0-9_]+$', key):
+                continue
+            seen.add(key)
+            short = str(it.get('short') or label).strip()[:24] or label[:24]
+            color = str(it.get('color') or '').strip()
+            if not HEX_COLOR_RE.match(color):
+                color = CUSTOM_COLOR_PALETTE[idx % len(CUSTOM_COLOR_PALETTE)]
+            clean_items.append({'key': key, 'label': label, 'short': short, 'color': color})
+    archived = data.get('archived') if isinstance(data.get('archived'), dict) else {}
+    return {'custom_items': clean_items, 'archived': archived}
+
+
+def _save_supplier_types_setting(data: dict) -> None:
+    row = db.session.get(SiteSetting, SUPPLIER_TYPES_SETTING_KEY)
+    if row is None:
+        row = SiteSetting(key=SUPPLIER_TYPES_SETTING_KEY)
+        db.session.add(row)
+    row.value_json = json.dumps(data, ensure_ascii=False)
+
+
+def get_supplier_product_catalog():
+    """Returns ordered list of all active supplier product types (built-in tiered + custom tiered + manual-only)."""
+    cfg = _load_supplier_types_setting(seed_if_missing=True)
+    catalog = [dict(item) for item in BUILTIN_TIER_ITEMS]
+    for it in cfg['custom_items']:
+        catalog.append({
+            'key': it['key'],
+            'label': it['label'],
+            'short': it['short'],
+            'color': it['color'],
+            'tiered': True,
+            'builtin': False,
+        })
+    catalog.extend(dict(item) for item in BUILTIN_MANUAL_ITEMS)
+    return catalog
+
+
+def get_product_types() -> dict:
+    return {item['key']: item['label'] for item in get_supplier_product_catalog()}
+
+
+def get_product_type_short() -> dict:
+    return {item['key']: item['short'] for item in get_supplier_product_catalog()}
+
+
+def get_product_type_colors() -> dict:
+    colors = {item['key']: item['color'] for item in get_supplier_product_catalog()}
+    colors.setdefault('combo', '#F59E0B')
+    return colors
+
+
+def get_tier_categories() -> tuple:
+    return tuple(item['key'] for item in get_supplier_product_catalog() if item['tiered'])
+
+
+def get_custom_category_keys() -> set:
+    return {item['key'] for item in get_supplier_product_catalog() if not item['builtin']}
+
+
+def product_type_label(ptype: str, short: bool = False) -> str:
+    catalog = get_supplier_product_catalog()
+    for item in catalog:
+        if item['key'] == ptype:
+            return item['short'] if short else item['label']
+    cfg = _load_supplier_types_setting(seed_if_missing=False)
+    arch = cfg.get('archived', {}).get(ptype)
+    if isinstance(arch, dict):
+        return (arch.get('short') or arch.get('label') or ptype) if short else (arch.get('label') or ptype)
+    if ptype in LEGACY_PRODUCT_TYPES:
+        return LEGACY_PRODUCT_TYPES[ptype]
+    return ptype or ('Khác' if short else 'Sản phẩm khác')
+
+
+def create_custom_supplier_category(name: str, short_label: str = '', default_price: int = 0, color: str = '') -> dict:
+    """Adds a new tiered supplier product category to SiteSetting and seeds its initial SupplierCostTier."""
+    clean_name = re.sub(r'\s+', ' ', (name or '').strip())[:60]
+    if len(clean_name) < 2:
+        raise ValueError('Vui lòng nhập tên loại sản phẩm từ 2 ký tự trở lên.')
+    clean_short = re.sub(r'\s+', ' ', (short_label or '').strip())[:24] or clean_name[:20]
+
+    cfg = _load_supplier_types_setting(seed_if_missing=True)
+    existing_keys = {item['key'] for item in get_supplier_product_catalog()}
+    # Block duplicate Vietnamese display name
+    norm_new = _strip_accents(clean_name).lower()
+    for item in get_supplier_product_catalog():
+        if _strip_accents(item['label']).lower() == norm_new:
+            raise ValueError(f'Loại sản phẩm "{item["label"]}" đã tồn tại trong bảng giá.')
+
+    key = _slugify_category_key(clean_name, existing_keys)
+    clean_color = (color or '').strip()
+    if not HEX_COLOR_RE.match(clean_color):
+        used_colors = {item['color'].upper() for item in get_supplier_product_catalog()}
+        clean_color = next(
+            (c for c in CUSTOM_COLOR_PALETTE if c.upper() not in used_colors),
+            CUSTOM_COLOR_PALETTE[len(cfg['custom_items']) % len(CUSTOM_COLOR_PALETTE)],
+        )
+
+    entry = {'key': key, 'label': clean_name, 'short': clean_short, 'color': clean_color}
+    cfg['custom_items'].append(entry)
+    cfg['archived'].pop(key, None)
+    _save_supplier_types_setting(cfg)
+
+    price_val = max(0, int(default_price or 0))
+    SupplierCostTier.query.filter_by(category=key).delete(synchronize_session=False)
+    db.session.add(SupplierCostTier(category=key, min_qty=1, max_qty=9999999, unit_price=price_val))
+    return entry
+
+
+def delete_custom_supplier_category(category_key: str) -> dict:
+    """Removes a custom tiered category from active catalog & tiers while archiving its label for historical orders."""
+    key = (category_key or '').strip()
+    if not key or key in RESERVED_CATEGORY_KEYS:
+        raise ValueError('Không thể xóa nhóm sản phẩm mặc định của hệ thống.')
+    cfg = _load_supplier_types_setting(seed_if_missing=True)
+    removed = None
+    remaining = []
+    for it in cfg['custom_items']:
+        if it['key'] == key:
+            removed = it
+        else:
+            remaining.append(it)
+    if not removed:
+        raise ValueError('Không tìm thấy loại sản phẩm tùy chỉnh cần xóa.')
+    cfg['custom_items'] = remaining
+    cfg['archived'][key] = {'label': removed['label'], 'short': removed['short']}
+    _save_supplier_types_setting(cfg)
+    SupplierCostTier.query.filter_by(category=key).delete(synchronize_session=False)
+    return removed
 
 
 def ensure_default_supplier_tiers():
-    """Seed starter supplier cost tiers once if the table is completely empty."""
-    if SupplierCostTier.query.count() == 0:
+    """Seed starter supplier cost tiers once for built-in categories if empty, plus starter custom categories."""
+    if SupplierCostTier.query.filter(SupplierCostTier.category.in_(TIER_CATEGORIES)).count() == 0:
         for cat, min_q, max_q, price in DEFAULT_SUPPLIER_TIERS:
             db.session.add(SupplierCostTier(category=cat, min_qty=min_q, max_qty=max_q, unit_price=price))
         db.session.commit()
+    _load_supplier_types_setting(seed_if_missing=True)
 
 
 def default_batch_key(d: date) -> str:
@@ -175,13 +405,42 @@ def generate_order_id() -> str:
 
 
 def infer_product_type(category_text: str) -> str:
-    low = (category_text or '').lower()
-    has_lanyard = ('dây' in low) or bool(re.search(r'\bday\b', low)) or ('lanyard' in low)
-    has_pvc = any(k in low for k in ('pvc', 'thẻ nhựa', 'the nhua', 'thẻ pvc', 'the pvc'))
+    raw_low = (category_text or '').strip().lower()
+    norm = _strip_accents(raw_low)
+    catalog = get_supplier_product_catalog()
+    active_keys = {item['key'] for item in catalog}
+
+    # 1. Match user/starter custom categories first (longest phrase wins)
+    custom_candidates = []
+    for item in catalog:
+        if item.get('builtin'):
+            continue
+        for phrase in (item.get('label') or '', item.get('short') or ''):
+            pnorm = _strip_accents(phrase.strip().lower())
+            if len(pnorm) >= 3:
+                custom_candidates.append((len(pnorm), pnorm, item['key']))
+    custom_candidates.sort(key=lambda x: x[0], reverse=True)
+    for _plen, pnorm, key in custom_candidates:
+        if pnorm in norm:
+            return key
+
+    # 2. Common plain lanyard / plain holder aliases when starter custom categories exist
+    if 'lanyard_plain' in active_keys and any(
+        k in norm for k in ('day tron', 'day deo tron', 'day khong in', 'day ko in', 'day mau tron')
+    ):
+        return 'lanyard_plain'
+    if 'holder_plain' in active_keys and any(
+        k in norm for k in ('vo tron', 'vo the tron', 'vo trong', 'bao trong', 'bao tron', 'vo khong in', 'vo ko in')
+    ):
+        return 'holder_plain'
+
+    # 3. Standard built-in categories
+    has_lanyard = ('dây' in raw_low) or bool(re.search(r'\bday\b', norm)) or ('lanyard' in norm)
+    has_pvc = any(k in norm for k in ('pvc', 'the nhua', 'the pvc'))
     has_holder = any(
-        k in low
-        for k in ('vỏ', 'vo dung', 'vo the', 'vo trong', 'bao thẻ', 'bao the', 'bao đựng', 'bao dung', 'holder', 'silicon', 'abs')
-    )
+        k in norm
+        for k in ('vo dung', 'vo the', 'vo trong', 'bao the', 'bao dung', 'holder', 'silicon', 'abs')
+    ) or ('vỏ' in raw_low) or bool(re.search(r'\bvo\b', norm))
     if has_pvc and not has_lanyard:
         return 'pvc'
     if has_holder and not has_lanyard:
@@ -192,14 +451,14 @@ def infer_product_type(category_text: str) -> str:
         return 'pvc'
     if has_holder:
         return 'holder'
-    if any(k in low for k in ('phụ kiện', 'phu kien', 'yoyo', 'nút chặn', 'nut chan', 'móc', 'khóa')):
+    if any(k in norm for k in ('phu kien', 'yoyo', 'nut chan', 'moc', 'khoa')):
         return 'accessory'
     return 'lanyard'
 
 
 def lookup_supplier_tier_price(category: str, total_qty: int) -> int:
     """Looks up wholesale supplier unit cost for (category, total_batch_qty)."""
-    if total_qty <= 0 or category not in TIER_CATEGORIES:
+    if total_qty <= 0 or category not in get_tier_categories():
         return 0
     ensure_default_supplier_tiers()
     tiers = SupplierCostTier.query.filter_by(category=category).order_by(SupplierCostTier.min_qty.asc()).all()
@@ -289,6 +548,8 @@ def batch_summary_metrics(orders):
     cost_paid = cost_total - cost_unpaid
     profit_total = sell_total - cost_total
     margin_pct = round((profit_total / sell_total) * 100, 1) if sell_total > 0 else 0.0
+    priced_orders = sum(1 for o in active if int(o.sell_total or 0) > 0)
+    missing_sell_orders = total_orders - priced_orders
 
     by_type = {}
     for o in active:
@@ -301,6 +562,8 @@ def batch_summary_metrics(orders):
                 'qty': 0,
                 'sell_total': 0,
                 'cost_total': 0,
+                'profit_total': 0,
+                'margin_pct': 0.0,
                 'tier_price': 0,
             }
         entry = by_type[pt]
@@ -313,10 +576,14 @@ def batch_summary_metrics(orders):
     is_single_batch = len(distinct_batches) == 1
     for pt, entry in by_type.items():
         entry['tier_price'] = lookup_supplier_tier_price(pt, entry['qty']) if is_single_batch else 0
+        entry['profit_total'] = entry['sell_total'] - entry['cost_total']
+        entry['margin_pct'] = round((entry['profit_total'] / entry['sell_total']) * 100, 1) if entry['sell_total'] > 0 else 0.0
 
     return {
         'total_orders': total_orders,
         'cancelled_orders': cancelled_orders,
+        'priced_orders': priced_orders,
+        'missing_sell_orders': missing_sell_orders,
         'total_qty': total_qty,
         'sell_total': sell_total,
         'cost_subtotal': cost_subtotal,
@@ -374,11 +641,57 @@ def current_batch_overview():
 def get_grouped_supplier_tiers():
     """Returns dict {category: [SupplierCostTier, ...]} for UI editor."""
     ensure_default_supplier_tiers()
-    grouped = {cat: [] for cat in TIER_CATEGORIES}
+    grouped = {cat: [] for cat in get_tier_categories()}
     for t in SupplierCostTier.query.order_by(SupplierCostTier.category.asc(), SupplierCostTier.min_qty.asc()).all():
         if t.category in grouped:
             grouped[t.category].append(t)
     return grouped
+
+
+def build_tier_calc_payload(batch_keys=None):
+    """Builds JSON-serializable tier + per-cluster quantity map for live client-side cost & profit previews."""
+    supplier_tiers_grouped = get_grouped_supplier_tiers()
+    product_types = get_product_types()
+    product_type_short = get_product_type_short()
+    product_type_colors = get_product_type_colors()
+    tier_categories = get_tier_categories()
+    custom_category_keys = get_custom_category_keys()
+
+    cluster_qtys = {}
+    keys = [k for k in (batch_keys or []) if k]
+    if keys:
+        rows = db.session.query(
+            CustomerOrder.batch_key,
+            CustomerOrder.product_type,
+            func.coalesce(func.sum(CustomerOrder.quantity), 0),
+        ).filter(
+            CustomerOrder.batch_key.in_(keys),
+            CustomerOrder.order_status != 'Đã hủy',
+        ).group_by(CustomerOrder.batch_key, CustomerOrder.product_type).all()
+        for bkey, ptype, qty in rows:
+            cluster_qtys.setdefault(bkey, {})[ptype] = int(qty or 0)
+
+    return {
+        'tiers': {
+            cat: [
+                {'min_qty': int(t.min_qty), 'max_qty': int(t.max_qty), 'unit_price': int(t.unit_price)}
+                for t in rows
+            ]
+            for cat, rows in supplier_tiers_grouped.items()
+        },
+        'tier_categories': list(tier_categories),
+        'colors': product_type_colors,
+        'custom_matchers': [
+            {
+                'key': cat,
+                'label': product_types.get(cat, cat),
+                'short': product_type_short.get(cat, cat),
+            }
+            for cat in tier_categories
+            if cat in custom_category_keys
+        ],
+        'cluster_qtys': cluster_qtys,
+    }
 
 
 def available_order_months(selected_ym: str):
@@ -487,7 +800,7 @@ def monthly_supplier_dashboard_data(year: int, month: int):
         spark_unpaid.append(b_unpaid)
 
         for o in b_orders:
-            pt = o.product_type if o.product_type in PRODUCT_TYPES else 'other'
+            pt = o.product_type or 'other'
             if pt not in heat_map:
                 heat_map[pt] = {s: {'cost': 0, 'qty': 0} for s in (1, 2, 3, 4)}
             heat_map[pt][slot]['cost'] += int(o.cost_total or 0)
@@ -552,6 +865,7 @@ def monthly_supplier_dashboard_data(year: int, month: int):
         })
 
     # Donut breakdown by product type (sorted by cost desc)
+    colors_map = get_product_type_colors()
     total_cost_for_pct = sum(item['cost_total'] for item in cur_m['by_type'])
     donut_categories = []
     for item in sorted(cur_m['by_type'], key=lambda x: x['cost_total'], reverse=True):
@@ -563,7 +877,7 @@ def monthly_supplier_dashboard_data(year: int, month: int):
             'qty': item['qty'],
             'orders': item['count'],
             'pct': pct,
-            'color': DONUT_PALETTE.get(item['type'], '#64748B'),
+            'color': colors_map.get(item['type'], DONUT_PALETTE.get(item['type'], '#64748B')),
         })
 
     # Heatmap rows: active product types ordered by total monthly cost desc
@@ -573,7 +887,7 @@ def monthly_supplier_dashboard_data(year: int, month: int):
         reverse=True,
     )
     if not active_pts:
-        active_pts = ['lanyard', 'pvc', 'holder']
+        active_pts = list(get_tier_categories())[:5]
         for pt in active_pts:
             heat_map[pt] = {s: {'cost': 0, 'qty': 0} for s in (1, 2, 3, 4)}
 
@@ -601,12 +915,14 @@ def monthly_supplier_dashboard_data(year: int, month: int):
             'total_qty': row_qty,
         })
 
-    # Top 5 highest-cost items in this month
+    # Top 5 highest-cost items in this month (also carry sell_total & profit for quick margin check)
     top_sorted = sorted(month_orders, key=lambda o: (int(o.cost_total or 0), int(o.quantity or 0)), reverse=True)[:5]
     top_max = max((int(o.cost_total or 0) for o in top_sorted), default=0)
     top_items = []
     for o in top_sorted:
         ct = int(o.cost_total or 0)
+        st = int(o.sell_total or 0)
+        pr = st - ct
         top_items.append({
             'id': o.id,
             'label': o.display_label,
@@ -614,6 +930,9 @@ def monthly_supplier_dashboard_data(year: int, month: int):
             'customer_phone': o.customer_phone,
             'qty': int(o.quantity or 0),
             'cost_total': ct,
+            'sell_total': st,
+            'profit': pr,
+            'margin_pct': round((pr / st) * 100, 1) if st > 0 else 0.0,
             'week_tag': batch_week_tag(o.batch_key),
             'pct_of_max': round((ct / top_max) * 100, 1) if top_max > 0 else 0.0,
         })
@@ -632,6 +951,8 @@ def monthly_supplier_dashboard_data(year: int, month: int):
             'sell_total': cur_m['sell_total'],
             'profit_total': cur_m['profit_total'],
             'margin_pct': cur_m['margin_pct'],
+            'priced_orders': cur_m['priced_orders'],
+            'missing_sell_orders': cur_m['missing_sell_orders'],
             'cost_unpaid': cur_m['cost_unpaid'],
             'cost_paid': cur_m['cost_paid'],
             'total_orders': cur_m['total_orders'],

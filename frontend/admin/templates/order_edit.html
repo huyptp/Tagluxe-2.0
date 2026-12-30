@@ -94,9 +94,10 @@
       </div>
       <div class="form-group">
         <label for="editCostExtra">Tiền VAT + Phí (đ)</label>
-        <input id="editCostExtra" name="cost_extra" type="number" min="0" step="500" value="{{ order.cost_extra }}" class="form-control">
+        <input id="editCostExtra" name="cost_extra" type="number" min="0" step="1" value="{{ order.cost_extra }}" class="form-control">
       </div>
     </div>
+    <div class="order-profit-preview-bar" data-order-profit-preview data-edit-orig-qty="{{ order.quantity }}" data-edit-orig-ptype="{{ order.product_type }}" data-edit-orig-batch="{{ order.batch_key }}" aria-live="polite"></div>
     <div class="form-group" style="margin-bottom:14px">
       <label class="team-checkbox">
         <input type="checkbox" name="supplier_paid" value="1" {% if order.supplier_paid %}checked{% endif %}>
@@ -138,5 +139,6 @@
       <button type="submit" class="btn btn-primary">Lưu thay đổi đơn hàng</button>
     </div>
   </form>
+  <script id="orderTierCalcData" type="application/json">{{ tier_calc_payload|tojson }}</script>
 </section>
 {% endblock %}

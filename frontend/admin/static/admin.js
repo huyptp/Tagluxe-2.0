@@ -98,19 +98,115 @@ document.addEventListener('DOMContentLoaded',()=>{
  lbClose?.addEventListener('click', closeLightbox);
  document.addEventListener('keydown', e => { if (e.key === 'Escape' && lb && !lb.hidden) closeLightbox(); });
 
- // Live order selling total calculator (quantity × unit price -> sell total)
+ // Live order selling total & gross profit calculator (qty × sell_unit -> sell_total & live profit preview)
  document.querySelectorAll('[data-order-calc-form]').forEach(form => {
    const qty = form.querySelector('[data-calc-qty]');
    const unit = form.querySelector('[data-calc-sell-unit]');
    const total = form.querySelector('[data-calc-sell-total]');
    if (!qty || !unit || !total) return;
+
+   const previewEl = form.querySelector('[data-order-profit-preview]');
+   const fmtInt = n => Math.round(Number(n || 0)).toLocaleString('en-US');
+   const readTierJson = () => {
+     const el = document.getElementById('orderTierCalcData') || document.getElementById('supplierTierData');
+     try { return el ? JSON.parse(el.textContent) : null; } catch { return null; }
+   };
+   const batchKeyFromDate = iso => {
+     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '').trim());
+     if (!m) return '';
+     const d = parseInt(m[3], 10);
+     return `${m[1]}-${m[2]}-C${d <= 8 ? 1 : (d <= 16 ? 2 : (d <= 24 ? 3 : 4))}`;
+   };
+   const lookupTier = (td, ptype, totalQty) => {
+     const list = td?.tiers?.[ptype];
+     if (!Array.isArray(list) || !list.length || totalQty <= 0) return 0;
+     for (const t of list) if (totalQty >= t.min_qty && totalQty <= t.max_qty) return Number(t.unit_price) || 0;
+     if (totalQty < list[0].min_qty) return Number(list[0].unit_price) || 0;
+     let matched = list[0];
+     for (const t of list) { if (t.min_qty <= totalQty) matched = t; else break; }
+     return Number(matched.unit_price) || 0;
+   };
+
+   const renderProfitPreview = () => {
+     if (!previewEl) return;
+     const q = Math.max(0, parseInt(qty.value || '0', 10) || 0);
+     const extraEl = form.elements.namedItem('cost_extra');
+     const costUnitEl = form.elements.namedItem('cost_unit_price');
+     const costModeEl = form.elements.namedItem('cost_mode');
+     const ptypeEl = form.elements.namedItem('product_type');
+     const batchEl = form.elements.namedItem('batch_key');
+     const dateEl = form.elements.namedItem('order_date');
+
+     const extra = Math.max(0, parseInt(extraEl?.value || '0', 10) || 0);
+     const rawCost = String(costUnitEl?.value || '').trim();
+     const isAutoMode = costModeEl ? costModeEl.value === 'auto' : rawCost === '';
+     let estUnitCost = 0;
+     let costLabel = 'Giá vốn (nhập + phí)';
+
+     if (!isAutoMode && rawCost !== '') {
+       estUnitCost = Math.max(0, parseInt(rawCost, 10) || 0);
+     } else {
+       const td = readTierJson();
+       const ptype = ptypeEl?.value || 'lanyard';
+       const rawBatch = String(batchEl?.value || '').trim();
+       const bkey = (rawBatch && rawBatch !== 'auto') ? rawBatch : batchKeyFromDate(dateEl?.value || '');
+       const baseQty = (bkey && td?.cluster_qtys?.[bkey]?.[ptype]) || 0;
+       const origQty = parseInt(previewEl.dataset.editOrigQty || '0', 10) || 0;
+       const origPtype = previewEl.dataset.editOrigPtype || '';
+       const origBatch = previewEl.dataset.editOrigBatch || '';
+       const projectedQty = (origQty > 0 && bkey === origBatch && ptype === origPtype)
+         ? Math.max(0, baseQty - origQty) + q
+         : baseQty + q;
+       estUnitCost = lookupTier(td, ptype, projectedQty);
+       if (estUnitCost > 0) costLabel = `Giá vốn tự tính (~${fmtInt(estUnitCost)} đ/cái)`;
+     }
+
+     const estCostTotal = q * estUnitCost + extra;
+     const rawTotal = String(total.value || '').trim();
+     const sellUnit = Math.max(0, parseInt(unit.value || '0', 10) || 0);
+     const sellTotal = rawTotal !== '' ? Math.max(0, parseInt(rawTotal, 10) || 0) : (q * sellUnit);
+
+     if (sellTotal > 0) {
+       const profit = sellTotal - estCostTotal;
+       const margin = Math.round((profit / sellTotal) * 1000) / 10;
+       const tone = profit < 0 ? 'is-neg' : (margin < 25 ? 'is-warn' : 'is-pos');
+       const sign = profit >= 0 ? '+' : '';
+       previewEl.className = `order-profit-preview-bar ${tone}`;
+       previewEl.innerHTML = `<span>Doanh thu: <strong>${fmtInt(sellTotal)} đ</strong></span>`
+         + `<span>${costLabel}: <strong>${fmtInt(estCostTotal)} đ</strong></span>`
+         + `<span class="opp-profit">Lãi gộp dự kiến: <strong>${sign}${fmtInt(profit)} đ (${margin}%)</strong></span>`;
+     } else {
+       previewEl.className = 'order-profit-preview-bar is-empty';
+       previewEl.innerHTML = `<span>${costLabel}: <strong>${fmtInt(estCostTotal)} đ</strong></span>`
+         + `<span class="muted">Nhập <strong>Đơn giá bán</strong> hoặc <strong>Tổng doanh thu</strong> của khách để tự tính Lãi gộp</span>`;
+     }
+   };
+
    const syncTotal = () => {
      const q = parseInt(qty.value, 10) || 0;
-     const u = parseInt(unit.value, 10) || 0;
-     if (q > 0 && u > 0) total.value = String(q * u);
+     const rawU = String(unit.value || '').trim();
+     const u = parseInt(rawU, 10) || 0;
+     if (rawU === '') total.value = '';
+     else if (q > 0 && u > 0) total.value = String(q * u);
+     renderProfitPreview();
+     form.dispatchEvent(new CustomEvent('order-calc:sync', {bubbles: true}));
    };
    qty.addEventListener('input', syncTotal);
    unit.addEventListener('input', syncTotal);
+   total.addEventListener('input', () => {
+     renderProfitPreview();
+     form.dispatchEvent(new CustomEvent('order-calc:sync', {bubbles: true}));
+   });
+   if (previewEl) {
+     ['product_type', 'batch_key', 'order_date', 'cost_mode', 'cost_unit_price', 'cost_extra'].forEach(name => {
+       const el = form.elements.namedItem(name);
+       if (!el) return;
+       el.addEventListener('input', renderProfitPreview);
+       el.addEventListener('change', renderProfitPreview);
+     });
+     form.addEventListener('admin:save-success', () => setTimeout(renderProfitPreview, 30));
+     renderProfitPreview();
+   }
  });
 
  // Instant local preview when attaching a mockup file

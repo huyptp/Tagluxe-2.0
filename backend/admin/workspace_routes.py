@@ -191,8 +191,9 @@ def customer_form(phone=None,profile=None,latest=None):
 def admin_customer_detail(phone):
     from backend.models import CustomerOrder
     from backend.admin.order_services import (
-        ORDER_STATUSES, PRODUCT_TYPES, adjacent_batch_options,
-        batch_label, batch_summary_metrics, default_batch_key, infer_product_type,
+        ORDER_STATUSES, adjacent_batch_options,
+        batch_label, batch_summary_metrics, build_tier_calc_payload, default_batch_key,
+        get_product_type_colors, get_product_types, infer_product_type, product_type_label,
     )
     query = Quote.query.filter_by(phone=phone)
     latest = query.order_by(Quote.created_at.desc(), Quote.id.desc()).first()
@@ -240,6 +241,8 @@ def admin_customer_detail(phone):
 
     today = local_today()
     order_metrics = batch_summary_metrics(orders)
+    batch_options = adjacent_batch_options(today.year, today.month)
+    tier_calc_payload = build_tier_calc_payload([b['key'] for b in batch_options])
     from backend.services.followup_reminders import last_delivery, STATE_LABELS
     return render_template(
         'admin/customer_detail.html',
@@ -250,9 +253,12 @@ def admin_customer_detail(phone):
         order_metrics=order_metrics,
         prefill_order=prefill_order,
         open_new_order=bool(prefill_order or request.args.get('new_order') == '1'),
-        product_types=PRODUCT_TYPES,
+        product_types=get_product_types(),
+        product_type_colors=get_product_type_colors(),
+        product_type_label=product_type_label,
         order_statuses=ORDER_STATUSES,
-        batch_options=adjacent_batch_options(today.year, today.month),
+        batch_options=batch_options,
+        tier_calc_payload=tier_calc_payload,
         default_batch=default_batch_key(today),
         today_iso=today.isoformat(),
         batch_label=batch_label,
