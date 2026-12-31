@@ -1312,3 +1312,4 @@ from backend.admin import agent_routes  # noqa: E402,F401
 from backend.admin import team_routes  # noqa: E402,F401
 from backend.admin import billing_routes  # noqa: E402,F401
 from backend.admin import reminder_routes  # noqa: E402,F401
+from backend.admin import document_routes  # noqa: E402,F401

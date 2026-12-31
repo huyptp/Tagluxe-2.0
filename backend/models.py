@@ -652,3 +652,56 @@ class OutboundProspect(db.Model):
             'updated_at': self.updated_at.strftime('%d/%m/%Y %H:%M') if self.updated_at else '',
             'created_by': self.created_by,
         }
+
+
+class BusinessDocument(db.Model):
+    """Saved Vietnamese business documents: quotation ('quote'), contract ('contract'), handover ('handover')."""
+    __tablename__ = 'business_documents'
+
+    id = db.Column(db.String(32), primary_key=True)
+    doc_type = db.Column(db.String(20), nullable=False, default='quote', index=True)
+    doc_number = db.Column(db.String(80), nullable=False, default='')
+    doc_date = db.Column(db.Date, nullable=False, index=True)
+    customer_name = db.Column(db.String(200), nullable=False, default='')
+    customer_phone = db.Column(db.String(30), nullable=False, default='', index=True)
+    tax_code = db.Column(db.String(40), nullable=False, default='')
+    source_quote_id = db.Column(db.String(32), nullable=True, index=True)
+    source_order_id = db.Column(db.String(32), nullable=True, index=True)
+    parent_doc_id = db.Column(db.String(32), nullable=True, index=True)
+    subtotal = db.Column(db.Integer, nullable=False, default=0)
+    vat_amount = db.Column(db.Integer, nullable=False, default=0)
+    grand_total = db.Column(db.Integer, nullable=False, default=0)
+    payload_json = db.Column(db.Text, nullable=False, default='{}')
+    created_at = db.Column(db.DateTime, nullable=False, default=vietnam_now, index=True)
+    updated_at = db.Column(db.DateTime, nullable=False, default=vietnam_now)
+    updated_by = db.Column(db.String(80), nullable=False, default='admin')
+
+    @property
+    def payload(self) -> dict:
+        try:
+            data = json.loads(self.payload_json or '{}')
+            return data if isinstance(data, dict) else {}
+        except (ValueError, TypeError):
+            return {}
+
+    def to_dict(self) -> dict:
+        return {
+            'id': self.id,
+            'doc_type': self.doc_type,
+            'doc_number': self.doc_number or '',
+            'doc_date': self.doc_date.isoformat() if self.doc_date else '',
+            'doc_date_display': self.doc_date.strftime('%d/%m/%Y') if self.doc_date else '',
+            'customer_name': self.customer_name or '',
+            'customer_phone': self.customer_phone or '',
+            'tax_code': self.tax_code or '',
+            'source_quote_id': self.source_quote_id or '',
+            'source_order_id': self.source_order_id or '',
+            'parent_doc_id': self.parent_doc_id or '',
+            'subtotal': int(self.subtotal or 0),
+            'vat_amount': int(self.vat_amount or 0),
+            'grand_total': int(self.grand_total or 0),
+            'payload': self.payload,
+            'created_at': self.created_at.strftime('%d/%m/%Y %H:%M') if self.created_at else '',
+            'updated_at': self.updated_at.strftime('%d/%m/%Y %H:%M') if self.updated_at else '',
+            'updated_by': self.updated_by or '',
+        }

@@ -14,6 +14,7 @@ SAVE_ENDPOINTS = {
     'admin_batch_autofill_sell_prices',
     'admin_supplier_tiers_update', 'admin_supplier_type_add', 'admin_supplier_type_delete',
     'admin_supplier_accessories_update', 'admin_supplier_accessory_add', 'admin_supplier_accessory_delete',
+    'admin_document_save', 'admin_document_delete', 'admin_document_issuer_save',
     'admin_ai_company_quote_create', 'admin_ai_company_config',
 }
 

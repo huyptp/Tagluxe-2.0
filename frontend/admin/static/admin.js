@@ -28,7 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
  if(count) count.textContent=selected; if(all){all.checked=selected>0&&selected===boxes.length;all.indeterminate=selected>0&&selected<boxes.length;}};
   all?.addEventListener('change',()=>{boxes.forEach(b=>b.checked=all.checked);update();});boxes.forEach(b=>b.addEventListener('change',update));bulkStatus?.addEventListener('change',update);update();
   document.getElementById('bulkQuoteForm')?.addEventListener('submit', e => {if(!boxes.some(b=>b.checked)){e.preventDefault();alert('Vui lòng chọn ít nhất một báo giá.');}else if(!confirm('Cập nhật trạng thái cho các báo giá đã chọn?'))e.preventDefault();});
-  document.querySelectorAll('form[method="POST"],form[method="post"]').forEach(form => form.addEventListener('submit',e=>{if(e.defaultPrevented||!form.checkValidity())return;const button=e.submitter;if(button){setTimeout(()=>{if(!e.defaultPrevented&&form.dataset.saving!=='1'){button.disabled=true;button.setAttribute('aria-busy','true');}},0);}}));
+  document.querySelectorAll('form[method="POST"],form[method="post"]').forEach(form => form.addEventListener('submit',e=>{if(e.defaultPrevented||!form.checkValidity())return;const button=e.submitter;if(button&&button.dataset.noLock!=='1'){setTimeout(()=>{if(!e.defaultPrevented&&form.dataset.saving!=='1'){button.disabled=true;button.setAttribute('aria-busy','true');}},0);}}));
   const productSearch=document.getElementById('productSearch');
   productSearch?.addEventListener('input',()=>{const term=productSearch.value.toLocaleLowerCase('vi'); document.querySelectorAll('[data-product-row]').forEach(row=>row.hidden=!row.textContent.toLocaleLowerCase('vi').includes(term));});
 });

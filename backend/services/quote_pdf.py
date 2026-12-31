@@ -44,10 +44,10 @@ DEFAULT_ISSUER = {
     'bank_account_name': 'CÔNG TY TNHH ĐẦU TƯ & PHÁT TRIỂN CÔNG NGHỆ ĐỨC ANH',
     'bank_account_number': '0821100117006',
     'bank_name': 'Ngân hàng TMCP Quân Đội - Chi nhánh Thăng Long – PGD Nhân Chính',
-    'city': 'Hà Nội',
+    'city': 'TP.HCM',
     'department': 'Phòng Kinh doanh',
     'validity_days': 60,
-    'lead_time': '2-4 ngày làm việc kể từ ngày duyệt mẫu (không tính chủ nhật và ngày lễ).',
+    'lead_time': '5 ngày kể từ ngày nhận cọc (không tính chủ nhật và ngày lễ).',
     'payment_method': 'Chuyển khoản',
 }
 
@@ -464,9 +464,9 @@ def generate_quote_pdf_bytes(spec: dict) -> tuple[bytes, str]:
     story.append(Paragraph(f'<b>3.&nbsp;&nbsp;Đơn vị nhận sản phẩm - Địa chỉ nhận:</b> {escape(addr_text)}', s_term))
     story.append(Paragraph(f'<b>4.&nbsp;&nbsp;Phương thức thanh toán:</b> {escape(payment_method)}', s_term))
     story.append(Paragraph('Thông tin chuyển khoản:', s_bank_hdr))
-    story.append(Paragraph(f'Tên tài khoản: <b>{escape(issuer["bank_account_name"])}</b>', s_bank_line))
-    story.append(Paragraph(f'Số tài khoản: <b>{escape(issuer["bank_account_number"])}</b>', s_bank_line))
-    story.append(Paragraph(f'Ngân hàng: <b>{escape(issuer["bank_name"])}</b>', s_bank_line))
+    story.append(Paragraph(f'+&nbsp;&nbsp;Tên tài khoản: <b>{escape(issuer["bank_account_name"])}</b>', s_bank_line))
+    story.append(Paragraph(f'+&nbsp;&nbsp;Số tài khoản: <b>{escape(issuer["bank_account_number"])}</b>', s_bank_line))
+    story.append(Paragraph(f'+&nbsp;&nbsp;Ngân hàng: <b>{escape(issuer["bank_name"])}</b>', s_bank_line))
 
     story.append(Paragraph(
         f'{escape(issuer["city"])}, ngày {qdate.day} tháng {qdate.month} năm {qdate.year}',

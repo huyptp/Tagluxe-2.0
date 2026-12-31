@@ -1,0 +1,967 @@
+{% extends 'admin/base.html' %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">CHỨNG TỪ &amp; HỒ SƠ BÁN HÀNG</div>
+    <h1>Báo giá · Hợp đồng · Bàn giao</h1>
+    <p>Tạo, lưu và xuất file PDF / Word (.docx) chuẩn mẫu Công ty Đức Anh — chuyển đổi 1 chạm từ Báo giá → Hợp đồng → Biên bản bàn giao.</p>
+  </div>
+  <div class="heading-actions">
+    <a class="btn btn-secondary" href="{{ url_for('admin.admin_documents', tab=active_tab) }}">
+      <i data-lucide="file-plus-2" aria-hidden="true"></i>
+      <span>Tạo chứng từ mới</span>
+    </a>
+  </div>
+</div>
+
+<!-- Editable Default Issuer (Bên B — Công ty Đức Anh) -->
+<details class="admin-card doc-issuer-drawer" id="docIssuerDrawer">
+  <summary class="doc-issuer-summary">
+    <span>
+      <i data-lucide="building-2" aria-hidden="true"></i>
+      <strong>Thông tin mặc định Công ty (Bên B / Bên giao):</strong>
+      <span class="muted">{{ issuer_defaults.contract_company_name }} · STK {{ issuer_defaults.bank_account_number }}</span>
+    </span>
+    <span class="badge badge-neutral">Chỉnh mặc định</span>
+  </summary>
+  <form id="docIssuerForm" method="POST" action="{{ url_for('admin.admin_document_issuer_save') }}" class="doc-issuer-form" aria-labelledby="docIssuerTitle">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <h2 id="docIssuerTitle" class="visually-hidden">Cập nhật thông tin mặc định Bên B</h2>
+    <div class="doc-grid-2">
+      <div class="form-group">
+        <label for="issCompany">Tên công ty (Báo giá &amp; Bàn giao)</label>
+        <input id="issCompany" name="company_name" class="form-control" value="{{ issuer_defaults.company_name }}" required>
+      </div>
+      <div class="form-group">
+        <label for="issContractCompany">Tên công ty (Hợp đồng Bên B)</label>
+        <input id="issContractCompany" name="contract_company_name" class="form-control" value="{{ issuer_defaults.contract_company_name }}" required>
+      </div>
+    </div>
+    <div class="doc-grid-3">
+      <div class="form-group">
+        <label for="issRep">Người đại diện ký HĐ</label>
+        <input id="issRep" name="representative" class="form-control" value="{{ issuer_defaults.representative }}">
+      </div>
+      <div class="form-group">
+        <label for="issRepTitle">Chức vụ</label>
+        <input id="issRepTitle" name="representative_title" class="form-control" value="{{ issuer_defaults.representative_title }}">
+      </div>
+      <div class="form-group">
+        <label for="issTax">Mã số thuế</label>
+        <input id="issTax" name="tax_code" class="form-control" value="{{ issuer_defaults.tax_code }}" inputmode="numeric" autocorrect="off" spellcheck="false">
+      </div>
+    </div>
+    <div class="form-group">
+      <label for="issAddress">Địa chỉ công ty (Bên B)</label>
+      <input id="issAddress" name="address" class="form-control" value="{{ issuer_defaults.address }}" autocomplete="street-address">
+    </div>
+    <div class="doc-grid-3">
+      <div class="form-group">
+        <label for="issBankAccName">Tên tài khoản nhận tiền</label>
+        <input id="issBankAccName" name="bank_account_name" class="form-control" value="{{ issuer_defaults.bank_account_name }}">
+      </div>
+      <div class="form-group">
+        <label for="issBankNum">Số tài khoản</label>
+        <input id="issBankNum" name="bank_account_number" class="form-control" value="{{ issuer_defaults.bank_account_number }}" inputmode="numeric" autocorrect="off" spellcheck="false">
+      </div>
+      <div class="form-group">
+        <label for="issBankName">Ngân hàng &amp; chi nhánh</label>
+        <input id="issBankName" name="bank_name" class="form-control" value="{{ issuer_defaults.bank_name }}">
+      </div>
+    </div>
+    <div class="doc-grid-4">
+      <div class="form-group">
+        <label for="issCity">Địa điểm ký (Thành phố)</label>
+        <input id="issCity" name="city" class="form-control" value="{{ issuer_defaults.city }}">
+      </div>
+      <div class="form-group">
+        <label for="issDept">Bộ phận ký báo giá</label>
+        <input id="issDept" name="department" class="form-control" value="{{ issuer_defaults.department }}">
+      </div>
+      <div class="form-group">
+        <label for="issSender">Đại diện giao hàng mặc định</label>
+        <input id="issSender" name="sender_name" class="form-control" value="{{ issuer_defaults.sender_name }}">
+      </div>
+      <div class="form-group">
+        <label for="issSenderPhone">SĐT người giao hàng</label>
+        <input id="issSenderPhone" name="sender_phone" class="form-control" value="{{ issuer_defaults.sender_phone }}" inputmode="tel">
+      </div>
+    </div>
+    <div class="doc-form-footer-inline">
+      <button type="submit" class="btn btn-primary btn-sm">Lưu thông tin mặc định Bên B</button>
+    </div>
+  </form>
+</details>
+
+<!-- MAIN DOCUMENT COMPOSER CARD -->
+<section class="admin-card doc-composer-card" id="docComposerCard">
+  <!-- Accessible Single-Row Document Type Tabs -->
+  <div class="doc-tabs-head">
+    <div class="doc-tablist" role="tablist" aria-label="Chọn loại chứng từ">
+      <button type="button" role="tab" id="tab-quote" class="doc-tab-btn" data-doc-tab="quote" aria-selected="{{ 'true' if active_tab == 'quote' else 'false' }}" tabindex="{{ '0' if active_tab == 'quote' else '-1' }}">
+        <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
+        <span>1. Bảng Báo Giá</span>
+        <small class="doc-tab-tag">Mẫu Đức Anh</small>
+      </button>
+      <button type="button" role="tab" id="tab-contract" class="doc-tab-btn" data-doc-tab="contract" aria-selected="{{ 'true' if active_tab == 'contract' else 'false' }}" tabindex="{{ '0' if active_tab == 'contract' else '-1' }}">
+        <i data-lucide="file-signature" aria-hidden="true"></i>
+        <span>2. Hợp Đồng Kinh Tế</span>
+        <small class="doc-tab-tag">Mẫu HĐKT</small>
+      </button>
+      <button type="button" role="tab" id="tab-handover" class="doc-tab-btn" data-doc-tab="handover" aria-selected="{{ 'true' if active_tab == 'handover' else 'false' }}" tabindex="{{ '0' if active_tab == 'handover' else '-1' }}">
+        <i data-lucide="package-check" aria-hidden="true"></i>
+        <span>3. Biên Bản Bàn Giao</span>
+        <small class="doc-tab-tag">Mẫu Đức Anh</small>
+      </button>
+    </div>
+    <div class="doc-editing-pill" id="docEditingBadge" {% if not editing_doc_id %}hidden{% endif %}>
+      <span>Đang sửa hồ sơ: <strong id="docEditingIdLabel">{{ editing_doc_id }}</strong></span>
+    </div>
+  </div>
+
+  <!-- Quick 1-click import bar -->
+  <div class="doc-import-bar">
+    <span class="doc-import-label"><i data-lucide="zap" aria-hidden="true"></i> Nạp nhanh dữ liệu:</span>
+    <div class="doc-import-controls">
+      <div class="doc-import-field">
+        <label for="quickImportCustomer" class="visually-hidden">Chọn khách hàng có sẵn</label>
+        <input id="quickImportCustomer" list="docCustomerDatalist" class="form-control" placeholder="Tìm khách hàng (tên / công ty / SĐT)…" autocomplete="off">
+        <datalist id="docCustomerDatalist">
+          {% for c in customers_quick %}
+          <option value="{{ c.company or c.name }} ({{ c.phone }})"></option>
+          {% endfor %}
+        </datalist>
+      </div>
+      <div class="doc-import-field">
+        <label for="quickImportQuote" class="visually-hidden">Nạp từ báo giá web</label>
+        <select id="quickImportQuote" class="form-control">
+          <option value="">— Nạp từ Báo giá web —</option>
+          {% for q in quotes_quick %}
+          <option value="{{ q.id }}">{{ q.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="doc-import-field">
+        <label for="quickImportOrder" class="visually-hidden">Nạp từ đơn hàng</label>
+        <select id="quickImportOrder" class="form-control">
+          <option value="">— Nạp từ Đơn hàng sản xuất —</option>
+          {% for o in orders_quick %}
+          <option value="{{ o.id }}">{{ o.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <form id="businessDocForm" method="POST" action="{{ url_for('admin.admin_document_save') }}" aria-labelledby="docFormHeading">
+    <h2 id="docFormHeading" class="visually-hidden">Biểu mẫu soạn thảo chứng từ</h2>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" id="docIdInput" name="doc_id" value="{{ editing_doc_id }}">
+    <input type="hidden" id="docTypeInput" name="doc_type" value="{{ active_tab }}">
+    <input type="hidden" id="docSourceQuote" name="source_quote_id" value="{{ initial_doc.source_quote_id or '' }}">
+    <input type="hidden" id="docSourceOrder" name="source_order_id" value="{{ initial_doc.source_order_id or '' }}">
+    <input type="hidden" id="docParentId" name="parent_doc_id" value="{{ initial_doc.parent_doc_id or '' }}">
+    <input type="hidden" id="docExportFormat" name="export_format" value="pdf">
+    <input type="hidden" id="docExportDisposition" name="disposition" value="attachment">
+    <input type="hidden" name="include_vat_present" value="1">
+    <input type="hidden" name="include_nda_present" value="1">
+    <input type="hidden" name="show_prices_present" value="1">
+
+    <!-- SECTION A: Document Info & Customer (Bên A) -->
+    <fieldset class="doc-fieldset">
+      <legend>Thông tin khách hàng (Bên A / Kính gửi) &amp; số chứng từ</legend>
+      <div class="doc-grid-3">
+        <div class="form-group doc-span-2">
+          <label for="docCustomerName">Tên công ty / Đơn vị khách hàng <span class="required-mark" aria-hidden="true">*</span></label>
+          <input id="docCustomerName" name="customer_name" class="form-control" required maxlength="200" autocomplete="organization" value="{{ initial_doc.customer_name }}" placeholder="VD: CÔNG TY TNHH HÌNH ẢNH CON CHIM NHẠI">
+        </div>
+        <div class="form-group">
+          <label for="docDate">Ngày lập chứng từ <span class="required-mark" aria-hidden="true">*</span></label>
+          <input id="docDate" name="doc_date" type="date" class="form-control" required value="{{ initial_doc.doc_date }}">
+        </div>
+      </div>
+
+      <div class="doc-grid-3">
+        <div class="form-group">
+          <label for="docNumber">Số chứng từ <small class="muted">(để trống tự đánh số)</small></label>
+          <div class="doc-inline-input">
+            <input id="docNumber" name="doc_number" class="form-control" maxlength="80" autocorrect="off" spellcheck="false" value="{{ initial_doc.doc_number }}" placeholder="VD: 0401/2027/HĐKT/ĐA-DS">
+            <button type="button" id="btnSuggestNumber" class="btn btn-secondary btn-sm" title="Tự gợi ý số chứng từ theo ngày &amp; tên công ty">Tự đánh số</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="docCustomerPhone">Số điện thoại liên hệ</label>
+          <input id="docCustomerPhone" name="customer_phone" class="form-control" maxlength="30" inputmode="tel" autocomplete="tel" value="{{ initial_doc.customer_phone }}" placeholder="0901 234 567">
+        </div>
+        <div class="form-group" data-doc-only="contract">
+          <label for="docTaxCode">Mã số thuế (Bên A)</label>
+          <input id="docTaxCode" name="customer_tax_code" class="form-control" maxlength="40" inputmode="numeric" autocorrect="off" spellcheck="false" value="{{ initial_doc.customer_tax_code }}" placeholder="0314567022">
+        </div>
+        <div class="form-group" data-doc-only="quote">
+          <label for="docCityOverride">Địa điểm ký (Thành phố)</label>
+          <input id="docCityOverride" name="issuer_city" class="form-control" maxlength="60" value="{{ initial_doc.issuer.city if initial_doc.issuer else issuer_defaults.city }}" placeholder="TP.HCM">
+        </div>
+        <div class="form-group" data-doc-only="handover">
+          <label for="docContractRef">Căn cứ Hợp đồng / Đơn hàng số</label>
+          <input id="docContractRef" name="contract_ref" class="form-control" maxlength="80" autocorrect="off" spellcheck="false" value="{{ initial_doc.contract_ref }}" placeholder="VD: 0401/2027/HĐKT/ĐA-DS">
+        </div>
+      </div>
+
+      <!-- Contract Party A Representative -->
+      <div class="doc-grid-3" data-doc-only="contract">
+        <div class="form-group">
+          <label for="docCustomerRep">Người đại diện Bên A</label>
+          <input id="docCustomerRep" name="customer_rep" class="form-control" maxlength="120" value="{{ initial_doc.customer_rep }}" placeholder="VD: Bà NGUYỄN VIỆT TÚ">
+        </div>
+        <div class="form-group">
+          <label for="docCustomerRepTitle">Chức vụ</label>
+          <input id="docCustomerRepTitle" name="customer_rep_title" class="form-control" maxlength="80" value="{{ initial_doc.customer_rep_title }}" placeholder="VD: Giám đốc">
+        </div>
+        <div class="form-group">
+          <label for="docCustomerAddress">Địa chỉ trụ sở (Bên A)</label>
+          <input id="docCustomerAddress" name="customer_address" class="form-control" maxlength="260" autocomplete="street-address" value="{{ initial_doc.customer_address }}" placeholder="Tầng 09, 180 Triệu Việt Vương, Hà Nội">
+        </div>
+      </div>
+
+      <!-- Handover Receiver -->
+      <div class="doc-grid-2" data-doc-only="handover">
+        <div class="form-group">
+          <label for="docReceiverName">Người nhận hàng (Bên A)</label>
+          <input id="docReceiverName" name="receiver_name" class="form-control" maxlength="120" value="{{ initial_doc.receiver_name }}" placeholder="VD: Anh Minh Quân">
+        </div>
+        <div class="form-group">
+          <label for="docReceiverPhone">SĐT người nhận hàng</label>
+          <input id="docReceiverPhone" name="receiver_phone" class="form-control" maxlength="30" inputmode="tel" value="{{ initial_doc.receiver_phone }}" placeholder="0909 123 456">
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-bottom:0">
+        <label for="docDeliveryAddress">Đơn vị nhận / Địa chỉ giao hàng</label>
+        <input id="docDeliveryAddress" name="delivery_address" class="form-control" maxlength="300" autocomplete="street-address" value="{{ initial_doc.delivery_address }}" placeholder="VD: 8A/11D1 Thái Văn Lung, Phường Sài Gòn, TP. Hồ Chí Minh, Việt Nam.">
+      </div>
+    </fieldset>
+
+    <!-- SECTION B: Multi-Item Product Table -->
+    <fieldset class="doc-fieldset">
+      <legend>Danh mục sản phẩm / hạng mục</legend>
+      <div class="doc-items-toolbar">
+        <span class="muted">Chọn mẫu sản phẩm nhanh để tự điền quy cách &amp; đơn giá bán theo bảng giá web, hoặc gõ tự do theo từng khách.</span>
+        <button type="button" id="btnAddDocItem" class="btn btn-secondary btn-sm">
+          <i data-lucide="plus" aria-hidden="true"></i>
+          <span>Thêm dòng sản phẩm</span>
+        </button>
+      </div>
+
+      <div class="table-scroll">
+        <table class="doc-items-table">
+          <thead>
+            <tr>
+              <th style="width:42px;text-align:center">STT</th>
+              <th style="min-width:190px">Nội dung / Hạng mục</th>
+              <th style="width:82px">ĐVT</th>
+              <th style="width:92px;text-align:right">Số lượng</th>
+              <th style="width:125px;text-align:right">Đơn giá (đ)</th>
+              <th style="width:125px;text-align:right">Thành tiền</th>
+              <th style="min-width:230px">Mô tả quy cách (mỗi dòng 1 ý)</th>
+              <th style="width:140px" data-doc-only="handover">Tình trạng</th>
+              <th style="width:42px"></th>
+            </tr>
+          </thead>
+          <tbody id="docItemsBody"></tbody>
+        </table>
+      </div>
+
+      <!-- Tax, Discount & Live Grand Total + Vietnamese Words -->
+      <div class="doc-totals-bar">
+        <div class="doc-totals-controls">
+          <div class="doc-mini-field">
+            <label for="docDiscountPct">Chiết khấu (%)</label>
+            <input id="docDiscountPct" name="discount_pct" type="number" min="0" max="90" step="0.5" class="form-control" value="{{ initial_doc.discount_pct or 0 }}">
+          </div>
+          <div class="doc-mini-field">
+            <label for="docDiscountAmt">Hoặc giảm (đ)</label>
+            <input id="docDiscountAmt" name="discount_amount" type="number" min="0" step="1" class="form-control" value="{{ initial_doc.discount_amount or 0 }}">
+          </div>
+          <div class="doc-mini-field doc-vat-toggle">
+            <div class="doc-check-inline">
+              <input id="docIncludeVat" name="include_vat" type="checkbox" value="1" {% if initial_doc.include_vat %}checked{% endif %}>
+              <label for="docIncludeVat">Tính thuế VAT</label>
+            </div>
+            <select id="docVatRate" name="vat_rate" class="form-control" aria-label="Thuế suất VAT">
+              <option value="8" {% if (initial_doc.vat_rate|float) == 8 %}selected{% endif %}>VAT 8%</option>
+              <option value="10" {% if (initial_doc.vat_rate|float) == 10 %}selected{% endif %}>VAT 10%</option>
+              <option value="5" {% if (initial_doc.vat_rate|float) == 5 %}selected{% endif %}>VAT 5%</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="doc-totals-summary" aria-live="polite">
+          <div class="doc-sum-row"><span>Tạm tính (<strong id="sumTotalQty">0</strong> SP):</span><strong id="sumSubtotal">0 đ</strong></div>
+          <div class="doc-sum-row" id="sumDiscountRow" hidden><span>Chiết khấu:</span><strong id="sumDiscount">-0 đ</strong></div>
+          <div class="doc-sum-row" id="sumVatRow"><span>Thuế VAT (<span id="sumVatPct">8</span>%):</span><strong id="sumVat">0 đ</strong></div>
+          <div class="doc-sum-row is-grand"><span>TỔNG THANH TOÁN:</span><strong id="sumGrandTotal">0 đ</strong></div>
+          <div class="doc-sum-words">Bằng chữ: <em id="sumAmountWords">Không đồng.</em></div>
+        </div>
+      </div>
+    </fieldset>
+
+    <!-- SECTION C1: Quote-specific terms -->
+    <fieldset class="doc-fieldset" data-doc-only="quote">
+      <legend>Điều khoản Báo giá (Mẫu Đức Anh)</legend>
+      <div class="doc-grid-3">
+        <div class="form-group">
+          <label for="docValidityDays">Hiệu lực báo giá (ngày)</label>
+          <input id="docValidityDays" name="validity_days" type="number" min="1" max="365" class="form-control" value="{{ initial_doc.validity_days or 60 }}">
+        </div>
+        <div class="form-group">
+          <label for="docPaymentMethod">Phương thức thanh toán</label>
+          <input id="docPaymentMethod" name="payment_method" class="form-control" value="{{ initial_doc.payment_method or 'Chuyển khoản' }}">
+        </div>
+        <div class="form-group">
+          <label for="docDepartment">Bộ phận ký</label>
+          <input id="docDepartment" name="issuer_department" class="form-control" value="{{ initial_doc.issuer.department if initial_doc.issuer else issuer_defaults.department }}">
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:0">
+        <label for="docLeadTime">2. Thời gian thực hiện</label>
+        <input id="docLeadTime" name="lead_time" class="form-control" value="{{ initial_doc.lead_time }}">
+      </div>
+    </fieldset>
+
+    <!-- SECTION C2: Contract-specific terms -->
+    <fieldset class="doc-fieldset" data-doc-only="contract">
+      <legend>Điều khoản Hợp đồng kinh tế (Điều 1 → Điều 5)</legend>
+      <div class="doc-grid-2">
+        <div class="form-group">
+          <label for="docWorkSummary">Nội dung công việc cần thực hiện (Điều 1)</label>
+          <input id="docWorkSummary" name="work_summary" class="form-control" value="{{ initial_doc.work_summary }}" placeholder="Để trống sẽ tự ghép theo tên hạng mục">
+        </div>
+        <div class="form-group">
+          <label for="docQualityReq">1.3. Yêu cầu đối với dịch vụ</label>
+          <input id="docQualityReq" name="quality_requirement" class="form-control" value="{{ initial_doc.quality_requirement }}">
+        </div>
+      </div>
+      <div class="doc-grid-2">
+        <div class="form-group">
+          <label for="docDeliveryLead">Thời gian giao hàng (Điều 3)</label>
+          <input id="docDeliveryLead" name="delivery_lead_time" class="form-control" value="{{ initial_doc.delivery_lead_time }}">
+        </div>
+        <div class="form-group">
+          <label for="docCopiesText">Số bản hợp đồng (Điều 4)</label>
+          <input id="docCopiesText" name="copies_text" class="form-control" value="{{ initial_doc.copies_text }}">
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="docPaymentTerms">Phương thức thanh toán (Điều 3)</label>
+        <input id="docPaymentTerms" name="payment_terms" class="form-control" value="{{ initial_doc.payment_terms }}">
+        <div class="doc-preset-chips">
+          <button type="button" class="doc-chip-btn" data-fill-target="docPaymentTerms" data-fill-val="Bên A thanh toán cho Bên B 100% giá trị hợp đồng bằng hình thức chuyển khoản.">100% chuyển khoản</button>
+          <button type="button" class="doc-chip-btn" data-fill-target="docPaymentTerms" data-fill-val="Bên A đặt cọc 50% giá trị hợp đồng ngay sau khi ký, thanh toán 50% còn lại trong vòng 03 ngày kể từ khi nhận đủ hàng và hóa đơn VAT.">Cọc 50% · Sau nhận hàng 50%</button>
+          <button type="button" class="doc-chip-btn" data-fill-target="docPaymentTerms" data-fill-val="Bên A thanh toán 100% giá trị hợp đồng trong vòng 05 ngày làm việc kể từ ngày nhận đủ hàng hóa, biên bản bàn giao và hóa đơn GTGT.">Thanh toán sau giao hàng 5 ngày</button>
+        </div>
+      </div>
+      <div class="doc-check-inline">
+        <input id="docIncludeNda" name="include_nda" type="checkbox" value="1" {% if initial_doc.include_nda %}checked{% endif %}>
+        <label for="docIncludeNda">Kèm <strong>Điều 5: Bảo mật thông tin (NDA 02 năm)</strong> đúng mẫu Hợp đồng Đức Anh</label>
+      </div>
+    </fieldset>
+
+    <!-- SECTION C3: Handover-specific terms -->
+    <fieldset class="doc-fieldset" data-doc-only="handover">
+      <legend>Nghiệm thu &amp; Bàn giao hàng hóa (Mẫu Đức Anh)</legend>
+      <div class="doc-grid-2">
+        <div class="form-group">
+          <label for="docSenderName">Người giao hàng (Bên B)</label>
+          <input id="docSenderName" name="issuer_sender_name" class="form-control" value="{{ initial_doc.issuer.sender_name if initial_doc.issuer else issuer_defaults.sender_name }}">
+        </div>
+        <div class="form-group">
+          <label for="docSenderPhone">SĐT người giao hàng</label>
+          <input id="docSenderPhone" name="issuer_sender_phone" class="form-control" inputmode="tel" value="{{ initial_doc.issuer.sender_phone if initial_doc.issuer else issuer_defaults.sender_phone }}">
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="docAcceptance">Tình trạng nghiệm thu</label>
+        <input id="docAcceptance" name="acceptance_status" class="form-control" value="{{ initial_doc.acceptance_status }}">
+      </div>
+      <div class="form-group">
+        <label for="docHandoverNotes">Ghi chú giao nhận / hóa đơn / công nợ (tùy chọn)</label>
+        <input id="docHandoverNotes" name="handover_notes" class="form-control" value="{{ initial_doc.handover_notes }}" placeholder="VD: Đã gửi hóa đơn VAT điện tử · Còn lại thanh toán chuyển khoản…">
+      </div>
+      <div class="doc-check-inline">
+        <input id="docShowPrices" name="show_prices" type="checkbox" value="1" {% if initial_doc.show_prices %}checked{% endif %}>
+        <label for="docShowPrices">Hiển thị <strong>Đơn giá &amp; Thành tiền</strong> trên biên bản (bỏ tick nếu muốn xuất phiếu giao kho không hiện giá)</label>
+      </div>
+    </fieldset>
+
+    <!-- STICKY ACTION BAR -->
+    <div class="doc-action-bar">
+      <div class="doc-action-left">
+        <button type="submit" class="btn btn-primary" id="btnSaveDoc">
+          <i data-lucide="save" aria-hidden="true"></i>
+          <span>Lưu hồ sơ</span>
+        </button>
+        <button type="button" class="btn btn-secondary" id="btnPreviewPdf" data-no-lock="1">
+          <i data-lucide="eye" aria-hidden="true"></i>
+          <span>Xem trước PDF</span>
+        </button>
+        <button type="button" class="btn btn-secondary" id="btnDownloadPdf" data-no-lock="1">
+          <i data-lucide="file-down" aria-hidden="true"></i>
+          <span>Tải PDF</span>
+        </button>
+        <button type="button" class="btn btn-secondary" id="btnDownloadDocx" data-no-lock="1">
+          <i data-lucide="file-text" aria-hidden="true"></i>
+          <span>Tải Word (.docx)</span>
+        </button>
+      </div>
+      <div class="doc-action-right">
+        <button type="button" class="btn btn-secondary btn-sm" id="btnConvertToContract" data-doc-only="quote">
+          <span>Chuyển → Hợp đồng</span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnConvertToHandover" data-doc-only="quote,contract">
+          <span>Chuyển → Bàn giao</span>
+        </button>
+      </div>
+    </div>
+  </form>
+</section>
+
+<!-- SAVED DOCUMENTS HISTORY & 1-CLICK PIPELINE -->
+<section class="admin-card doc-history-card" id="savedDocsSection">
+  <div class="doc-history-head">
+    <div>
+      <h2>Hồ sơ chứng từ đã lưu ({{ doc_counts.all }})</h2>
+      <p class="muted">Mở sửa lại bất cứ lúc nào, tải PDF/Word hoặc chuyển thẳng Báo giá → Hợp đồng → Biên bản bàn giao.</p>
+    </div>
+    <div class="doc-filter-pills">
+      <a class="doc-pill {% if filter_type == 'all' %}is-active{% endif %}" href="{{ url_for('admin.admin_documents', type='all', q=search_q) }}">Tất cả ({{ doc_counts.all }})</a>
+      <a class="doc-pill {% if filter_type == 'quote' %}is-active{% endif %}" href="{{ url_for('admin.admin_documents', type='quote', q=search_q) }}">Báo giá ({{ doc_counts.quote }})</a>
+      <a class="doc-pill {% if filter_type == 'contract' %}is-active{% endif %}" href="{{ url_for('admin.admin_documents', type='contract', q=search_q) }}">Hợp đồng ({{ doc_counts.contract }})</a>
+      <a class="doc-pill {% if filter_type == 'handover' %}is-active{% endif %}" href="{{ url_for('admin.admin_documents', type='handover', q=search_q) }}">Bàn giao ({{ doc_counts.handover }})</a>
+    </div>
+  </div>
+
+  <search>
+    <form method="GET" action="{{ url_for('admin.admin_documents') }}" class="doc-search-bar">
+      <input type="hidden" name="type" value="{{ filter_type }}">
+      <label for="docSearchInput" class="visually-hidden">Tìm kiếm chứng từ đã lưu</label>
+      <input id="docSearchInput" type="search" name="q" class="form-control" value="{{ search_q }}" placeholder="Tìm theo tên công ty, số hợp đồng, số điện thoại…" autocorrect="off" spellcheck="false">
+      <button type="submit" class="btn btn-secondary btn-sm">Tìm</button>
+      {% if search_q %}
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin_documents', type=filter_type) }}">Xóa lọc</a>
+      {% endif %}
+    </form>
+  </search>
+
+  {% if saved_docs %}
+  <div class="table-scroll">
+    <table class="crm-table doc-history-table">
+      <thead>
+        <tr>
+          <th style="width:110px">Loại</th>
+          <th style="min-width:170px">Số chứng từ &amp; Ngày</th>
+          <th style="min-width:210px">Khách hàng / Đơn vị</th>
+          <th style="text-align:right;width:130px">Tổng giá trị</th>
+          <th style="min-width:270px;text-align:right">Thao tác nhanh</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in saved_docs %}
+        {% set meta = doc_type_meta.get(d.doc_type, doc_type_meta['quote']) %}
+        <tr {% if d.id == editing_doc_id %}class="is-current-doc"{% endif %}>
+          <td>
+            <span class="doc-type-badge" style="--doc-color: {{ meta.color }}">{{ meta.short }}</span>
+          </td>
+          <td>
+            <strong>{{ d.doc_number or d.id }}</strong>
+            <div class="muted">{{ d.doc_date.strftime('%d/%m/%Y') if d.doc_date else '—' }} · {{ d.updated_by }}</div>
+          </td>
+          <td>
+            <strong>{{ d.customer_name }}</strong>
+            {% if d.customer_phone or d.tax_code %}
+            <div class="muted">{% if d.customer_phone %}{{ d.customer_phone }}{% endif %}{% if d.customer_phone and d.tax_code %} · {% endif %}{% if d.tax_code %}MST: {{ d.tax_code }}{% endif %}</div>
+            {% endif %}
+          </td>
+          <td style="text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums">
+            <strong>{{ '{:,.0f}'.format(d.grand_total) }} đ</strong>
+            {% if d.vat_amount > 0 %}<div class="muted">VAT {{ '{:,.0f}'.format(d.vat_amount) }} đ</div>{% endif %}
+          </td>
+          <td style="text-align:right">
+            <div class="doc-row-actions">
+              <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin_documents', doc_id=d.id) }}" title="Mở lên khung soạn để sửa">Sửa</a>
+              <a class="btn btn-secondary btn-sm" target="_blank" rel="noopener" href="{{ url_for('admin.admin_document_download', doc_id=d.id, format='pdf', view='1') }}" title="Xem / tải PDF">PDF</a>
+              <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin_document_download', doc_id=d.id, format='docx') }}" title="Tải file Word (.docx)">Word</a>
+              {% if d.doc_type == 'quote' %}
+              <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin_documents', convert_from=d.id, to='contract') }}" title="Tạo Hợp đồng từ Báo giá này">→ HĐ</a>
+              <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin_documents', convert_from=d.id, to='handover') }}" title="Tạo Biên bản bàn giao từ Báo giá này">→ Bàn giao</a>
+              {% elif d.doc_type == 'contract' %}
+              <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin_documents', convert_from=d.id, to='handover') }}" title="Tạo Biên bản bàn giao từ Hợp đồng này">→ Bàn giao</a>
+              {% endif %}
+              {% if admin_can('admin.admin_document_delete') %}
+              <form method="POST" action="{{ url_for('admin.admin_document_delete', doc_id=d.id) }}" style="display:inline" data-confirm-delete="Xóa vĩnh viễn chứng từ {{ d.doc_number or d.id }}?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn btn-danger btn-sm" aria-label="Xóa chứng từ {{ d.doc_number or d.id }}">×</button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="doc-empty-state">
+    Chưa có chứng từ nào được lưu{% if search_q %} khớp với «{{ search_q }}»{% endif %}. Điền thông tin ở khung phía trên rồi bấm <strong>Lưu hồ sơ</strong> hoặc xuất PDF/Word ngay.
+  </div>
+  {% endif %}
+</section>
+
+<!-- Embedded JSON Data (CSP-safe) -->
+<script id="docInitialData" type="application/json">{{ initial_doc|tojson }}</script>
+<script id="docPricingData" type="application/json">{{ pricing_payload|tojson }}</script>
+<script id="docQuickCustomers" type="application/json">{{ customers_quick|tojson }}</script>
+<script id="docQuickQuotes" type="application/json">{{ quotes_quick|tojson }}</script>
+<script id="docQuickOrders" type="application/json">{{ orders_quick|tojson }}</script>
+
+<script>
+(() => {
+  const form = document.getElementById('businessDocForm');
+  const tbody = document.getElementById('docItemsBody');
+  if (!form || !tbody) return;
+
+  const parseJson = id => {
+    const el = document.getElementById(id);
+    try { return el ? JSON.parse(el.textContent) : null; } catch { return null; }
+  };
+  const initialDoc = parseJson('docInitialData') || {};
+  const pricing = parseJson('docPricingData') || {};
+  const quickCustomers = parseJson('docQuickCustomers') || [];
+  const quickQuotes = parseJson('docQuickQuotes') || [];
+  const quickOrders = parseJson('docQuickOrders') || [];
+
+  const fmtDot = n => Math.round(Number(n || 0)).toLocaleString('vi-VN');
+  const fmtVnd = n => fmtDot(n) + ' đ';
+  const stripVi = s => String(s || '').replace(/đ/g, 'd').replace(/Đ/g, 'D').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+  // Mirror backend vnd_to_vietnamese_words for instant live preview
+  function vndToWords(amount) {
+    let val = Math.round(Number(amount || 0));
+    if (!val) return 'Không đồng.';
+    const neg = val < 0;
+    val = Math.abs(val);
+    const digits = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
+    const scales = ['', 'nghìn', 'triệu', 'tỷ', 'nghìn tỷ', 'triệu tỷ'];
+    const read3 = (num, fullH) => {
+      const h = Math.floor(num / 100), t = Math.floor((num % 100) / 10), u = num % 10;
+      const parts = [];
+      if (h > 0 || fullH) {
+        parts.push(`${digits[h]} trăm`);
+        if (t === 0 && u > 0) parts.push('lẻ');
+      }
+      if (t > 1) {
+        parts.push(`${digits[t]} mươi`);
+        if (u === 1) parts.push('mốt');
+        else if (u === 4) parts.push('tư');
+        else if (u === 5) parts.push('lăm');
+        else if (u > 0) parts.push(digits[u]);
+      } else if (t === 1) {
+        parts.push('mười');
+        if (u === 5) parts.push('lăm');
+        else if (u > 0) parts.push(digits[u]);
+      } else if (u > 0) {
+        parts.push(digits[u]);
+      }
+      return parts.join(' ');
+    };
+    const groups = [];
+    while (val > 0) { groups.push(val % 1000); val = Math.floor(val / 1000); }
+    const out = [];
+    for (let i = groups.length - 1; i >= 0; i--) {
+      if (!groups[i]) continue;
+      const chunk = read3(groups[i], i < groups.length - 1);
+      out.push((chunk + ' ' + (scales[i] || '')).trim());
+    }
+    let s = out.join(' ').trim();
+    if (neg) s = 'âm ' + s;
+    return s ? (s[0].toUpperCase() + s.slice(1) + ' đồng.') : 'Không đồng.';
+  }
+
+  function lookupTierList(list, qty) {
+    if (!Array.isArray(list) || !list.length || qty <= 0) return 0;
+    for (const t of list) if (qty >= t.min_qty && qty <= t.max_qty) return Number(t.unit_price) || 0;
+    if (qty < list[0].min_qty) return Number(list[0].unit_price) || 0;
+    let m = list[0];
+    for (const t of list) { if (t.min_qty <= qty) m = t; else break; }
+    return Number(m.unit_price) || 0;
+  }
+
+  const PRESETS = {
+    lanyard: {
+      name: 'Dây đeo thẻ', unit: 'Cái',
+      desc: 'Chất liệu: Lụa satin.\nGia công: 1 móc kim loại.\nIn: 2 mặt.\nKích thước: 2x90cm.',
+      price: q => lookupTierList(pricing.web_sell_tiers?.lanyard, q),
+    },
+    pvc: {
+      name: 'Thẻ nhựa PVC', unit: 'Cái',
+      desc: 'Chất liệu: Nhựa PVC 4 lớp chuẩn ISO (0.76mm).\nKích thước: 86x54mm.\nIn: 2 mặt sắc nét.',
+      price: q => lookupTierList(pricing.web_sell_tiers?.pvc || pricing.web_sell_tiers?.['pvc_5.4x8.6'], q),
+    },
+    pvc_7x11: {
+      name: 'Thẻ nhựa PVC 7x11cm', unit: 'Cái',
+      desc: 'Chất liệu: Nhựa PVC 4 lớp.\nKích thước: 7x11cm.\nIn: 2 mặt sắc nét.',
+      price: q => lookupTierList(pricing.web_sell_tiers?.pvc_7x11, q),
+    },
+    holder: {
+      name: 'Vỏ đựng thẻ in logo', unit: 'Cái',
+      desc: 'Chất liệu: Nhựa ABS cứng cáp.\nKích thước: Vừa thẻ chuẩn 86x54mm.\nIn: Theo thiết kế.',
+      price: q => lookupTierList(pricing.web_sell_tiers?.holder, q),
+    },
+    holder_plain: {
+      name: 'Vỏ đựng thẻ trơn', unit: 'Cái',
+      desc: 'Chất liệu: Nhựa trong / cứng không in.\nKích thước: Vừa thẻ chuẩn 86x54mm.',
+      price: q => lookupTierList(pricing.web_sell_tiers?.holder_plain, q) || 7000,
+    },
+    combo: {
+      name: 'Combo Dây đeo + Thẻ PVC', unit: 'Bộ',
+      desc: 'Chất liệu: Dây lụa satin 2cm + Thẻ nhựa PVC 4 lớp.\nGia công: 1 móc kim loại.\nIn: 2 mặt theo thiết kế.',
+      price: q => lookupTierList(pricing.web_sell_tiers?.lanyard, q) + lookupTierList(pricing.web_sell_tiers?.pvc, q),
+    },
+  };
+
+  function suggestNumber(docType, custName, isoDate) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate || '');
+    const y = m ? m[1] : String(new Date().getFullYear());
+    const mo = m ? m[2] : String(new Date().getMonth() + 1).padStart(2, '0');
+    const da = m ? m[3] : String(new Date().getDate()).padStart(2, '0');
+    const skip = new Set(['CONG','TY','TNHH','CO','PHAN','CP','TM','DV','SX','XNK','VA','MT','MTV','MOT','THANH','VIEN']);
+    const words = (stripVi(custName).toUpperCase().match(/[A-Z0-9]+/g) || []);
+    const clean = words.filter(w => !skip.has(w));
+    const list = clean.length ? clean : words;
+    const init = !list.length ? 'KH' : (list.length === 1 ? list[0].slice(0, 4) : list.slice(0, 4).map(w => w[0]).join(''));
+    if (docType === 'contract') return `${da}${mo}/${y}/HĐKT/ĐA-${init}`;
+    if (docType === 'handover') return `${da}${mo}/${y}/BBBG/ĐA-${init}`;
+    return `BG-${y}${mo}${da}-${init}`;
+  }
+
+  // Tabs (accessible single-row tablist with keyboard navigation)
+  const tabs = [...document.querySelectorAll('[data-doc-tab]')];
+  const docTypeInput = document.getElementById('docTypeInput');
+
+  function setActiveTab(type, focusTab = false) {
+    if (!['quote', 'contract', 'handover'].includes(type)) type = 'quote';
+    docTypeInput.value = type;
+    tabs.forEach(btn => {
+      const active = btn.dataset.docTab === type;
+      btn.setAttribute('aria-selected', String(active));
+      btn.tabIndex = active ? 0 : -1;
+      if (active && focusTab) btn.focus();
+    });
+    document.querySelectorAll('[data-doc-only]').forEach(el => {
+      const allowed = el.dataset.docOnly.split(',').map(s => s.trim());
+      el.hidden = !allowed.includes(type);
+    });
+    // Keep handover condition cells synced
+    tbody.querySelectorAll('[data-doc-only="handover"]').forEach(el => {
+      el.hidden = type !== 'handover';
+    });
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', type);
+    history.replaceState(null, '', url.pathname + url.search);
+  }
+
+  tabs.forEach((btn, idx) => {
+    btn.addEventListener('click', () => setActiveTab(btn.dataset.docTab));
+    btn.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight') { e.preventDefault(); setActiveTab(tabs[(idx + 1) % tabs.length].dataset.docTab, true); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); setActiveTab(tabs[(idx - 1 + tabs.length) % tabs.length].dataset.docTab, true); }
+      else if (e.key === 'Home') { e.preventDefault(); setActiveTab(tabs[0].dataset.docTab, true); }
+      else if (e.key === 'End') { e.preventDefault(); setActiveTab(tabs[tabs.length - 1].dataset.docTab, true); }
+    });
+  });
+
+  // Item Rows Management
+  function renumberRows() {
+    [...tbody.querySelectorAll('tr')].forEach((tr, i) => {
+      const cell = tr.querySelector('.doc-row-stt');
+      if (cell) cell.textContent = String(i + 1);
+    });
+  }
+
+  function recalcTotals() {
+    let subtotal = 0, totalQty = 0;
+    tbody.querySelectorAll('tr').forEach(tr => {
+      const q = Math.max(0, parseInt(tr.querySelector('[name="item_qty[]"]')?.value || '0', 10) || 0);
+      const p = Math.max(0, parseInt(tr.querySelector('[name="item_unit_price[]"]')?.value || '0', 10) || 0);
+      const line = q * p;
+      subtotal += line;
+      totalQty += q;
+      const totCell = tr.querySelector('.doc-line-total');
+      if (totCell) totCell.textContent = fmtVnd(line);
+    });
+
+    const discPct = Math.max(0, Math.min(90, parseFloat(document.getElementById('docDiscountPct')?.value || '0') || 0));
+    const discManual = Math.max(0, parseInt(document.getElementById('docDiscountAmt')?.value || '0', 10) || 0);
+    const discAmt = discManual > 0 ? discManual : (discPct > 0 ? Math.round(subtotal * discPct / 100) : 0);
+
+    const incVat = Boolean(document.getElementById('docIncludeVat')?.checked);
+    const vatRate = incVat ? (parseFloat(document.getElementById('docVatRate')?.value || '8') || 0) : 0;
+    const taxable = Math.max(0, subtotal - discAmt);
+    const vatAmt = incVat && vatRate > 0 ? Math.round(taxable * vatRate / 100) : 0;
+    const grand = taxable + vatAmt;
+
+    document.getElementById('sumTotalQty').textContent = fmtDot(totalQty);
+    document.getElementById('sumSubtotal').textContent = fmtVnd(subtotal);
+    const discRow = document.getElementById('sumDiscountRow');
+    discRow.hidden = discAmt <= 0;
+    document.getElementById('sumDiscount').textContent = '-' + fmtVnd(discAmt);
+    const vatRow = document.getElementById('sumVatRow');
+    vatRow.hidden = !incVat;
+    document.getElementById('sumVatPct').textContent = String(vatRate);
+    document.getElementById('sumVat').textContent = fmtVnd(vatAmt);
+    document.getElementById('sumGrandTotal').textContent = fmtVnd(grand);
+    document.getElementById('sumAmountWords').textContent = vndToWords(grand);
+  }
+
+  function createItemRow(data = {}) {
+    const tr = document.createElement('tr');
+    const descVal = Array.isArray(data.description) ? data.description.join('\n') : String(data.description || '');
+    const isHandover = docTypeInput.value === 'handover';
+
+    tr.innerHTML = `
+      <td class="doc-row-stt" style="text-align:center;font-weight:700">1</td>
+      <td>
+        <select class="form-control doc-preset-sel" aria-label="Chọn mẫu sản phẩm nhanh">
+          <option value="">Mẫu nhanh…</option>
+          <option value="lanyard">Dây đeo thẻ (tự tính giá web)</option>
+          <option value="pvc">Thẻ nhựa PVC 5.4×8.6</option>
+          <option value="pvc_7x11">Thẻ nhựa PVC 7×11</option>
+          <option value="holder">Vỏ đựng thẻ in logo</option>
+          <option value="holder_plain">Vỏ đựng thẻ trơn</option>
+          <option value="combo">Combo Dây + Thẻ PVC</option>
+        </select>
+        <input name="item_name[]" class="form-control" required maxlength="140" placeholder="Tên sản phẩm / hạng mục" style="margin-top:6px">
+      </td>
+      <td><input name="item_unit[]" class="form-control" maxlength="20" value="Cái" aria-label="Đơn vị tính"></td>
+      <td><input name="item_qty[]" type="number" min="1" step="1" required class="form-control doc-num-input" value="100" aria-label="Số lượng"></td>
+      <td><input name="item_unit_price[]" type="number" min="0" step="1" required class="form-control doc-num-input" value="0" aria-label="Đơn giá"></td>
+      <td style="text-align:right;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums" class="doc-line-total">0 đ</td>
+      <td><textarea name="item_desc[]" class="form-control doc-desc-area" rows="3" placeholder="+ Chất liệu…&#10;+ Gia công…&#10;+ In 2 mặt · Kích thước…" aria-label="Mô tả quy cách"></textarea></td>
+      <td data-doc-only="handover" ${isHandover ? '' : 'hidden'}><input name="item_condition[]" class="form-control" maxlength="80" value="Đủ SL, đạt chuẩn" aria-label="Tình trạng bàn giao"></td>
+      <td style="text-align:center"><button type="button" class="btn btn-danger btn-sm doc-del-row" aria-label="Xóa dòng sản phẩm">×</button></td>
+    `;
+
+    tr.querySelector('[name="item_name[]"]').value = data.name || '';
+    tr.querySelector('[name="item_unit[]"]').value = data.unit || 'Cái';
+    tr.querySelector('[name="item_qty[]"]').value = String(data.quantity || 100);
+    tr.querySelector('[name="item_unit_price[]"]').value = String(data.unit_price ?? 0);
+    tr.querySelector('[name="item_desc[]"]').value = descVal;
+    tr.querySelector('[name="item_condition[]"]').value = data.condition || 'Đủ SL, đạt chuẩn';
+
+    const presetSel = tr.querySelector('.doc-preset-sel');
+    const qtyEl = tr.querySelector('[name="item_qty[]"]');
+    const priceEl = tr.querySelector('[name="item_unit_price[]"]');
+
+    presetSel.addEventListener('change', () => {
+      const p = PRESETS[presetSel.value];
+      if (!p) return;
+      tr.querySelector('[name="item_name[]"]').value = p.name;
+      tr.querySelector('[name="item_unit[]"]').value = p.unit;
+      tr.querySelector('[name="item_desc[]"]').value = p.desc;
+      const q = Math.max(1, parseInt(qtyEl.value || '100', 10) || 100);
+      const webP = p.price(q);
+      if (webP > 0) {
+        priceEl.value = String(webP);
+        priceEl.dataset.presetKey = presetSel.value;
+      }
+      recalcTotals();
+    });
+
+    qtyEl.addEventListener('input', () => {
+      const pk = priceEl.dataset.presetKey;
+      if (pk && PRESETS[pk]) {
+        const q = Math.max(1, parseInt(qtyEl.value || '1', 10) || 1);
+        const webP = PRESETS[pk].price(q);
+        if (webP > 0) priceEl.value = String(webP);
+      }
+      recalcTotals();
+    });
+
+    priceEl.addEventListener('input', () => {
+      delete priceEl.dataset.presetKey;
+      recalcTotals();
+    });
+
+    tr.querySelector('.doc-del-row').addEventListener('click', () => {
+      if (tbody.querySelectorAll('tr').length <= 1) {
+        window.adminSaveNotice?.('Chứng từ cần ít nhất 1 dòng sản phẩm.', true);
+        return;
+      }
+      tr.remove();
+      renumberRows();
+      recalcTotals();
+    });
+
+    tbody.appendChild(tr);
+    renumberRows();
+    recalcTotals();
+  }
+
+  // Render initial items
+  const seedItems = Array.isArray(initialDoc.items) && initialDoc.items.length
+    ? initialDoc.items
+    : [{name: 'Dây đeo thẻ', unit: 'Cái', quantity: 100, unit_price: 19000, description: ['Chất liệu: Lụa satin.', 'Gia công: 1 móc kim loại.', 'In: 2 mặt.', 'Kích thước: 2x90cm.']}];
+  seedItems.forEach(it => createItemRow(it));
+
+  document.getElementById('btnAddDocItem')?.addEventListener('click', () => createItemRow({name: '', unit: 'Cái', quantity: 50, unit_price: 0}));
+  ['docDiscountPct', 'docDiscountAmt', 'docIncludeVat', 'docVatRate'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', recalcTotals);
+    el.addEventListener('change', recalcTotals);
+  });
+
+  // Suggest doc number button
+  document.getElementById('btnSuggestNumber')?.addEventListener('click', () => {
+    const name = document.getElementById('docCustomerName')?.value || '';
+    const iso = document.getElementById('docDate')?.value || '';
+    document.getElementById('docNumber').value = suggestNumber(docTypeInput.value, name, iso);
+  });
+
+  // Preset text chips
+  document.querySelectorAll('[data-fill-target]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = document.getElementById(btn.dataset.fillTarget);
+      if (target) { target.value = btn.dataset.fillVal || ''; target.focus(); }
+    });
+  });
+
+  // Quick import Customer
+  const custImp = document.getElementById('quickImportCustomer');
+  custImp?.addEventListener('change', () => {
+    const val = (custImp.value || '').trim();
+    const match = quickCustomers.find(c => `${c.company || c.name} (${c.phone})` === val || c.phone === val);
+    if (!match) return;
+    document.getElementById('docCustomerName').value = match.company || match.name;
+    document.getElementById('docCustomerPhone').value = match.phone || '';
+    if (match.company && match.name) document.getElementById('docCustomerRep').value = match.name;
+    if (match.address) {
+      document.getElementById('docCustomerAddress').value = match.address;
+      document.getElementById('docDeliveryAddress').value = match.address;
+    }
+    if (match.name) document.getElementById('docReceiverName').value = match.name;
+    if (match.phone) document.getElementById('docReceiverPhone').value = match.phone;
+    window.adminSaveNotice?.(`Đã nạp thông tin khách hàng ${match.company || match.name}.`);
+  });
+
+  // Quick import Quote
+  const quoteImp = document.getElementById('quickImportQuote');
+  quoteImp?.addEventListener('change', () => {
+    const q = quickQuotes.find(x => x.id === quoteImp.value);
+    if (!q) return;
+    document.getElementById('docCustomerName').value = q.customer_name;
+    document.getElementById('docCustomerPhone').value = q.phone;
+    if (q.rep) document.getElementById('docCustomerRep').value = q.rep;
+    if (q.address) {
+      document.getElementById('docCustomerAddress').value = q.address;
+      document.getElementById('docDeliveryAddress').value = q.address;
+    }
+    document.getElementById('docReceiverName').value = q.rep || q.customer_name;
+    document.getElementById('docReceiverPhone').value = q.phone;
+    document.getElementById('docSourceQuote').value = q.id;
+    document.getElementById('docIncludeVat').checked = Boolean(q.include_vat);
+    document.getElementById('docVatRate').value = '8';
+    tbody.replaceChildren();
+    let uPrice = q.unit_price;
+    if (q.include_vat && q.total_price > 0 && Math.abs(Math.round(q.unit_price * q.quantity * 1.08) - q.total_price) > q.quantity) {
+      uPrice = Math.round((q.total_price / 1.08) / Math.max(1, q.quantity));
+    }
+    createItemRow({
+      name: q.category || 'Dây đeo thẻ',
+      unit: (q.category || '').toLowerCase().includes('combo') ? 'Bộ' : 'Cái',
+      quantity: q.quantity,
+      unit_price: uPrice,
+      description: [q.specs, q.notes].filter(Boolean),
+    });
+    document.getElementById('docNumber').value = suggestNumber(docTypeInput.value, q.customer_name, document.getElementById('docDate').value);
+    window.adminSaveNotice?.(`Đã nạp dữ liệu từ Báo giá #${q.id}.`);
+  });
+
+  // Quick import Order
+  const orderImp = document.getElementById('quickImportOrder');
+  orderImp?.addEventListener('change', () => {
+    const o = quickOrders.find(x => x.id === orderImp.value);
+    if (!o) return;
+    document.getElementById('docCustomerName').value = o.customer_name;
+    document.getElementById('docCustomerPhone').value = o.phone;
+    document.getElementById('docReceiverName').value = o.customer_name;
+    document.getElementById('docReceiverPhone').value = o.phone;
+    document.getElementById('docSourceOrder').value = o.id;
+    const vs = (o.vat_status || '').toLowerCase();
+    document.getElementById('docIncludeVat').checked = vs.includes('vat') || vs.includes('8%') || vs.includes('10%');
+    document.getElementById('docVatRate').value = vs.includes('10%') ? '10' : '8';
+    tbody.replaceChildren();
+    createItemRow({
+      name: o.product_name || 'Dây đeo thẻ',
+      unit: 'Cái',
+      quantity: o.quantity,
+      unit_price: o.unit_price,
+      description: [o.spec, o.notes].filter(Boolean),
+    });
+    document.getElementById('docNumber').value = suggestNumber(docTypeInput.value, o.customer_name, document.getElementById('docDate').value);
+    window.adminSaveNotice?.(`Đã nạp dữ liệu từ Đơn hàng #${o.id}.`);
+  });
+
+  // Instant Export (PDF Preview / PDF Download / Word DOCX Download) without losing form state
+  function triggerExport(format, disposition) {
+    if (!form.reportValidity()) return;
+    document.getElementById('docExportFormat').value = format;
+    document.getElementById('docExportDisposition').value = disposition;
+    const origAction = form.getAttribute('action');
+    const origTarget = form.getAttribute('target') || '';
+    form.setAttribute('action', '{{ url_for("admin.admin_document_export") }}');
+    form.setAttribute('target', disposition === 'inline' ? '_blank' : '_self');
+    HTMLFormElement.prototype.submit.call(form);
+    setTimeout(() => {
+      form.setAttribute('action', origAction);
+      if (origTarget) form.setAttribute('target', origTarget);
+      else form.removeAttribute('target');
+    }, 50);
+  }
+  document.getElementById('btnPreviewPdf')?.addEventListener('click', () => triggerExport('pdf', 'inline'));
+  document.getElementById('btnDownloadPdf')?.addEventListener('click', () => triggerExport('pdf', 'attachment'));
+  document.getElementById('btnDownloadDocx')?.addEventListener('click', () => triggerExport('docx', 'attachment'));
+
+  // In-form 1-click conversion between Quote -> Contract -> Handover
+  document.getElementById('btnConvertToContract')?.addEventListener('click', () => {
+    const curId = document.getElementById('docIdInput').value;
+    if (curId) document.getElementById('docParentId').value = curId;
+    document.getElementById('docIdInput').value = '';
+    document.getElementById('docEditingBadge').hidden = true;
+    setActiveTab('contract');
+    document.getElementById('docNumber').value = suggestNumber('contract', document.getElementById('docCustomerName').value, document.getElementById('docDate').value);
+    window.adminSaveNotice?.('Đã chuyển sang tab Hợp Đồng Kinh Tế (giữ nguyên toàn bộ sản phẩm & khách hàng).');
+  });
+  document.getElementById('btnConvertToHandover')?.addEventListener('click', () => {
+    const curId = document.getElementById('docIdInput').value;
+    const curNum = document.getElementById('docNumber').value;
+    if (curId) document.getElementById('docParentId').value = curId;
+    if (docTypeInput.value === 'contract' && curNum) document.getElementById('docContractRef').value = curNum;
+    document.getElementById('docIdInput').value = '';
+    document.getElementById('docEditingBadge').hidden = true;
+    setActiveTab('handover');
+    document.getElementById('docNumber').value = suggestNumber('handover', document.getElementById('docCustomerName').value, document.getElementById('docDate').value);
+    window.adminSaveNotice?.('Đã chuyển sang tab Biên Bản Bàn Giao (giữ nguyên toàn bộ hàng hóa).');
+  });
+
+  // Delete confirmation delegation (CSP-safe, works after in-place refresh)
+  document.addEventListener('submit', e => {
+    const msg = e.target?.dataset?.confirmDelete;
+    if (msg && !window.confirm(msg)) {
+      e.preventDefault();
+    }
+  }, true);
+
+  setActiveTab(docTypeInput.value || 'quote');
+})();
+</script>
+{% endblock %}

@@ -400,6 +400,39 @@ def run_migrations(app, db):
                     ("customer_orders", "accessory_sell_unit", "ALTER TABLE customer_orders ADD COLUMN accessory_sell_unit INTEGER DEFAULT 0 NOT NULL"),
                 ]
             ),
+            (
+                "v016_create_business_documents",
+                [
+                    (
+                        "business_documents",
+                        None,
+                        f"""
+                        CREATE TABLE IF NOT EXISTS business_documents (
+                            id VARCHAR(32) PRIMARY KEY,
+                            doc_type VARCHAR(20) DEFAULT 'quote' NOT NULL,
+                            doc_number VARCHAR(80) DEFAULT '' NOT NULL,
+                            doc_date DATE NOT NULL,
+                            customer_name VARCHAR(200) DEFAULT '' NOT NULL,
+                            customer_phone VARCHAR(30) DEFAULT '' NOT NULL,
+                            tax_code VARCHAR(40) DEFAULT '' NOT NULL,
+                            source_quote_id VARCHAR(32),
+                            source_order_id VARCHAR(32),
+                            parent_doc_id VARCHAR(32),
+                            subtotal INTEGER DEFAULT 0 NOT NULL,
+                            vat_amount INTEGER DEFAULT 0 NOT NULL,
+                            grand_total INTEGER DEFAULT 0 NOT NULL,
+                            payload_json TEXT DEFAULT '{{}}' NOT NULL,
+                            created_at {dt_type} DEFAULT CURRENT_TIMESTAMP NOT NULL,
+                            updated_at {dt_type} DEFAULT CURRENT_TIMESTAMP NOT NULL,
+                            updated_by VARCHAR(80) DEFAULT 'admin' NOT NULL
+                        )
+                        """
+                    ),
+                    ("business_documents", None, "CREATE INDEX IF NOT EXISTS ix_business_documents_doc_type ON business_documents (doc_type)"),
+                    ("business_documents", None, "CREATE INDEX IF NOT EXISTS ix_business_documents_doc_date ON business_documents (doc_date)"),
+                    ("business_documents", None, "CREATE INDEX IF NOT EXISTS ix_business_documents_customer_phone ON business_documents (customer_phone)"),
+                ]
+            ),
         ]
 
         for version, tasks in migrations:

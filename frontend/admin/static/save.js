@@ -98,7 +98,7 @@ window.refreshAdminFragment = async (selector, url = location.pathname + locatio
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-  const savePath = /^\/admin\/(?:products\/(?:add|edit\/[^/]+|update-specs)|pricing\/update|accessories\/(?:add|edit\/[^/]+)|demo-images\/update|campaign-banner\/update|customers\/(?:new|[^/]+\/edit)|quotes\/(?:[^/]+|status\/[^/]+)|payments|staff(?:\/\d+)?|notifications(?:\/[^/]+)?|account\/password|reminders|orders\/(?:create|[^/]+\/(?:edit|quick-update|delete))|supplier-batches\/(?:recalculate|apply-rate|mark-paid|autofill-sell-prices)|supplier-tiers\/update|supplier-types\/(?:add|delete)|supplier-accessories\/(?:update|add|delete)|ai-company\/(?:quote-create|config))$/;
+  const savePath = /^\/admin\/(?:products\/(?:add|edit\/[^/]+|update-specs)|pricing\/update|accessories\/(?:add|edit\/[^/]+)|demo-images\/update|campaign-banner\/update|customers\/(?:new|[^/]+\/edit)|quotes\/(?:[^/]+|status\/[^/]+)|payments|staff(?:\/\d+)?|notifications(?:\/[^/]+)?|account\/password|reminders|orders\/(?:create|[^/]+\/(?:edit|quick-update|delete))|supplier-batches\/(?:recalculate|apply-rate|mark-paid|autofill-sell-prices)|supplier-tiers\/update|supplier-types\/(?:add|delete)|supplier-accessories\/(?:update|add|delete)|documents\/(?:save|issuer|[^/]+\/delete)|ai-company\/(?:quote-create|config))$/;
   document.addEventListener('submit', async event => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement) || event.defaultPrevented || form.method.toLowerCase() !== 'post') return;
@@ -373,6 +373,36 @@ document.addEventListener('DOMContentLoaded', () => {
           window.scrollTo(scrollPos);
           nextFocus = document.getElementById('aqName');
           customNotice = (result.message || 'Đã tạo báo giá.') + ' Sẵn sàng nhập khách tiếp theo.';
+        } else if (/^\/admin\/documents\/(?:save|issuer|[^/]+\/delete)$/.test(url.pathname)) {
+          const scrollPos = {top: window.scrollY, left: window.scrollX, behavior: 'instant'};
+          if (url.pathname === '/admin/documents/save' && result.doc_id) {
+            const idEl = document.getElementById('docIdInput');
+            if (idEl) idEl.value = result.doc_id;
+            const numEl = document.getElementById('docNumber');
+            if (numEl && result.doc_number && !numEl.value.trim()) numEl.value = result.doc_number;
+            const badge = document.getElementById('docEditingBadge');
+            const lbl = document.getElementById('docEditingIdLabel');
+            if (badge && lbl) { lbl.textContent = result.doc_id; badge.hidden = false; }
+          }
+          if (url.pathname.endsWith('/delete') && result.deleted_doc_id) {
+            const idEl = document.getElementById('docIdInput');
+            if (idEl && idEl.value === result.deleted_doc_id) {
+              idEl.value = '';
+              const badge = document.getElementById('docEditingBadge');
+              if (badge) badge.hidden = true;
+            }
+          }
+          if (document.getElementById('savedDocsSection')) {
+            const doc = await fetchCleanAdminDocument(location.pathname + location.search);
+            swapFragmentFromDoc(doc, '#savedDocsSection');
+            if (url.pathname === '/admin/documents/issuer') {
+              const drawer = document.getElementById('docIssuerDrawer');
+              const freshSummary = doc.querySelector('#docIssuerDrawer summary');
+              if (drawer && freshSummary) drawer.querySelector('summary')?.replaceWith(document.importNode(freshSummary, true));
+            }
+            window.lucide?.createIcons();
+          }
+          window.scrollTo(scrollPos);
         } else if (url.pathname === '/admin/pricing/update') {
           const group = document.querySelector('[data-price-group][aria-pressed="true"]')?.dataset.priceGroup;
           const scroll = {top: window.scrollY, left: window.scrollX, behavior: 'instant'};
