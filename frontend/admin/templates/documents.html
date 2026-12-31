@@ -222,7 +222,13 @@
         </div>
         <div class="form-group">
           <label for="docCustomerRepTitle">Chức vụ</label>
-          <input id="docCustomerRepTitle" name="customer_rep_title" class="form-control" maxlength="80" value="{{ initial_doc.customer_rep_title }}" placeholder="VD: Giám đốc">
+          <input id="docCustomerRepTitle" name="customer_rep_title" class="form-control" maxlength="80" value="{{ initial_doc.customer_rep_title }}" placeholder="VD: Giám đốc / Tổng Giám đốc">
+          <div class="doc-preset-chips">
+            <button type="button" class="doc-chip-btn" data-fill-target="docCustomerRepTitle" data-fill-val="Giám đốc">Giám đốc</button>
+            <button type="button" class="doc-chip-btn" data-fill-target="docCustomerRepTitle" data-fill-val="Tổng Giám đốc">Tổng Giám đốc</button>
+            <button type="button" class="doc-chip-btn" data-fill-target="docCustomerRepTitle" data-fill-val="Chủ tịch HĐQT">Chủ tịch HĐQT</button>
+            <button type="button" class="doc-chip-btn" data-fill-target="docCustomerRepTitle" data-fill-val="Chủ doanh nghiệp">Chủ DN</button>
+          </div>
         </div>
         <div class="form-group">
           <label for="docCustomerAddress">Địa chỉ trụ sở (Bên A)</label>
@@ -1401,12 +1407,13 @@
 
   function looksLikeEnterprise(name) {
     const clean = stripVi(name).toUpperCase().replace(/\s+/g, ' ').trim();
-    if (clean.length < 5) return false;
+    if (clean.length < 3) return false;
+    // On Contract tab, ANY company or brand name >= 3 chars (e.g. "FPT", "Vinamilk", "Shopee") triggers lookup
+    if (docTypeInput.value === 'contract') return true;
     if (/\b(CONG TY|CTY|C TY|TNHH|CO PHAN|CP|DOANH NGHIEP|DNTN|TAP DOAN|HOP TAC XA|HTX|CHI NHANH|TRUNG TAM|HOC VIEN|DAI HOC|TRUONG|BENH VIEN|NGAN HANG|STUDIO|AGENCY|MEDIA|GROUP|CORP|COMPANY|LTD|JSC|VIET NAM|VIETNAM)\b/.test(clean)) {
       return true;
     }
-    // On Contract tab, treat multi-word names >= 8 chars as potential businesses if MST/Rep are empty
-    return docTypeInput.value === 'contract' && clean.length >= 8 && clean.includes(' ');
+    return clean.length >= 6 && clean.includes(' ');
   }
 
   function highlightAiField(el) {
@@ -1418,6 +1425,7 @@
   [elCustName, elTaxCode, elCustRep, elCustRepTitle, elCustAddr, elDeliveryAddr].forEach(el => {
     el?.addEventListener('input', () => el.classList.remove('is-ai-filled'));
   });
+  elCustName?.addEventListener('input', () => { aiLastAttemptedKey = ''; });
 
   function applyCompanyMatch(cand, { overwriteManual = false, silent = false } = {}) {
     if (!cand) return { filled: [], preserved: [] };
@@ -1439,8 +1447,9 @@
 
     assign(elTaxCode, cand.tax_code, 'Mã số thuế', overwriteManual);
     assign(elCustRep, cand.representative, 'Người đại diện', overwriteManual);
-    if (cand.representative && cand.representative_title) {
+    if (cand.representative_title) {
       assign(elCustRepTitle, cand.representative_title, 'Chức vụ', overwriteManual);
+      syncFillChips('docCustomerRepTitle');
     }
     assign(elCustAddr, cand.address, 'Địa chỉ trụ sở', overwriteManual);
     assign(elDeliveryAddr, cand.address, 'Địa chỉ giao hàng', false);
@@ -1453,7 +1462,10 @@
     aiLastMatch = cand;
 
     if (!silent && filled.length) {
-      window.adminSaveNotice?.(`AI đã tự điền ${filled.join(', ')} từ nguồn uy tín (${cand.gdt_verified ? 'Tổng cục Thuế gdt.gov.vn' : 'cổng MST'}).`);
+      const via = cand.from_agent_read
+        ? (cand.gdt_verified ? 'Agent Read + Tổng cục Thuế gdt.gov.vn' : 'AI Agent Read')
+        : (cand.gdt_verified ? 'Tổng cục Thuế gdt.gov.vn' : 'cổng MST uy tín');
+      window.adminSaveNotice?.(`AI đã tự điền ${filled.join(', ')} (${via}).`);
     }
     return { filled, preserved };
   }
@@ -1481,7 +1493,7 @@
     spin.className = 'doc-ai-spinner';
     spin.setAttribute('aria-hidden', 'true');
     const txt = document.createElement('span');
-    txt.textContent = `AI đang tra cứu MST & Người đại diện cho «${queryLabel}» trên Tổng cục Thuế (gdt.gov.vn) & cổng dữ liệu uy tín…`;
+    txt.textContent = `AI Agent Read đang tìm kiếm & đọc trang uy tín (Google Search · gdt.gov.vn · masothue · tracuumst) cho «${queryLabel}»…`;
     aiStatusBox.append(spin, txt);
   }
 
@@ -1536,7 +1548,13 @@
 
     const pMain = document.createElement('span');
     pMain.className = 'doc-ai-pill';
-    pMain.textContent = cand.gdt_verified ? '✓ Đã xác thực Tổng cục Thuế (gdt.gov.vn)' : '✓ Đã xác thực cổng MST uy tín';
+    if (cand.from_agent_read && cand.gdt_verified) {
+      pMain.textContent = '✓ Agent Read · Xác thực Tổng cục Thuế (gdt.gov.vn)';
+    } else if (cand.gdt_verified) {
+      pMain.textContent = '✓ Đã xác thực Tổng cục Thuế (gdt.gov.vn)';
+    } else {
+      pMain.textContent = '✓ Đã xác thực cổng MST uy tín';
+    }
     badges.append(pMain);
 
     const pStatus = document.createElement('span');
@@ -1564,8 +1582,14 @@
     const parts = [];
     if (cand.official_name) parts.push(cand.official_name);
     if (cand.tax_code) parts.push(`MST: ${cand.tax_code}`);
-    if (cand.representative) parts.push(`ĐDPL: ${cand.representative}${cand.representative_title ? ' (' + cand.representative_title + ')' : ''}`);
-    else parts.push('ĐDPL: Cổng thuế chưa công khai (vui lòng nhập tay)');
+    if (cand.representative) {
+      const titleSuffix = cand.representative_title
+        ? ` (${cand.representative_title}${cand.title_verified ? '' : ' · gợi ý'})`
+        : '';
+      parts.push(`ĐDPL: ${cand.representative}${titleSuffix}`);
+    } else {
+      parts.push('ĐDPL: Cổng thuế chưa công khai (vui lòng nhập tay)');
+    }
     summary.textContent = parts.join(' · ');
 
     const addrLine = document.createElement('div');
@@ -1654,7 +1678,10 @@
 
       const sub1 = document.createElement('div');
       sub1.className = 'doc-ai-cand-sub';
-      sub1.textContent = `MST: ${cand.tax_code} · ĐDPL: ${cand.representative || 'Chưa công khai'}`;
+      const repInfo = cand.representative
+        ? `${cand.representative}${cand.representative_title ? ' (' + cand.representative_title + ')' : ''}`
+        : 'Chưa công khai';
+      sub1.textContent = `MST: ${cand.tax_code} · ĐDPL: ${repInfo}`;
 
       const sub2 = document.createElement('div');
       sub2.className = 'doc-ai-cand-sub muted';
@@ -1771,9 +1798,10 @@
     const name = (elCustName?.value || '').trim();
     const mst = (elTaxCode?.value || '').trim();
     const rep = (elCustRep?.value || '').trim();
-    if (!name || name.length < 4) return false;
-    if (mst && rep) return false;
-    return looksLikeEnterprise(name) || (!mst && !rep);
+    const title = (elCustRepTitle?.value || '').trim();
+    if (!name || name.length < 3) return false;
+    if (mst && rep && title) return false;
+    return true;
   }
 
   // Trigger 1: Manual click on "AI tra MST & ĐDPL"
@@ -1781,10 +1809,10 @@
     runAiCompanyLookup({ force: true, trigger: 'manual', autoApply: true });
   });
 
-  // Trigger 2: Automatic lookup when leaving Company Name field if MST or Representative is blank
+  // Trigger 2: Automatic lookup when leaving Company Name field if MST, Rep or Title is blank
   elCustName?.addEventListener('blur', () => {
     const name = (elCustName.value || '').trim();
-    const missingKeyInfo = !(elTaxCode?.value || '').trim() || !(elCustRep?.value || '').trim();
+    const missingKeyInfo = !(elTaxCode?.value || '').trim() || !(elCustRep?.value || '').trim() || !(elCustRepTitle?.value || '').trim();
     if (missingKeyInfo && looksLikeEnterprise(name)) {
       runAiCompanyLookup({ force: false, trigger: 'blur_name', autoApply: true });
     }
@@ -1793,7 +1821,7 @@
   // Trigger 3: Automatic reverse lookup when leaving Tax Code field (10 or 10-3 digits)
   elTaxCode?.addEventListener('blur', () => {
     const mst = (elTaxCode.value || '').trim().replace(/\s+/g, '');
-    const missingInfo = !(elCustName?.value || '').trim() || !(elCustRep?.value || '').trim() || !(elCustAddr?.value || '').trim();
+    const missingInfo = !(elCustName?.value || '').trim() || !(elCustRep?.value || '').trim() || !(elCustRepTitle?.value || '').trim() || !(elCustAddr?.value || '').trim();
     if (isValidTaxCode(mst) && missingInfo) {
       runAiCompanyLookup({ force: false, trigger: 'blur_mst', autoApply: true });
     }

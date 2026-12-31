@@ -340,6 +340,16 @@ def api_agent_test_gemini():
     return _json_resp(res, 200 if res.get('success') else 400)
 
 
+@api_bp.route('/agent/company-lookup', methods=['POST'])
+@rate_limit(limit=30, window_sec=60)
+def api_agent_company_lookup():
+    from backend.services.company_lookup import lookup_vietnam_company
 
-
-
+    if not _check_auth():
+        return _unauthorized()
+    data = request.get_json(silent=True) or {}
+    company_name = str(data.get('customer_name') or data.get('company_name') or '').strip()[:200]
+    tax_code = str(data.get('customer_tax_code') or data.get('tax_code') or '').strip()[:40]
+    use_cache = bool(data.get('use_cache', True))
+    res = lookup_vietnam_company(company_name=company_name, tax_code=tax_code, allow_ai=True, use_cache=use_cache)
+    return _json_resp(res, 200)
