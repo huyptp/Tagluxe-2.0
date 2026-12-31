@@ -5,7 +5,7 @@ from flask import Response, abort, flash, g, jsonify, redirect, render_template,
 from sqlalchemy import or_
 from sqlalchemy.exc import SQLAlchemyError
 
-from backend.admin.order_services import build_tier_calc_payload, product_type_label
+from backend.admin.order_services import build_tier_calc_payload, order_accessory_labels, product_type_label
 from backend.admin.routes import admin_bp, login_required, record_audit, validate_csrf
 from backend.database import db
 from backend.models import BusinessDocument, CustomerOrder, CustomerProfile, Quote
@@ -231,6 +231,9 @@ def _prefill_from_order(order: CustomerOrder, doc_type: str, issuer: dict) -> di
 
     item_name = product_type_label(order.product_type)
     desc = _default_item_description(item_name, specs=order.product_spec or '', notes=order.notes or '')
+    order_accs = order_accessory_labels(order)
+    if order_accs:
+        desc = list(desc) + [f'Phụ kiện: {", ".join(order_accs)}.']
     doc['items'] = [{
         'name': item_name,
         'unit': 'Cái',
@@ -337,6 +340,7 @@ def admin_documents():
             'total_price': int(q.total_price or 0),
             'include_vat': bool(q.include_vat),
             'specs': q.specs or '',
+            'accessories': q.to_dict().get('accessories') or [],
             'notes': q.notes or '',
         }
         for q in Quote.query.order_by(Quote.created_at.desc()).limit(40).all()
@@ -349,6 +353,7 @@ def admin_documents():
             'phone': o.customer_phone or '',
             'product_name': product_type_label(o.product_type),
             'spec': o.product_spec or '',
+            'accessories': order_accessory_labels(o),
             'quantity': int(o.quantity or 1),
             'unit_price': int(o.sell_unit_price or 0),
             'vat_status': o.vat_status or '',
@@ -377,6 +382,7 @@ def admin_documents():
         pricing_payload={
             'web_sell_tiers': tier_payload.get('web_sell_tiers', {}),
             'custom_sell_prices': tier_payload.get('custom_sell_prices', {}),
+            'accessories': tier_payload.get('accessories', []),
         },
     )
 

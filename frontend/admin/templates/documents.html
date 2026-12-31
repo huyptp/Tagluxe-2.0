@@ -695,6 +695,11 @@
       desc: 'Chất liệu: Nhựa PVC 4 lớp.\nKích thước: 7x11cm.\nIn: 2 mặt sắc nét.',
       price: q => lookupTierList(pricing.web_sell_tiers?.pvc_7x11, q),
     },
+    pvc_9x12: {
+      name: 'Thẻ nhựa PVC 9x12cm', unit: 'Cái',
+      desc: 'Chất liệu: Nhựa PVC 4 lớp.\nKích thước: 9x12cm.\nIn: 2 mặt sắc nét.',
+      price: q => lookupTierList(pricing.web_sell_tiers?.pvc_9x12, q),
+    },
     holder: {
       name: 'Vỏ đựng thẻ in logo', unit: 'Cái',
       desc: 'Chất liệu: Nhựa ABS cứng cáp.\nKích thước: Vừa thẻ chuẩn 86x54mm.\nIn: Theo thiết kế.',
@@ -708,7 +713,7 @@
     combo: {
       name: 'Combo Dây đeo + Thẻ PVC', unit: 'Bộ',
       desc: 'Chất liệu: Dây lụa satin 2cm + Thẻ nhựa PVC 4 lớp.\nGia công: 1 móc kim loại.\nIn: 2 mặt theo thiết kế.',
-      price: q => lookupTierList(pricing.web_sell_tiers?.lanyard, q) + lookupTierList(pricing.web_sell_tiers?.pvc, q),
+      price: q => lookupTierList(pricing.web_sell_tiers?.lanyard, q) + lookupTierList(pricing.web_sell_tiers?.pvc || pricing.web_sell_tiers?.['pvc_5.4x8.6'], q),
     },
   };
 
@@ -777,7 +782,80 @@
     });
   }
 
-  // Smart Spec Builder Catalogs (tailored by product type)
+  // Helper utilities for spec parsing & live accessory/width pricing
+  function parseSpecLines(rawText) {
+    return String(rawText || '')
+      .split(/\r?\n/)
+      .map(s => s.replace(/^\s*[+\-•*]\s*/, '').trim())
+      .filter(Boolean);
+  }
+
+  const normSpecCmp = s => stripVi(s).toLowerCase().replace(/[.\s]+$/g, '').replace(/\s+/g, ' ').trim();
+  const fmtSignedDelta = d => {
+    const n = Math.round(Number(d || 0));
+    if (!n) return '0đ';
+    return (n > 0 ? '+' : '-') + fmtDot(Math.abs(n)) + 'đ';
+  };
+
+  const holderSiliconPrice = lookupTierList(
+    pricing.web_sell_tiers?.['holder_silicone_5.4x8.6'] || pricing.web_sell_tiers?.holder_silicone,
+    100
+  ) || 3000;
+  const holderPlainPrice = lookupTierList(pricing.web_sell_tiers?.holder_plain, 100) || 7000;
+
+  const LEGACY_ACC_ALIASES = {
+    breakaway: ['khóa an toàn', 'khoa an toan'],
+    quick_release: ['khóa tháo lắp', 'khoa thao lap', 'khóa tháo rời', 'khoa thao roi'],
+    adjuster: ['tăng chỉnh độ dài', 'tang chinh do dai', 'tăng đơ', 'tang do'],
+    stopper: ['cục thắt', 'cuc that', 'cục thắt dây', 'cuc that day'],
+    black_hook: ['móc đen', 'moc den', 'móc khóa màu đen', 'moc khoa mau den', 'móc đen mờ', 'moc den mo'],
+  };
+
+  const rawDbAccessories = Array.isArray(pricing.accessories) && pricing.accessories.length
+    ? pricing.accessories.filter(a => a && a.visible !== false)
+    : [
+        { id: 'breakaway', name: 'Khóa an toàn sau gáy', short: 'Khóa an toàn', web_price: 2500 },
+        { id: 'quick_release', name: 'Khóa phụ tháo rời nhanh', short: 'Khóa tháo rời', web_price: 2500 },
+        { id: 'stopper', name: 'Cục thắt thu độ dài dây', short: 'Cục thắt dây', web_price: 2500 },
+        { id: 'adjuster', name: 'Tăng đơ tăng giảm độ dài', short: 'Tăng đơ độ dài', web_price: 2500 },
+        { id: 'black_hook', name: 'Móc kim loại đen mờ', short: 'Móc đen mờ', web_price: 2500 },
+      ];
+
+  const LANYARD_ACCESSORY_OPTIONS = [
+    ...rawDbAccessories.map(a => {
+      const price = Math.max(0, Math.round(Number(a.web_price ?? a.price ?? 0) || 0));
+      const aliases = [a.name, a.short, ...(LEGACY_ACC_ALIASES[a.id] || [])]
+        .filter(Boolean)
+        .map(normSpecCmp)
+        .filter((v, i, arr) => v && arr.indexOf(v) === i);
+      return {
+        id: a.id || normSpecCmp(a.name),
+        tag: `+ ${a.short || a.name}`,
+        shortLabel: a.short || a.name,
+        value: a.name,
+        price,
+        aliases,
+      };
+    }),
+    {
+      id: '__holder_silicone',
+      tag: '+ Vỏ silicon trong',
+      shortLabel: 'Vỏ silicon',
+      value: 'Vỏ đựng thẻ silicon trong suốt',
+      price: holderSiliconPrice,
+      aliases: ['Vỏ đựng thẻ silicon trong suốt', 'Vỏ silicon trong', 'Vỏ silicon'].map(normSpecCmp),
+    },
+    {
+      id: '__holder_plain',
+      tag: '+ Vỏ ABS trơn',
+      shortLabel: 'Vỏ ABS trơn',
+      value: 'Vỏ đựng thẻ nhựa ABS trơn',
+      price: holderPlainPrice,
+      aliases: ['Vỏ đựng thẻ nhựa ABS trơn', 'Vỏ ABS trơn', 'Vỏ đựng thẻ'].map(normSpecCmp),
+    },
+  ];
+
+  // Smart Spec Builder Catalogs (tailored by product type & synced with live DB pricing)
   const SPEC_CATALOGS = {
     lanyard: [
       {
@@ -791,9 +869,9 @@
       {
         label: 'Kích thước', mode: 'prefix', prefix: 'Kích thước:',
         options: [
-          { tag: '1.5×90cm', line: 'Kích thước: 1.5x90cm.' },
-          { tag: '2×90cm', line: 'Kích thước: 2x90cm.' },
-          { tag: '2.5×90cm', line: 'Kích thước: 2.5x90cm.' },
+          { tag: '1.5×90cm', line: 'Kích thước: 1.5x90cm.', priceDelta: -1000 },
+          { tag: '2×90cm', line: 'Kích thước: 2x90cm.', priceDelta: 0 },
+          { tag: '2.5×90cm', line: 'Kích thước: 2.5x90cm.', priceDelta: 2500 },
         ],
       },
       {
@@ -809,12 +887,7 @@
       },
       {
         label: 'Phụ kiện', mode: 'accessory',
-        options: [
-          { tag: '+ Khóa an toàn', value: 'Khóa an toàn' },
-          { tag: '+ Khóa tháo lắp', value: 'Khóa tháo lắp' },
-          { tag: '+ Tăng chỉnh độ dài', value: 'Tăng chỉnh độ dài' },
-          { tag: '+ Vỏ đựng thẻ', value: 'Vỏ đựng thẻ' },
-        ],
+        options: LANYARD_ACCESSORY_OPTIONS,
       },
     ],
     pvc: [
@@ -829,9 +902,9 @@
       {
         label: 'Kích thước', mode: 'prefix', prefix: 'Kích thước:',
         options: [
-          { tag: '86×54mm (chuẩn ATM)', line: 'Kích thước: 86x54mm.' },
-          { tag: '7×11cm (sự kiện)', line: 'Kích thước: 7x11cm.' },
-          { tag: '9×12cm (VIP)', line: 'Kích thước: 9x12cm.' },
+          { tag: '86×54mm (chuẩn ATM)', line: 'Kích thước: 86x54mm.', tierPreset: 'pvc' },
+          { tag: '7×11cm (sự kiện)', line: 'Kích thước: 7x11cm.', tierPreset: 'pvc_7x11' },
+          { tag: '9×12cm (VIP)', line: 'Kích thước: 9x12cm.', tierPreset: 'pvc_9x12' },
         ],
       },
       {
@@ -873,7 +946,7 @@
   };
 
   function detectSpecFamily(presetKey, itemName) {
-    if (presetKey === 'pvc' || presetKey === 'pvc_7x11') return 'pvc';
+    if (presetKey === 'pvc' || presetKey === 'pvc_7x11' || presetKey === 'pvc_9x12') return 'pvc';
     if (presetKey === 'holder' || presetKey === 'holder_plain') return 'holder';
     if (presetKey === 'lanyard' || presetKey === 'combo') return 'lanyard';
     const norm = stripVi(itemName).toLowerCase();
@@ -882,14 +955,54 @@
     return 'lanyard';
   }
 
-  function parseSpecLines(rawText) {
-    return String(rawText || '')
-      .split(/\r?\n/)
-      .map(s => s.replace(/^\s*[+\-•*]\s*/, '').trim())
-      .filter(Boolean);
+  function extractAccessoryTokens(rawText) {
+    const lines = parseSpecLines(rawText);
+    const tokens = new Set();
+    lines.forEach(line => {
+      const nl = normSpecCmp(line);
+      if (nl.startsWith('phu kien:') || nl.startsWith('phu kien di kem:')) {
+        const sep = line.indexOf(':');
+        const rest = line.slice(sep + 1).replace(/\.$/, '');
+        rest.split(/[,;]+/).forEach(part => {
+          const t = normSpecCmp(part);
+          if (t) tokens.add(t);
+        });
+      } else if (nl) {
+        tokens.add(nl);
+      }
+    });
+    return tokens;
   }
 
-  const normSpecCmp = s => stripVi(s).toLowerCase().replace(/[.\s]+$/g, '').replace(/\s+/g, ' ').trim();
+  function isAccessoryOptionActive(opt, tokens) {
+    const aliases = opt.aliases || [normSpecCmp(opt.value)];
+    return aliases.some(a => tokens.has(a));
+  }
+
+  function getLanyardWidthDelta(rawText) {
+    const lines = parseSpecLines(rawText);
+    const sizeLines = lines.filter(l => normSpecCmp(l).startsWith('kich thuoc:'));
+    const scope = (sizeLines.length ? sizeLines.join(' ') : String(rawText || '')).toLowerCase();
+    if (/(?:^|\D)(?:1[.,]5\s*(?:x\s*90\s*)?cm|15\s*mm)(?:\b|$)/i.test(scope)) return -1000;
+    if (/(?:^|\D)(?:2[.,]5\s*(?:x\s*90\s*)?cm|25\s*mm)(?:\b|$)/i.test(scope)) return 2500;
+    return 0;
+  }
+
+  function getSpecPricingSummary(fam, rawText) {
+    if (fam !== 'lanyard') {
+      return { widthDelta: 0, accDelta: 0, totalAddon: 0, accItems: [] };
+    }
+    const widthDelta = getLanyardWidthDelta(rawText);
+    const tokens = extractAccessoryTokens(rawText);
+    const accItems = LANYARD_ACCESSORY_OPTIONS.filter(opt => isAccessoryOptionActive(opt, tokens));
+    const accDelta = accItems.reduce((sum, opt) => sum + (opt.price || 0), 0);
+    return {
+      widthDelta,
+      accDelta,
+      totalAddon: widthDelta + accDelta,
+      accItems,
+    };
+  }
 
   function upsertPrefixLine(textarea, prefix, fullLine) {
     const lines = parseSpecLines(textarea.value);
@@ -909,22 +1022,32 @@
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
-  function toggleAccessorySpec(textarea, accName) {
+  function toggleAccessorySpec(textarea, opt) {
+    const accName = opt.value;
+    const aliases = new Set(opt.aliases || [normSpecCmp(accName)]);
     const lines = parseSpecLines(textarea.value);
-    const accNorm = normSpecCmp(accName);
     const idx = lines.findIndex(l => {
       const nl = normSpecCmp(l);
       return nl.startsWith('phu kien:') || nl.startsWith('phu kien di kem:');
     });
+    // Also remove if user had typed this accessory as a standalone line
+    const standaloneIdx = lines.findIndex((l, i) => i !== idx && aliases.has(normSpecCmp(l)));
+    if (standaloneIdx >= 0) {
+      lines.splice(standaloneIdx, 1);
+      textarea.value = lines.join('\n');
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
     if (idx >= 0) {
       const sep = lines[idx].indexOf(':');
       const head = lines[idx].slice(0, sep + 1);
       const rest = lines[idx].slice(sep + 1).replace(/\.$/, '');
-      const items = rest.split(',').map(x => x.trim()).filter(Boolean);
-      const pos = items.findIndex(x => normSpecCmp(x) === accNorm);
-      if (pos >= 0) items.splice(pos, 1);
-      else items.push(accName);
-      if (items.length) lines[idx] = `${head} ${items.join(', ')}.`;
+      const items = rest.split(/[,;]+/).map(x => x.trim()).filter(Boolean);
+      const hadAny = items.some(x => aliases.has(normSpecCmp(x)));
+      const nextItems = hadAny
+        ? items.filter(x => !aliases.has(normSpecCmp(x)))
+        : [...items, accName];
+      if (nextItems.length) lines[idx] = `${head} ${nextItems.join(', ')}.`;
       else lines.splice(idx, 1);
     } else {
       lines.push(`Phụ kiện: ${accName}.`);
@@ -994,6 +1117,7 @@
             <option value="lanyard">Dây đeo thẻ (tự tính giá web)</option>
             <option value="pvc">Thẻ nhựa PVC 5.4×8.6</option>
             <option value="pvc_7x11">Thẻ nhựa PVC 7×11</option>
+            <option value="pvc_9x12">Thẻ nhựa PVC 9×12</option>
             <option value="holder">Vỏ đựng thẻ in logo</option>
             <option value="holder_plain">Vỏ đựng thẻ trơn</option>
             <option value="combo">Combo Dây + Thẻ PVC</option>
@@ -1022,13 +1146,14 @@
         <div class="form-group">
           <label for="itemPrice_${uid}">Đơn giá (đ)</label>
           <input id="itemPrice_${uid}" name="item_unit_price[]" type="number" min="0" step="1" required class="form-control doc-num-input" value="0">
+          <div class="doc-price-addon-note" hidden></div>
         </div>
       </div>
 
       <div class="doc-spec-panel">
         <div class="doc-spec-head">
           <label for="itemDesc_${uid}" class="doc-spec-title">
-            <span>Mô tả quy cách (mỗi dòng 1 ý)</span>
+            <span>Mô tả quy cách (mỗi dòng 1 ý · chọn phụ kiện / bản dây tự động cộng vào đơn giá)</span>
             <span class="doc-spec-count">0 dòng</span>
           </label>
           <button type="button" class="btn btn-secondary btn-sm doc-spec-clear">Xóa quy cách</button>
@@ -1056,6 +1181,7 @@
     const unitEl = card.querySelector('[name="item_unit[]"]');
     const qtyEl = card.querySelector('[name="item_qty[]"]');
     const priceEl = card.querySelector('[name="item_unit_price[]"]');
+    const addonNoteEl = card.querySelector('.doc-price-addon-note');
     const descEl = card.querySelector('[name="item_desc[]"]');
     const condEl = card.querySelector('[name="item_condition[]"]');
     const presetSel = card.querySelector('.doc-preset-sel');
@@ -1070,19 +1196,50 @@
     priceEl.value = String(data.unit_price ?? 0);
     descEl.value = descVal;
     condEl.value = data.condition || 'Đủ SL, đạt chuẩn';
+    if (data._presetKey && PRESETS[data._presetKey]) {
+      priceEl.dataset.presetKey = data._presetKey;
+    }
 
-    let currentSpecFamily = '';
+    let currentSpecFamily = detectSpecFamily(priceEl.dataset.presetKey || presetSel.value, nameEl.value);
+    let lastAppliedAddon = getSpecPricingSummary(currentSpecFamily, descEl.value).totalAddon;
 
-    function syncSpecUi() {
+    function pulsePriceInput() {
+      priceEl.classList.add('is-ai-filled');
+      clearTimeout(priceEl._addonGlow);
+      priceEl._addonGlow = setTimeout(() => priceEl.classList.remove('is-ai-filled'), 1200);
+    }
+
+    function renderAddonNote(summary) {
+      if (!addonNoteEl) return;
+      const parts = [];
+      if (summary.widthDelta !== 0) {
+        parts.push(`Bản ${summary.widthDelta > 0 ? '2.5cm' : '1.5cm'} (${fmtSignedDelta(summary.widthDelta)})`);
+      }
+      if (summary.accItems.length > 0) {
+        const names = summary.accItems.map(a => a.shortLabel || a.value).join(', ');
+        const amtText = summary.accDelta > 0 ? `+${fmtDot(summary.accDelta)}đ` : '0đ';
+        parts.push(`PK ${amtText}: ${names}`);
+      }
+      if (parts.length) {
+        addonNoteEl.textContent = `Đã gồm ${parts.join(' · ')}/cái`;
+        addonNoteEl.hidden = false;
+      } else {
+        addonNoteEl.textContent = '';
+        addonNoteEl.hidden = true;
+      }
+    }
+
+    function syncSpecUi({ applyPriceDelta = false } = {}) {
       const lines = parseSpecLines(descEl.value);
       countBadge.textContent = `${lines.length} dòng`;
       const normLines = lines.map(normSpecCmp);
-      const fullNorm = normSpecCmp(descEl.value);
+      const accTokens = extractAccessoryTokens(descEl.value);
 
       groupsWrap.querySelectorAll('.doc-spec-chip').forEach(btn => {
         let active = false;
         if (btn.dataset.specMode === 'accessory') {
-          active = fullNorm.includes(normSpecCmp(btn.dataset.specVal || ''));
+          const opt = LANYARD_ACCESSORY_OPTIONS.find(x => x.id === btn.dataset.accId);
+          active = opt ? isAccessoryOptionActive(opt, accTokens) : accTokens.has(normSpecCmp(btn.dataset.specVal || ''));
         } else {
           const targetNorm = normSpecCmp(btn.dataset.specLine || '');
           active = normLines.some(nl => nl === targetNorm);
@@ -1096,16 +1253,40 @@
         btn.setAttribute('aria-pressed', String(active));
         btn.classList.toggle('is-selected', active);
       });
+
+      const summary = getSpecPricingSummary(currentSpecFamily, descEl.value);
+      if (applyPriceDelta) {
+        const delta = summary.totalAddon - lastAppliedAddon;
+        if (delta !== 0) {
+          const pk = priceEl.dataset.presetKey;
+          if (pk && PRESETS[pk]) {
+            const q = Math.max(1, parseInt(qtyEl.value || '1', 10) || 1);
+            const base = PRESETS[pk].price(q);
+            priceEl.value = String(Math.max(0, (base > 0 ? base : (parseInt(priceEl.value || '0', 10) || 0) - lastAppliedAddon) + summary.totalAddon));
+          } else {
+            const cur = Math.max(0, parseInt(priceEl.value || '0', 10) || 0);
+            priceEl.value = String(Math.max(0, cur + delta));
+          }
+          lastAppliedAddon = summary.totalAddon;
+          pulsePriceInput();
+          recalcTotals();
+        }
+      }
+      renderAddonNote(summary);
       syncAutoGrow(descEl);
     }
 
     function renderSpecChips(force = false) {
-      const fam = detectSpecFamily(presetSel.value, nameEl.value);
-      if (!force && fam === currentSpecFamily) {
-        syncSpecUi();
+      const fam = detectSpecFamily(presetSel.value || priceEl.dataset.presetKey || '', nameEl.value);
+      if (!force && fam === currentSpecFamily && groupsWrap.children.length > 0) {
+        syncSpecUi({ applyPriceDelta: false });
         return;
       }
+      const familyChanged = fam !== currentSpecFamily;
       currentSpecFamily = fam;
+      if (familyChanged) {
+        lastAppliedAddon = getSpecPricingSummary(currentSpecFamily, descEl.value).totalAddon;
+      }
       groupsWrap.replaceChildren();
       const groups = SPEC_CATALOGS[fam] || SPEC_CATALOGS.lanyard;
       groups.forEach(group => {
@@ -1120,23 +1301,51 @@
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'doc-chip-btn doc-spec-chip';
-          btn.textContent = opt.tag;
           btn.setAttribute('aria-pressed', 'false');
+
+          const tagSpan = document.createElement('span');
+          tagSpan.textContent = opt.tag;
+          btn.append(tagSpan);
+
           if (group.mode === 'accessory') {
+            const priceSpan = document.createElement('span');
+            priceSpan.className = 'doc-chip-price';
+            priceSpan.textContent = opt.price > 0 ? `+${fmtDot(opt.price)}đ` : '0đ';
+            btn.append(priceSpan);
             btn.dataset.specMode = 'accessory';
+            btn.dataset.accId = opt.id;
             btn.dataset.specVal = opt.value;
-            btn.addEventListener('click', () => toggleAccessorySpec(descEl, opt.value));
+            btn.title = `${opt.value} (${opt.price > 0 ? '+' + fmtDot(opt.price) + ' đ/cái' : 'Miễn phí'})`;
+            btn.addEventListener('click', () => toggleAccessorySpec(descEl, opt));
           } else {
+            if (typeof opt.priceDelta === 'number' && opt.priceDelta !== 0) {
+              const priceSpan = document.createElement('span');
+              priceSpan.className = 'doc-chip-price';
+              priceSpan.textContent = fmtSignedDelta(opt.priceDelta);
+              btn.append(priceSpan);
+            }
             const pfx = opt.prefix || group.prefix;
             btn.dataset.specMode = 'prefix';
             btn.dataset.specLine = opt.line;
-            btn.addEventListener('click', () => upsertPrefixLine(descEl, pfx, opt.line));
+            btn.addEventListener('click', () => {
+              upsertPrefixLine(descEl, pfx, opt.line);
+              if (opt.tierPreset && PRESETS[opt.tierPreset] && ['pvc', 'pvc_7x11', 'pvc_9x12'].includes(priceEl.dataset.presetKey || '')) {
+                const q = Math.max(1, parseInt(qtyEl.value || '1', 10) || 1);
+                const newP = PRESETS[opt.tierPreset].price(q);
+                if (newP > 0) {
+                  priceEl.dataset.presetKey = opt.tierPreset;
+                  priceEl.value = String(newP);
+                  pulsePriceInput();
+                  recalcTotals();
+                }
+              }
+            });
           }
           row.append(btn);
         });
         groupsWrap.append(row);
       });
-      syncSpecUi();
+      syncSpecUi({ applyPriceDelta: false });
     }
 
     function appendQuickSpecLine() {
@@ -1167,11 +1376,11 @@
     card.querySelectorAll('.doc-cond-chip').forEach(btn => {
       btn.addEventListener('click', () => {
         condEl.value = btn.dataset.condVal || '';
-        syncSpecUi();
+        syncSpecUi({ applyPriceDelta: false });
       });
     });
-    condEl.addEventListener('input', syncSpecUi);
-    descEl.addEventListener('input', syncSpecUi);
+    condEl.addEventListener('input', () => syncSpecUi({ applyPriceDelta: false }));
+    descEl.addEventListener('input', () => syncSpecUi({ applyPriceDelta: true }));
     nameEl.addEventListener('input', () => renderSpecChips(false));
 
     presetSel.addEventListener('change', () => {
@@ -1180,10 +1389,13 @@
       nameEl.value = p.name;
       unitEl.value = p.unit;
       descEl.value = p.desc;
+      currentSpecFamily = detectSpecFamily(presetSel.value, nameEl.value);
+      const summary = getSpecPricingSummary(currentSpecFamily, descEl.value);
+      lastAppliedAddon = summary.totalAddon;
       const q = Math.max(1, parseInt(qtyEl.value || '100', 10) || 100);
       const webP = p.price(q);
       if (webP > 0) {
-        priceEl.value = String(webP);
+        priceEl.value = String(Math.max(0, webP + summary.totalAddon));
         priceEl.dataset.presetKey = presetSel.value;
       }
       renderSpecChips(true);
@@ -1195,7 +1407,7 @@
       if (pk && PRESETS[pk]) {
         const q = Math.max(1, parseInt(qtyEl.value || '1', 10) || 1);
         const webP = PRESETS[pk].price(q);
-        if (webP > 0) priceEl.value = String(webP);
+        if (webP > 0) priceEl.value = String(Math.max(0, webP + lastAppliedAddon));
       }
       recalcTotals();
     });
@@ -1213,6 +1425,7 @@
         unit_price: parseInt(priceEl.value || '0', 10) || 0,
         description: descEl.value,
         condition: condEl.value,
+        _presetKey: priceEl.dataset.presetKey || '',
       }, card);
       window.adminSaveNotice?.('Đã nhân bản dòng sản phẩm kèm mô tả quy cách.');
     });
@@ -1238,10 +1451,24 @@
   }
 
   // Render initial items
+  const isFreshBlankDoc = !(document.getElementById('docIdInput')?.value || '').trim()
+    && !(initialDoc.source_quote_id || '').trim()
+    && !(initialDoc.source_order_id || '').trim();
   const seedItems = Array.isArray(initialDoc.items) && initialDoc.items.length
     ? initialDoc.items
     : [{name: 'Dây đeo thẻ', unit: 'Cái', quantity: 100, unit_price: 19000, description: ['Chất liệu: Lụa satin.', 'Gia công: 1 móc kim loại.', 'In: 2 mặt.', 'Kích thước: 2x90cm.']}];
-  seedItems.forEach(it => createItemRow(it));
+  seedItems.forEach((it, idx) => {
+    const itemSeed = { ...it };
+    if (isFreshBlankDoc && idx === 0 && seedItems.length === 1 && detectSpecFamily('', itemSeed.name) === 'lanyard') {
+      const liveBase = PRESETS.lanyard.price(itemSeed.quantity || 100);
+      if (liveBase > 0) {
+        const initAddon = getSpecPricingSummary('lanyard', Array.isArray(itemSeed.description) ? itemSeed.description.join('\n') : itemSeed.description).totalAddon;
+        itemSeed.unit_price = liveBase + initAddon;
+        itemSeed._presetKey = 'lanyard';
+      }
+    }
+    createItemRow(itemSeed);
+  });
 
   document.getElementById('btnAddDocItem')?.addEventListener('click', () => createItemRow({name: '', unit: 'Cái', quantity: 50, unit_price: 0}));
   ['docDiscountPct', 'docDiscountAmt', 'docIncludeVat', 'docVatRate'].forEach(id => {
@@ -1918,12 +2145,13 @@
     if (q.include_vat && q.total_price > 0 && Math.abs(Math.round(q.unit_price * q.quantity * 1.08) - q.total_price) > q.quantity) {
       uPrice = Math.round((q.total_price / 1.08) / Math.max(1, q.quantity));
     }
+    const qAccLine = Array.isArray(q.accessories) && q.accessories.length ? `Phụ kiện: ${q.accessories.join(', ')}.` : '';
     createItemRow({
       name: q.category || 'Dây đeo thẻ',
       unit: (q.category || '').toLowerCase().includes('combo') ? 'Bộ' : 'Cái',
       quantity: q.quantity,
       unit_price: uPrice,
-      description: [q.specs, q.notes].filter(Boolean),
+      description: [q.specs, qAccLine, q.notes].filter(Boolean),
     });
     document.getElementById('docNumber').value = suggestNumber(docTypeInput.value, q.customer_name, document.getElementById('docDate').value);
     aiLastAttemptedKey = '';
@@ -1947,12 +2175,13 @@
     document.getElementById('docIncludeVat').checked = vs.includes('vat') || vs.includes('8%') || vs.includes('10%');
     document.getElementById('docVatRate').value = vs.includes('10%') ? '10' : '8';
     tbody.replaceChildren();
+    const oAccLine = Array.isArray(o.accessories) && o.accessories.length ? `Phụ kiện: ${o.accessories.join(', ')}.` : '';
     createItemRow({
       name: o.product_name || 'Dây đeo thẻ',
       unit: 'Cái',
       quantity: o.quantity,
       unit_price: o.unit_price,
-      description: [o.spec, o.notes].filter(Boolean),
+      description: [o.spec, oAccLine, o.notes].filter(Boolean),
     });
     document.getElementById('docNumber').value = suggestNumber(docTypeInput.value, o.customer_name, document.getElementById('docDate').value);
     aiLastAttemptedKey = '';

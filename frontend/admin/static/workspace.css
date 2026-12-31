@@ -6859,6 +6859,33 @@ body.admin-auth :focus-visible {
   color: #FFFFFF;
   box-shadow: 0 2px 8px rgba(20, 83, 60, 0.22);
 }
+.admin-app .doc-chip-price {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(20, 83, 60, 0.1);
+  color: var(--ad-brand);
+  font-size: 10.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.admin-app .doc-chip-btn[aria-pressed="true"] .doc-chip-price,
+.admin-app .doc-chip-btn.is-selected .doc-chip-price {
+  background: rgba(255, 255, 255, 0.2);
+  color: #FFFFFF;
+}
+.admin-app .doc-price-addon-note {
+  margin-top: 5px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: rgba(236, 253, 245, 0.92);
+  border: 1px solid rgba(20, 83, 60, 0.2);
+  color: var(--ad-brand);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+}
 
 .admin-app .doc-bundle-bar {
   display: flex;
