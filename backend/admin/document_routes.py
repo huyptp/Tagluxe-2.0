@@ -1,7 +1,7 @@
 """Admin workspace for creating, saving, converting, and exporting Quotations, Contracts, and Handover Records."""
 import json
 import uuid
-from flask import Response, abort, flash, g, redirect, render_template, request, url_for
+from flask import Response, abort, flash, g, jsonify, redirect, render_template, request, url_for
 from sqlalchemy import or_
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -9,6 +9,7 @@ from backend.admin.order_services import build_tier_calc_payload, product_type_l
 from backend.admin.routes import admin_bp, login_required, record_audit, validate_csrf
 from backend.database import db
 from backend.models import BusinessDocument, CustomerOrder, CustomerProfile, Quote
+from backend.security import rate_limit
 from backend.services.business_docs import (
     DEFAULT_CONTRACT_TERMS,
     DEFAULT_HANDOVER_TERMS,
@@ -19,6 +20,7 @@ from backend.services.business_docs import (
     normalize_document_payload,
     suggest_doc_number,
 )
+from backend.services.company_lookup import lookup_vietnam_company
 from backend.services.quote_pdf import _default_item_description, _parse_quote_date
 from backend.services.settings_storage import read_setting, write_setting
 from backend.time_utils import vietnam_now
@@ -537,3 +539,20 @@ def admin_document_issuer_save():
     record_audit('update_document_issuer', 'setting', 'business_document_issuer', 'Cập nhật thông tin mặc định Bên B trên chứng từ')
     flash('Đã lưu thông tin mặc định Công ty (Bên B) cho các chứng từ mới.', 'success')
     return redirect(url_for('admin.admin_documents'))
+
+
+@admin_bp.route('/documents/ai-lookup-company', methods=['POST'])
+@login_required
+@rate_limit(limit=30, window_sec=60, error_message='Bạn đang tra cứu hơi nhanh, vui lòng đợi vài giây rồi thử lại.', is_json=True)
+def admin_document_ai_lookup_company():
+    if not validate_csrf():
+        return jsonify({'success': False, 'message': 'Phiên làm việc đã hết hạn (CSRF). Vui lòng tải lại trang.'}), 400
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        body = request.form
+
+    company_name = str(body.get('customer_name') or body.get('company_name') or '').strip()[:200]
+    tax_code = str(body.get('customer_tax_code') or body.get('tax_code') or '').strip()[:40]
+
+    result = lookup_vietnam_company(company_name=company_name, tax_code=tax_code, allow_ai=True)
+    return jsonify(result), 200

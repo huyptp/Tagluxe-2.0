@@ -173,13 +173,20 @@
       <div class="doc-grid-3">
         <div class="form-group doc-span-2">
           <label for="docCustomerName">Tên công ty / Đơn vị khách hàng <span class="required-mark" aria-hidden="true">*</span></label>
-          <input id="docCustomerName" name="customer_name" class="form-control" required maxlength="200" autocomplete="organization" value="{{ initial_doc.customer_name }}" placeholder="VD: CÔNG TY TNHH HÌNH ẢNH CON CHIM NHẠI">
+          <div class="doc-inline-input">
+            <input id="docCustomerName" name="customer_name" class="form-control" required maxlength="200" autocomplete="organization" value="{{ initial_doc.customer_name }}" placeholder="VD: CÔNG TY TNHH HÌNH ẢNH CON CHIM NHẠI">
+            <button type="button" id="btnAiLookupCompany" class="btn btn-secondary btn-sm doc-ai-btn" title="AI tự tra cứu Mã số thuế, Người đại diện &amp; Địa chỉ từ Tổng cục Thuế (gdt.gov.vn) &amp; cổng tra cứu MST uy tín">
+              <i data-lucide="sparkles" aria-hidden="true"></i>
+              <span>AI tra MST &amp; ĐDPL</span>
+            </button>
+          </div>
         </div>
         <div class="form-group">
           <label for="docDate">Ngày lập chứng từ <span class="required-mark" aria-hidden="true">*</span></label>
           <input id="docDate" name="doc_date" type="date" class="form-control" required value="{{ initial_doc.doc_date }}">
         </div>
       </div>
+      <div id="docAiLookupStatus" class="doc-ai-status" role="status" aria-live="polite" hidden></div>
 
       <div class="doc-grid-3">
         <div class="form-group">
@@ -835,6 +842,477 @@
     });
   });
 
+  // =========================================================================
+  // AI Company Lookup (Auto-fill MST, Legal Representative & Official Address
+  // from trusted GDT-synced sources whenever user leaves them blank)
+  // =========================================================================
+  const AI_LOOKUP_URL = '{{ url_for("admin.admin_document_ai_lookup_company") }}';
+  const elCustName = document.getElementById('docCustomerName');
+  const elTaxCode = document.getElementById('docTaxCode');
+  const elCustRep = document.getElementById('docCustomerRep');
+  const elCustRepTitle = document.getElementById('docCustomerRepTitle');
+  const elCustAddr = document.getElementById('docCustomerAddress');
+  const elDeliveryAddr = document.getElementById('docDeliveryAddress');
+  const btnAiLookup = document.getElementById('btnAiLookupCompany');
+  const aiStatusBox = document.getElementById('docAiLookupStatus');
+
+  let aiInflight = null;
+  let aiInflightKey = '';
+  let aiLastAttemptedKey = '';
+  let aiLastMatch = null;
+  let aiLastCandidates = [];
+  let bypassPreSaveRescue = false;
+
+  const isValidTaxCode = s => /^\d{10}(?:-\d{3})?$/.test(String(s || '').trim().replace(/\s+/g, ''));
+  const normKey = (name, mst) => `${stripVi(name).toUpperCase().replace(/\s+/g, ' ').trim()}|${String(mst || '').trim().replace(/\s+/g, '')}`;
+
+  function looksLikeEnterprise(name) {
+    const clean = stripVi(name).toUpperCase().replace(/\s+/g, ' ').trim();
+    if (clean.length < 5) return false;
+    if (/\b(CONG TY|CTY|C TY|TNHH|CO PHAN|CP|DOANH NGHIEP|DNTN|TAP DOAN|HOP TAC XA|HTX|CHI NHANH|TRUNG TAM|HOC VIEN|DAI HOC|TRUONG|BENH VIEN|NGAN HANG|STUDIO|AGENCY|MEDIA|GROUP|CORP|COMPANY|LTD|JSC|VIET NAM|VIETNAM)\b/.test(clean)) {
+      return true;
+    }
+    // On Contract tab, treat multi-word names >= 8 chars as potential businesses if MST/Rep are empty
+    return docTypeInput.value === 'contract' && clean.length >= 8 && clean.includes(' ');
+  }
+
+  function highlightAiField(el) {
+    if (!el) return;
+    el.classList.add('is-ai-filled');
+    clearTimeout(el._aiGlowTimer);
+    el._aiGlowTimer = setTimeout(() => el.classList.remove('is-ai-filled'), 4800);
+  }
+  [elCustName, elTaxCode, elCustRep, elCustRepTitle, elCustAddr, elDeliveryAddr].forEach(el => {
+    el?.addEventListener('input', () => el.classList.remove('is-ai-filled'));
+  });
+
+  function applyCompanyMatch(cand, { overwriteManual = false, silent = false } = {}) {
+    if (!cand) return { filled: [], preserved: [] };
+    const filled = [];
+    const preserved = [];
+    const assign = (el, val, label, force = overwriteManual) => {
+      if (!el || !val) return;
+      const cur = (el.value || '').trim();
+      if (!cur || force) {
+        if (cur !== val) {
+          el.value = val;
+          highlightAiField(el);
+          filled.push(label);
+        }
+      } else if (cur.toLowerCase() !== val.toLowerCase()) {
+        preserved.push(label);
+      }
+    };
+
+    assign(elTaxCode, cand.tax_code, 'Mã số thuế', overwriteManual);
+    assign(elCustRep, cand.representative, 'Người đại diện', overwriteManual);
+    if (cand.representative && cand.representative_title) {
+      assign(elCustRepTitle, cand.representative_title, 'Chức vụ', overwriteManual);
+    }
+    assign(elCustAddr, cand.address, 'Địa chỉ trụ sở', overwriteManual);
+    assign(elDeliveryAddr, cand.address, 'Địa chỉ giao hàng', false);
+    if (cand.official_name && (overwriteManual || !(elCustName?.value || '').trim())) {
+      assign(elCustName, cand.official_name, 'Tên công ty', true);
+    }
+
+    // Update attempted key to the newly filled combination so subsequent blur/save won't re-query unnecessarily
+    aiLastAttemptedKey = normKey(elCustName?.value || '', elTaxCode?.value || '');
+    aiLastMatch = cand;
+
+    if (!silent && filled.length) {
+      window.adminSaveNotice?.(`AI đã tự điền ${filled.join(', ')} từ nguồn uy tín (${cand.gdt_verified ? 'Tổng cục Thuế gdt.gov.vn' : 'cổng MST'}).`);
+    }
+    return { filled, preserved };
+  }
+
+  function makeSafeLink(url, text) {
+    if (typeof url === 'string' && /^https:\/\/[a-z0-9.-]+/i.test(url)) {
+      const a = document.createElement('a');
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.textContent = text;
+      return a;
+    }
+    const span = document.createElement('span');
+    span.textContent = text;
+    return span;
+  }
+
+  function renderAiLoading(queryLabel) {
+    if (!aiStatusBox) return;
+    aiStatusBox.hidden = false;
+    aiStatusBox.className = 'doc-ai-status is-loading';
+    aiStatusBox.replaceChildren();
+    const spin = document.createElement('span');
+    spin.className = 'doc-ai-spinner';
+    spin.setAttribute('aria-hidden', 'true');
+    const txt = document.createElement('span');
+    txt.textContent = `AI đang tra cứu MST & Người đại diện cho «${queryLabel}» trên Tổng cục Thuế (gdt.gov.vn) & cổng dữ liệu uy tín…`;
+    aiStatusBox.append(spin, txt);
+  }
+
+  function renderAiWarning(message, cand = null) {
+    if (!aiStatusBox) return;
+    aiStatusBox.hidden = false;
+    aiStatusBox.className = 'doc-ai-status is-warning';
+    aiStatusBox.replaceChildren();
+
+    const head = document.createElement('div');
+    head.className = 'doc-ai-head';
+    const left = document.createElement('div');
+    left.textContent = message;
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'doc-ai-close';
+    closeBtn.setAttribute('aria-label', 'Đóng thông báo');
+    closeBtn.textContent = '×';
+    closeBtn.addEventListener('click', () => { aiStatusBox.hidden = true; });
+    head.append(left, closeBtn);
+    aiStatusBox.append(head);
+
+    if (cand) {
+      const actions = document.createElement('div');
+      actions.className = 'doc-ai-meta';
+      const srcWrap = document.createElement('div');
+      srcWrap.className = 'doc-ai-sources';
+      srcWrap.textContent = `MST: ${cand.tax_code}${cand.representative ? ' · ĐDPL: ' + cand.representative : ''}`;
+      const btnUse = document.createElement('button');
+      btnUse.type = 'button';
+      btnUse.className = 'btn btn-secondary btn-sm';
+      btnUse.textContent = 'Vẫn chọn điền thông tin này';
+      btnUse.addEventListener('click', () => {
+        applyCompanyMatch(cand, { overwriteManual: true });
+        renderAiVerified(cand, { appliedAll: true });
+      });
+      actions.append(srcWrap, btnUse);
+      aiStatusBox.append(actions);
+    }
+  }
+
+  function renderAiVerified(cand, { preserved = [], appliedAll = false } = {}) {
+    if (!aiStatusBox || !cand) return;
+    aiStatusBox.hidden = false;
+    aiStatusBox.className = 'doc-ai-status is-verified';
+    aiStatusBox.replaceChildren();
+
+    const head = document.createElement('div');
+    head.className = 'doc-ai-head';
+    const badges = document.createElement('div');
+    badges.className = 'doc-ai-badges';
+
+    const pMain = document.createElement('span');
+    pMain.className = 'doc-ai-pill';
+    pMain.textContent = cand.gdt_verified ? '✓ Đã xác thực Tổng cục Thuế (gdt.gov.vn)' : '✓ Đã xác thực cổng MST uy tín';
+    badges.append(pMain);
+
+    const pStatus = document.createElement('span');
+    pStatus.className = `doc-ai-pill ${cand.is_active ? '' : 'is-warn'}`;
+    pStatus.textContent = cand.status || (cand.is_active ? 'Đang hoạt động' : 'Ngừng hoạt động');
+    badges.append(pStatus);
+
+    if (preserved.length && !appliedAll) {
+      const pKeep = document.createElement('span');
+      pKeep.className = 'doc-ai-pill is-muted';
+      pKeep.textContent = `Giữ nguyên trường đã nhập (${preserved.join(', ')})`;
+      badges.append(pKeep);
+    }
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'doc-ai-close';
+    closeBtn.setAttribute('aria-label', 'Đóng thông báo xác thực');
+    closeBtn.textContent = '×';
+    closeBtn.addEventListener('click', () => { aiStatusBox.hidden = true; });
+    head.append(badges, closeBtn);
+
+    const summary = document.createElement('div');
+    summary.className = 'doc-ai-summary';
+    const parts = [];
+    if (cand.official_name) parts.push(cand.official_name);
+    if (cand.tax_code) parts.push(`MST: ${cand.tax_code}`);
+    if (cand.representative) parts.push(`ĐDPL: ${cand.representative}${cand.representative_title ? ' (' + cand.representative_title + ')' : ''}`);
+    else parts.push('ĐDPL: Cổng thuế chưa công khai (vui lòng nhập tay)');
+    summary.textContent = parts.join(' · ');
+
+    const addrLine = document.createElement('div');
+    addrLine.className = 'muted';
+    addrLine.style.fontSize = '12px';
+    addrLine.style.marginTop = '2px';
+    addrLine.textContent = cand.address ? `Trụ sở thuế: ${cand.address}` : '';
+
+    const meta = document.createElement('div');
+    meta.className = 'doc-ai-meta';
+    const srcWrap = document.createElement('div');
+    srcWrap.className = 'doc-ai-sources';
+    const srcLbl = document.createElement('span');
+    srcLbl.className = 'muted';
+    srcLbl.textContent = 'Nguồn đối chiếu:';
+    srcWrap.append(srcLbl);
+    (cand.sources || []).forEach(s => {
+      srcWrap.append(makeSafeLink(s.url, s.name || s.label || 'Nguồn thuế'));
+    });
+
+    const actWrap = document.createElement('div');
+    actWrap.className = 'doc-ai-actions';
+    const curName = (elCustName?.value || '').trim();
+    const curAddr = (elCustAddr?.value || '').trim();
+    const needsSyncOfficial = !appliedAll && (
+      preserved.length > 0
+      || (cand.official_name && curName.toLowerCase() !== cand.official_name.toLowerCase())
+      || (cand.address && curAddr.toLowerCase() !== cand.address.toLowerCase())
+    );
+    if (needsSyncOfficial) {
+      const btnSync = document.createElement('button');
+      btnSync.type = 'button';
+      btnSync.className = 'btn btn-secondary btn-sm';
+      btnSync.textContent = 'Chuẩn hóa toàn bộ theo GPKD';
+      btnSync.addEventListener('click', () => {
+        applyCompanyMatch(cand, { overwriteManual: true });
+        renderAiVerified(cand, { appliedAll: true });
+      });
+      actWrap.append(btnSync);
+    }
+
+    meta.append(srcWrap, actWrap);
+    aiStatusBox.append(head, summary);
+    if (cand.address) aiStatusBox.append(addrLine);
+    aiStatusBox.append(meta);
+  }
+
+  function renderAiPicker(message, candidates) {
+    if (!aiStatusBox) return;
+    aiStatusBox.hidden = false;
+    aiStatusBox.className = 'doc-ai-status is-picker';
+    aiStatusBox.replaceChildren();
+
+    const head = document.createElement('div');
+    head.className = 'doc-ai-head';
+    const title = document.createElement('strong');
+    title.textContent = message;
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'doc-ai-close';
+    closeBtn.setAttribute('aria-label', 'Bỏ qua gợi ý');
+    closeBtn.textContent = '×';
+    closeBtn.addEventListener('click', () => { aiStatusBox.hidden = true; });
+    head.append(title, closeBtn);
+
+    const list = document.createElement('div');
+    list.className = 'doc-ai-cand-list';
+
+    candidates.forEach((cand, idx) => {
+      const card = document.createElement('div');
+      card.className = 'doc-ai-cand-card';
+
+      const info = document.createElement('div');
+      info.className = 'doc-ai-cand-info';
+
+      const tRow = document.createElement('div');
+      tRow.className = 'doc-ai-cand-title';
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = cand.official_name || 'Doanh nghiệp';
+      tRow.append(nameSpan);
+
+      const stPill = document.createElement('span');
+      stPill.className = `doc-ai-pill ${cand.is_active ? '' : 'is-warn'}`;
+      stPill.textContent = cand.gdt_verified ? '✓ GDT' : (cand.is_active ? 'Đang hoạt động' : 'Ngừng HĐ');
+      tRow.append(stPill);
+
+      const sub1 = document.createElement('div');
+      sub1.className = 'doc-ai-cand-sub';
+      sub1.textContent = `MST: ${cand.tax_code} · ĐDPL: ${cand.representative || 'Chưa công khai'}`;
+
+      const sub2 = document.createElement('div');
+      sub2.className = 'doc-ai-cand-sub muted';
+      sub2.textContent = cand.address || '';
+
+      info.append(tRow, sub1);
+      if (cand.address) info.append(sub2);
+
+      const pickBtn = document.createElement('button');
+      pickBtn.type = 'button';
+      pickBtn.className = 'btn btn-primary btn-sm';
+      pickBtn.dataset.aiPickIdx = String(idx);
+      pickBtn.textContent = 'Chọn điền ngay';
+      pickBtn.addEventListener('click', () => {
+        applyCompanyMatch(cand, { overwriteManual: true });
+        renderAiVerified(cand, { appliedAll: true });
+      });
+
+      card.append(info, pickBtn);
+      list.append(card);
+    });
+
+    aiStatusBox.append(head, list);
+  }
+
+  async function runAiCompanyLookup({ force = false, trigger = 'manual', autoApply = true } = {}) {
+    const rawName = (elCustName?.value || '').trim();
+    const rawMst = (elTaxCode?.value || '').trim().replace(/\s+/g, '');
+    const validMst = isValidTaxCode(rawMst) ? rawMst : '';
+
+    if (!validMst && rawName.length < 3) {
+      if (trigger === 'manual') {
+        window.adminSaveNotice?.('Hãy nhập Tên công ty hoặc Mã số thuế (10 chữ số) để AI tra cứu.', true);
+        elCustName?.focus();
+      }
+      return null;
+    }
+
+    const reqKey = normKey(rawName, validMst);
+    if (aiInflight && aiInflightKey === reqKey) {
+      return aiInflight;
+    }
+    if (!force && aiLastAttemptedKey === reqKey) {
+      return null;
+    }
+
+    aiLastAttemptedKey = reqKey;
+    aiInflightKey = reqKey;
+    if (btnAiLookup) {
+      btnAiLookup.disabled = true;
+      btnAiLookup.setAttribute('aria-busy', 'true');
+    }
+    renderAiLoading(validMst || rawName);
+
+    const csrfToken = form.elements.namedItem('csrf_token')?.value || '';
+    const task = (async () => {
+      try {
+        const resp = await fetch(AI_LOOKUP_URL, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-Token': csrfToken,
+          },
+          body: JSON.stringify({
+            customer_name: rawName,
+            customer_tax_code: validMst,
+          }),
+        });
+        const data = await resp.json().catch(() => null);
+        if (!resp.ok || !data) {
+          renderAiWarning((data && data.message) || 'Chưa kết nối được máy chủ tra cứu MST. Bạn vẫn có thể nhập tay bình thường.');
+          return null;
+        }
+        aiLastCandidates = Array.isArray(data.candidates) ? data.candidates : [];
+        if (!data.success || !data.match) {
+          renderAiWarning(data.message || 'Không tìm thấy doanh nghiệp khớp trên Tổng cục Thuế & cổng tra cứu MST uy tín.');
+          return data;
+        }
+
+        if (data.auto_fill && autoApply) {
+          const { preserved } = applyCompanyMatch(data.match, { overwriteManual: false, silent: false });
+          renderAiVerified(data.match, { preserved });
+        } else if (!data.match.is_active && aiLastCandidates.length === 1) {
+          renderAiWarning(data.message, data.match);
+        } else if (aiLastCandidates.length > 0) {
+          renderAiPicker(data.message, aiLastCandidates);
+        } else {
+          renderAiWarning(data.message);
+        }
+        return data;
+      } catch {
+        renderAiWarning('Không thể tra cứu trực tuyến lúc này (lỗi mạng). Bạn vẫn có thể tự nhập và lưu bình thường.');
+        return null;
+      } finally {
+        if (btnAiLookup) {
+          btnAiLookup.disabled = false;
+          btnAiLookup.removeAttribute('aria-busy');
+        }
+        if (aiInflightKey === reqKey) {
+          aiInflight = null;
+          aiInflightKey = '';
+        }
+      }
+    })();
+
+    aiInflight = task;
+    return task;
+  }
+
+  function needsContractInfoRescue() {
+    if (docTypeInput.value !== 'contract') return false;
+    const name = (elCustName?.value || '').trim();
+    const mst = (elTaxCode?.value || '').trim();
+    const rep = (elCustRep?.value || '').trim();
+    if (!name || name.length < 4) return false;
+    if (mst && rep) return false;
+    return looksLikeEnterprise(name) || (!mst && !rep);
+  }
+
+  // Trigger 1: Manual click on "AI tra MST & ĐDPL"
+  btnAiLookup?.addEventListener('click', () => {
+    runAiCompanyLookup({ force: true, trigger: 'manual', autoApply: true });
+  });
+
+  // Trigger 2: Automatic lookup when leaving Company Name field if MST or Representative is blank
+  elCustName?.addEventListener('blur', () => {
+    const name = (elCustName.value || '').trim();
+    const missingKeyInfo = !(elTaxCode?.value || '').trim() || !(elCustRep?.value || '').trim();
+    if (missingKeyInfo && looksLikeEnterprise(name)) {
+      runAiCompanyLookup({ force: false, trigger: 'blur_name', autoApply: true });
+    }
+  });
+
+  // Trigger 3: Automatic reverse lookup when leaving Tax Code field (10 or 10-3 digits)
+  elTaxCode?.addEventListener('blur', () => {
+    const mst = (elTaxCode.value || '').trim().replace(/\s+/g, '');
+    const missingInfo = !(elCustName?.value || '').trim() || !(elCustRep?.value || '').trim() || !(elCustAddr?.value || '').trim();
+    if (isValidTaxCode(mst) && missingInfo) {
+      runAiCompanyLookup({ force: false, trigger: 'blur_mst', autoApply: true });
+    }
+  });
+
+  // Trigger 4: Switching to Contract tab when company name is already entered without MST/ĐDPL
+  tabs.forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.docTab === 'contract' && needsContractInfoRescue()) {
+        runAiCompanyLookup({ force: false, trigger: 'tab_switch', autoApply: true });
+      }
+    });
+  });
+
+  // Trigger 5: Pre-Save Automatic Rescue on Contract (runs in capture phase before save.js)
+  form.addEventListener('submit', async event => {
+    if (bypassPreSaveRescue) {
+      bypassPreSaveRescue = false;
+      return;
+    }
+    if (!form.checkValidity() || !needsContractInfoRescue()) return;
+    const reqKey = normKey(elCustName?.value || '', isValidTaxCode(elTaxCode?.value || '') ? elTaxCode.value : '');
+    if (!aiInflight && aiLastAttemptedKey === reqKey) return;
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+    const submitter = event.submitter || document.getElementById('btnSaveDoc');
+    const origHtml = submitter?.innerHTML;
+    if (submitter) {
+      submitter.disabled = true;
+      submitter.textContent = 'AI đang tra MST & ĐDPL…';
+    }
+    let res = null;
+    try {
+      res = aiInflight ? await aiInflight : await runAiCompanyLookup({ force: false, trigger: 'pre_save', autoApply: true });
+    } finally {
+      if (submitter) {
+        submitter.disabled = false;
+        if (origHtml) submitter.innerHTML = origHtml;
+      }
+    }
+
+    if (res && !res.auto_fill && Array.isArray(res.candidates) && res.candidates.length > 0 && res.match?.is_active !== false) {
+      aiStatusBox?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      window.adminSaveNotice?.('AI tìm thấy nhiều công ty trùng tên — chọn đúng đơn vị bên trên rồi bấm Lưu hồ sơ.');
+      return;
+    }
+    bypassPreSaveRescue = true;
+    form.requestSubmit(submitter);
+  }, true);
+
   // Quick import Customer
   const custImp = document.getElementById('quickImportCustomer');
   custImp?.addEventListener('change', () => {
@@ -850,7 +1328,11 @@
     }
     if (match.name) document.getElementById('docReceiverName').value = match.name;
     if (match.phone) document.getElementById('docReceiverPhone').value = match.phone;
+    aiLastAttemptedKey = '';
     window.adminSaveNotice?.(`Đã nạp thông tin khách hàng ${match.company || match.name}.`);
+    if (looksLikeEnterprise(match.company || match.name) && (!(elTaxCode?.value || '').trim() || !(elCustRep?.value || '').trim())) {
+      runAiCompanyLookup({ force: false, trigger: 'quick_import', autoApply: true });
+    }
   });
 
   // Quick import Quote
@@ -883,7 +1365,11 @@
       description: [q.specs, q.notes].filter(Boolean),
     });
     document.getElementById('docNumber').value = suggestNumber(docTypeInput.value, q.customer_name, document.getElementById('docDate').value);
+    aiLastAttemptedKey = '';
     window.adminSaveNotice?.(`Đã nạp dữ liệu từ Báo giá #${q.id}.`);
+    if (looksLikeEnterprise(q.customer_name) && (!(elTaxCode?.value || '').trim() || !(elCustRep?.value || '').trim())) {
+      runAiCompanyLookup({ force: false, trigger: 'quick_import', autoApply: true });
+    }
   });
 
   // Quick import Order
@@ -908,18 +1394,45 @@
       description: [o.spec, o.notes].filter(Boolean),
     });
     document.getElementById('docNumber').value = suggestNumber(docTypeInput.value, o.customer_name, document.getElementById('docDate').value);
+    aiLastAttemptedKey = '';
     window.adminSaveNotice?.(`Đã nạp dữ liệu từ Đơn hàng #${o.id}.`);
+    if (looksLikeEnterprise(o.customer_name) && (!(elTaxCode?.value || '').trim() || !(elCustRep?.value || '').trim())) {
+      runAiCompanyLookup({ force: false, trigger: 'quick_import', autoApply: true });
+    }
   });
 
-  // Instant Export (PDF Preview / PDF Download / Word DOCX Download) without losing form state
-  function triggerExport(format, disposition) {
+  // Instant Export (PDF Preview / PDF Download / Word DOCX Download) with automatic Pre-Export AI Rescue
+  async function triggerExport(format, disposition) {
     if (!form.reportValidity()) return;
+
+    let previewWin = null;
+    const reqKey = normKey(elCustName?.value || '', isValidTaxCode(elTaxCode?.value || '') ? elTaxCode.value : '');
+    const shouldRescue = needsContractInfoRescue() && (Boolean(aiInflight) || aiLastAttemptedKey !== reqKey);
+
+    if (shouldRescue) {
+      if (disposition === 'inline') {
+        previewWin = window.open('', 'tagluxe_doc_preview');
+        if (previewWin) {
+          previewWin.document.open();
+          previewWin.document.write('<!doctype html><meta charset="utf-8"><title>Đang tra cứu thông tin doanh nghiệp…</title><body style="font-family:system-ui,sans-serif;padding:48px;color:#14533C"><h3>AI đang tra cứu MST &amp; Người đại diện từ Tổng cục Thuế trước khi xuất PDF…</h3></body>');
+          previewWin.document.close();
+        }
+      }
+      const res = aiInflight ? await aiInflight : await runAiCompanyLookup({ force: false, trigger: 'pre_export', autoApply: true });
+      if (res && !res.auto_fill && Array.isArray(res.candidates) && res.candidates.length > 0 && res.match?.is_active !== false) {
+        if (previewWin && !previewWin.closed) previewWin.close();
+        aiStatusBox?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        window.adminSaveNotice?.('AI tìm thấy nhiều công ty trùng tên — chọn đúng đơn vị bên trên rồi bấm xuất file lại.');
+        return;
+      }
+    }
+
     document.getElementById('docExportFormat').value = format;
     document.getElementById('docExportDisposition').value = disposition;
     const origAction = form.getAttribute('action');
     const origTarget = form.getAttribute('target') || '';
     form.setAttribute('action', '{{ url_for("admin.admin_document_export") }}');
-    form.setAttribute('target', disposition === 'inline' ? '_blank' : '_self');
+    form.setAttribute('target', previewWin ? 'tagluxe_doc_preview' : (disposition === 'inline' ? '_blank' : '_self'));
     HTMLFormElement.prototype.submit.call(form);
     setTimeout(() => {
       form.setAttribute('action', origAction);
@@ -940,6 +1453,9 @@
     setActiveTab('contract');
     document.getElementById('docNumber').value = suggestNumber('contract', document.getElementById('docCustomerName').value, document.getElementById('docDate').value);
     window.adminSaveNotice?.('Đã chuyển sang tab Hợp Đồng Kinh Tế (giữ nguyên toàn bộ sản phẩm & khách hàng).');
+    if (needsContractInfoRescue()) {
+      runAiCompanyLookup({ force: false, trigger: 'convert_contract', autoApply: true });
+    }
   });
   document.getElementById('btnConvertToHandover')?.addEventListener('click', () => {
     const curId = document.getElementById('docIdInput').value;
