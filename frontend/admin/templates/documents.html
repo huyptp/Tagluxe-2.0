@@ -248,35 +248,18 @@
       </div>
     </fieldset>
 
-    <!-- SECTION B: Multi-Item Product Table -->
+    <!-- SECTION B: Multi-Item Product Cards + Interactive Spec Builder -->
     <fieldset class="doc-fieldset">
-      <legend>Danh mục sản phẩm / hạng mục</legend>
+      <legend>Danh mục sản phẩm / hạng mục &amp; Mô tả quy cách</legend>
       <div class="doc-items-toolbar">
-        <span class="muted">Chọn mẫu sản phẩm nhanh để tự điền quy cách &amp; đơn giá bán theo bảng giá web, hoặc gõ tự do theo từng khách.</span>
+        <span class="muted">Chọn mẫu sản phẩm nhanh hoặc bấm trực tiếp các nút <strong>Chất liệu · Kích thước · In · Phụ kiện</strong> để ghép quy cách trong 1 chạm.</span>
         <button type="button" id="btnAddDocItem" class="btn btn-secondary btn-sm">
           <i data-lucide="plus" aria-hidden="true"></i>
           <span>Thêm dòng sản phẩm</span>
         </button>
       </div>
 
-      <div class="table-scroll">
-        <table class="doc-items-table">
-          <thead>
-            <tr>
-              <th style="width:42px;text-align:center">STT</th>
-              <th style="min-width:190px">Nội dung / Hạng mục</th>
-              <th style="width:82px">ĐVT</th>
-              <th style="width:92px;text-align:right">Số lượng</th>
-              <th style="width:125px;text-align:right">Đơn giá (đ)</th>
-              <th style="width:125px;text-align:right">Thành tiền</th>
-              <th style="min-width:230px">Mô tả quy cách (mỗi dòng 1 ý)</th>
-              <th style="width:140px" data-doc-only="handover">Tình trạng</th>
-              <th style="width:42px"></th>
-            </tr>
-          </thead>
-          <tbody id="docItemsBody"></tbody>
-        </table>
-      </div>
+      <div id="docItemsBody" class="doc-items-list"></div>
 
       <!-- Tax, Discount & Live Grand Total + Vietnamese Words -->
       <div class="doc-totals-bar">
@@ -319,10 +302,20 @@
         <div class="form-group">
           <label for="docValidityDays">Hiệu lực báo giá (ngày)</label>
           <input id="docValidityDays" name="validity_days" type="number" min="1" max="365" class="form-control" value="{{ initial_doc.validity_days or 60 }}">
+          <div class="doc-preset-chips">
+            <button type="button" class="doc-chip-btn" data-fill-target="docValidityDays" data-fill-val="15">15 ngày</button>
+            <button type="button" class="doc-chip-btn" data-fill-target="docValidityDays" data-fill-val="30">30 ngày</button>
+            <button type="button" class="doc-chip-btn" data-fill-target="docValidityDays" data-fill-val="60">60 ngày</button>
+          </div>
         </div>
         <div class="form-group">
           <label for="docPaymentMethod">Phương thức thanh toán</label>
           <input id="docPaymentMethod" name="payment_method" class="form-control" value="{{ initial_doc.payment_method or 'Chuyển khoản' }}">
+          <div class="doc-preset-chips">
+            <button type="button" class="doc-chip-btn" data-fill-target="docPaymentMethod" data-fill-val="Chuyển khoản">Chuyển khoản</button>
+            <button type="button" class="doc-chip-btn" data-fill-target="docPaymentMethod" data-fill-val="Đặt cọc 50%, thanh toán 50% khi nhận hàng">Cọc 50% · Nhận 50%</button>
+            <button type="button" class="doc-chip-btn" data-fill-target="docPaymentMethod" data-fill-val="Tiền mặt hoặc chuyển khoản">Tiền mặt / CK</button>
+          </div>
         </div>
         <div class="form-group">
           <label for="docDepartment">Bộ phận ký</label>
@@ -331,45 +324,113 @@
       </div>
       <div class="form-group" style="margin-bottom:0">
         <label for="docLeadTime">2. Thời gian thực hiện</label>
-        <input id="docLeadTime" name="lead_time" class="form-control" value="{{ initial_doc.lead_time }}">
+        <textarea id="docLeadTime" name="lead_time" class="form-control doc-autogrow is-clause" rows="2">{{ initial_doc.lead_time }}</textarea>
+        <div class="doc-preset-chips">
+          <button type="button" class="doc-chip-btn" data-fill-target="docLeadTime" data-fill-val="2 – 3 ngày làm việc kể từ ngày nhận cọc và duyệt thiết kế (đơn gấp).">Gấp 2–3 ngày</button>
+          <button type="button" class="doc-chip-btn" data-fill-target="docLeadTime" data-fill-val="5 ngày kể từ ngày nhận cọc (không tính chủ nhật và ngày lễ).">5 ngày (chuẩn)</button>
+          <button type="button" class="doc-chip-btn" data-fill-target="docLeadTime" data-fill-val="7 ngày kể từ ngày nhận cọc và duyệt mẫu (không tính chủ nhật và ngày lễ).">7 ngày</button>
+        </div>
       </div>
     </fieldset>
 
-    <!-- SECTION C2: Contract-specific terms -->
+    <!-- SECTION C2: Contract-specific terms (Interactive Clause Cards) -->
     <fieldset class="doc-fieldset" data-doc-only="contract">
       <legend>Điều khoản Hợp đồng kinh tế (Điều 1 → Điều 5)</legend>
-      <div class="doc-grid-2">
-        <div class="form-group">
-          <label for="docWorkSummary">Nội dung công việc cần thực hiện (Điều 1)</label>
-          <input id="docWorkSummary" name="work_summary" class="form-control" value="{{ initial_doc.work_summary }}" placeholder="Để trống sẽ tự ghép theo tên hạng mục">
-        </div>
-        <div class="form-group">
-          <label for="docQualityReq">1.3. Yêu cầu đối với dịch vụ</label>
-          <input id="docQualityReq" name="quality_requirement" class="form-control" value="{{ initial_doc.quality_requirement }}">
-        </div>
-      </div>
-      <div class="doc-grid-2">
-        <div class="form-group">
-          <label for="docDeliveryLead">Thời gian giao hàng (Điều 3)</label>
-          <input id="docDeliveryLead" name="delivery_lead_time" class="form-control" value="{{ initial_doc.delivery_lead_time }}">
-        </div>
-        <div class="form-group">
-          <label for="docCopiesText">Số bản hợp đồng (Điều 4)</label>
-          <input id="docCopiesText" name="copies_text" class="form-control" value="{{ initial_doc.copies_text }}">
+
+      <!-- 1-Click Contract Bundle Presets -->
+      <div class="doc-bundle-bar">
+        <span class="doc-bundle-title">
+          <i data-lucide="wand-2" aria-hidden="true"></i>
+          <span>Chọn nhanh bộ điều khoản:</span>
+        </span>
+        <div class="doc-bundle-chips">
+          <button type="button" class="doc-chip-btn" data-contract-bundle="ducanh_standard">Chuẩn Đức Anh (100% CK · 7 ngày)</button>
+          <button type="button" class="doc-chip-btn" data-contract-bundle="b2b_deposit">Doanh nghiệp (Cọc 50% · 5 ngày)</button>
+          <button type="button" class="doc-chip-btn" data-contract-bundle="event_rush">Đơn gấp sự kiện (Cọc 50% · 2–3 ngày)</button>
+          <button type="button" class="doc-chip-btn" data-contract-bundle="net5_credit">Công nợ đối tác (Sau giao 5 ngày)</button>
         </div>
       </div>
-      <div class="form-group">
-        <label for="docPaymentTerms">Phương thức thanh toán (Điều 3)</label>
-        <input id="docPaymentTerms" name="payment_terms" class="form-control" value="{{ initial_doc.payment_terms }}">
-        <div class="doc-preset-chips">
-          <button type="button" class="doc-chip-btn" data-fill-target="docPaymentTerms" data-fill-val="Bên A thanh toán cho Bên B 100% giá trị hợp đồng bằng hình thức chuyển khoản.">100% chuyển khoản</button>
-          <button type="button" class="doc-chip-btn" data-fill-target="docPaymentTerms" data-fill-val="Bên A đặt cọc 50% giá trị hợp đồng ngay sau khi ký, thanh toán 50% còn lại trong vòng 03 ngày kể từ khi nhận đủ hàng và hóa đơn VAT.">Cọc 50% · Sau nhận hàng 50%</button>
-          <button type="button" class="doc-chip-btn" data-fill-target="docPaymentTerms" data-fill-val="Bên A thanh toán 100% giá trị hợp đồng trong vòng 05 ngày làm việc kể từ ngày nhận đủ hàng hóa, biên bản bàn giao và hóa đơn GTGT.">Thanh toán sau giao hàng 5 ngày</button>
+
+      <div class="doc-clause-stack">
+        <!-- Điều 1 -->
+        <div class="doc-clause-card">
+          <div class="doc-clause-head">
+            <span class="doc-clause-badge"><span class="doc-clause-num">Điều 1</span> Nội dung công việc &amp; Tiêu chuẩn chất lượng</span>
+            <button type="button" id="btnAutoWorkSummary" class="btn btn-secondary btn-sm">Tự ghép từ sản phẩm bên trên</button>
+          </div>
+          <div class="form-group">
+            <label for="docWorkSummary">1.1. Nội dung công việc cần thực hiện</label>
+            <textarea id="docWorkSummary" name="work_summary" class="form-control doc-autogrow is-clause" rows="2" placeholder="Để trống sẽ tự ghép theo tên các sản phẩm ở mục trên">{{ initial_doc.work_summary }}</textarea>
+            <div class="doc-preset-chips">
+              <button type="button" class="doc-chip-btn" data-fill-target="docWorkSummary" data-fill-val="In ấn và cung cấp dây đeo thẻ theo thiết kế duyệt mẫu của Bên A">In &amp; cung cấp dây đeo thẻ</button>
+              <button type="button" class="doc-chip-btn" data-fill-target="docWorkSummary" data-fill-val="In ấn và cung cấp trọn bộ dây đeo thẻ, thẻ nhựa PVC và vỏ đựng thẻ theo thiết kế của Bên A">Trọn bộ dây + thẻ + vỏ</button>
+              <button type="button" class="doc-chip-btn" data-fill-target="docWorkSummary" data-fill-val="Sản xuất, in ấn và cung cấp bộ thẻ sự kiện theo yêu cầu của Bên A">Bộ thẻ sự kiện</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="docQualityReq">1.3. Yêu cầu đối với dịch vụ &amp; chất lượng in</label>
+            <textarea id="docQualityReq" name="quality_requirement" class="form-control doc-autogrow is-clause" rows="2">{{ initial_doc.quality_requirement }}</textarea>
+            <div class="doc-preset-chips">
+              <button type="button" class="doc-chip-btn" data-fill-target="docQualityReq" data-fill-val="Chất lượng màu bản in đạt yêu cầu như bản test">Đạt như bản test (mẫu Đức Anh)</button>
+              <button type="button" class="doc-chip-btn" data-fill-target="docQualityReq" data-fill-val="Chất lượng màu in, chất liệu và quy cách gia công đạt yêu cầu như bản thiết kế/mẫu duyệt cuối cùng.">Đúng thiết kế &amp; mẫu duyệt</button>
+              <button type="button" class="doc-chip-btn" data-fill-target="docQualityReq" data-fill-val="Đảm bảo đúng quy cách, màu sắc theo bản duyệt; Bên B chịu trách nhiệm in bù 1 đổi 1 đối với sản phẩm lỗi sản xuất.">Đúng mẫu · Bảo hành in bù 1 đổi 1</button>
+            </div>
+          </div>
         </div>
-      </div>
-      <div class="doc-check-inline">
-        <input id="docIncludeNda" name="include_nda" type="checkbox" value="1" {% if initial_doc.include_nda %}checked{% endif %}>
-        <label for="docIncludeNda">Kèm <strong>Điều 5: Bảo mật thông tin (NDA 02 năm)</strong> đúng mẫu Hợp đồng Đức Anh</label>
+
+        <!-- Điều 3 -->
+        <div class="doc-clause-card">
+          <div class="doc-clause-head">
+            <span class="doc-clause-badge"><span class="doc-clause-num">Điều 3</span> Thời gian giao hàng &amp; Phương thức thanh toán</span>
+          </div>
+          <div class="form-group">
+            <label for="docDeliveryLead">3.1. Thời gian giao hàng</label>
+            <textarea id="docDeliveryLead" name="delivery_lead_time" class="form-control doc-autogrow is-clause" rows="2">{{ initial_doc.delivery_lead_time }}</textarea>
+            <div class="doc-preset-chips">
+              <button type="button" class="doc-chip-btn" data-fill-target="docDeliveryLead" data-fill-val="Bên B sẽ giao hàng trong vòng 02 – 03 ngày làm việc kể từ khi nhận được tiền cọc và duyệt file in.">Giao gấp 2–3 ngày</button>
+              <button type="button" class="doc-chip-btn" data-fill-target="docDeliveryLead" data-fill-val="Bên B sẽ giao hàng sau 05 ngày làm việc kể từ khi nhận được tiền cọc và duyệt mẫu (không tính chủ nhật và ngày lễ).">5 ngày làm việc</button>
+              <button type="button" class="doc-chip-btn" data-fill-target="docDeliveryLead" data-fill-val="Bên B sẽ giao hàng sau 7 ngày kể từ khi nhận được tiền cọc (không tính chủ nhật và ngày lễ).">7 ngày (mẫu Đức Anh)</button>
+              <button type="button" class="doc-chip-btn" data-fill-target="docDeliveryLead" data-fill-val="Bên B sẽ giao hàng trong vòng 10 ngày kể từ ngày ký hợp đồng và nhận tiền đặt cọc (không tính chủ nhật và ngày lễ).">10 ngày (đơn lớn)</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="docPaymentTerms">3.2. Phương thức thanh toán</label>
+            <textarea id="docPaymentTerms" name="payment_terms" class="form-control doc-autogrow is-clause" rows="2">{{ initial_doc.payment_terms }}</textarea>
+            <div class="doc-preset-chips">
+              <button type="button" class="doc-chip-btn" data-fill-target="docPaymentTerms" data-fill-val="Bên A thanh toán cho Bên B 100% giá trị hợp đồng bằng hình thức chuyển khoản.">100% chuyển khoản</button>
+              <button type="button" class="doc-chip-btn" data-fill-target="docPaymentTerms" data-fill-val="Bên A đặt cọc 50% giá trị hợp đồng ngay sau khi ký, thanh toán 50% còn lại trong vòng 03 ngày kể từ khi nhận đủ hàng và hóa đơn VAT.">Cọc 50% · Nhận hàng 50%</button>
+              <button type="button" class="doc-chip-btn" data-fill-target="docPaymentTerms" data-fill-val="Bên A đặt cọc 50% giá trị hợp đồng sau khi ký, thanh toán 50% còn lại trước khi Bên B tiến hành giao hàng.">Cọc 50% · Trước giao 50%</button>
+              <button type="button" class="doc-chip-btn" data-fill-target="docPaymentTerms" data-fill-val="Bên A thanh toán 100% giá trị hợp đồng trong vòng 05 ngày làm việc kể từ ngày nhận đủ hàng hóa, biên bản bàn giao và hóa đơn GTGT.">Sau giao hàng 5 ngày</button>
+              <button type="button" class="doc-chip-btn" data-fill-target="docPaymentTerms" data-fill-val="Bên A thanh toán 100% giá trị hợp đồng trong vòng 15 ngày làm việc kể từ ngày nhận đủ hàng hóa, biên bản bàn giao và hóa đơn GTGT.">Sau giao hàng 15 ngày</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Điều 4 & Điều 5 -->
+        <div class="doc-clause-card">
+          <div class="doc-clause-head">
+            <span class="doc-clause-badge"><span class="doc-clause-num">Điều 4 &amp; 5</span> Số bản hợp đồng &amp; Bảo mật thông tin (NDA)</span>
+          </div>
+          <div class="form-group">
+            <label for="docCopiesText">4. Số bản hợp đồng có hiệu lực</label>
+            <textarea id="docCopiesText" name="copies_text" class="form-control doc-autogrow is-clause" rows="2">{{ initial_doc.copies_text }}</textarea>
+            <div class="doc-preset-chips">
+              <button type="button" class="doc-chip-btn" data-fill-target="docCopiesText" data-fill-val="04 bản (có giá trị pháp lý như nhau), mỗi bên giữ 02 bản.">04 bản (mỗi bên 02 bản)</button>
+              <button type="button" class="doc-chip-btn" data-fill-target="docCopiesText" data-fill-val="02 bản có giá trị pháp lý như nhau, mỗi bên giữ 01 bản.">02 bản (mỗi bên 01 bản)</button>
+              <button type="button" class="doc-chip-btn" data-fill-target="docCopiesText" data-fill-val="01 bản điện tử có chữ ký số của hai bên, có giá trị pháp lý tương đương bản giấy.">Bản điện tử ký số</button>
+            </div>
+          </div>
+          <div class="doc-nda-card">
+            <div class="doc-check-inline">
+              <input id="docIncludeNda" name="include_nda" type="checkbox" value="1" {% if initial_doc.include_nda %}checked{% endif %}>
+              <label for="docIncludeNda">Kèm <strong>Điều 5: Bảo mật thông tin (NDA 02 năm)</strong> đúng mẫu Hợp đồng Đức Anh</label>
+            </div>
+            <details class="doc-nda-preview">
+              <summary>Xem tóm tắt nội dung Điều 5 NDA sẽ in vào hợp đồng</summary>
+              <p>Hai bên cam kết bảo mật toàn bộ thiết kế, dữ liệu thương mại, tài liệu hợp tác và không tiết lộ cho bên thứ ba khi chưa có chấp thuận bằng văn bản. Nghĩa vụ bảo mật tiếp tục có hiệu lực <strong>02 năm</strong> sau khi hợp đồng kết thúc.</p>
+            </details>
+          </div>
+        </div>
       </div>
     </fieldset>
 
@@ -388,11 +449,21 @@
       </div>
       <div class="form-group">
         <label for="docAcceptance">Tình trạng nghiệm thu</label>
-        <input id="docAcceptance" name="acceptance_status" class="form-control" value="{{ initial_doc.acceptance_status }}">
+        <textarea id="docAcceptance" name="acceptance_status" class="form-control doc-autogrow is-clause" rows="2">{{ initial_doc.acceptance_status }}</textarea>
+        <div class="doc-preset-chips">
+          <button type="button" class="doc-chip-btn" data-fill-target="docAcceptance" data-fill-val="Đủ số lượng, đúng mẫu mã, quy cách và chất lượng theo bản duyệt mẫu.">Đủ SL, đúng quy cách duyệt</button>
+          <button type="button" class="doc-chip-btn" data-fill-target="docAcceptance" data-fill-val="Đủ số lượng và đạt yêu cầu chất lượng; đã kiểm đếm trực tiếp tại địa điểm giao hàng.">Đủ SL · Đã kiểm đếm trực tiếp</button>
+          <button type="button" class="doc-chip-btn" data-fill-target="docAcceptance" data-fill-val="Bàn giao đợt 1 đủ số lượng theo thỏa thuận, hàng hóa nguyên vẹn không lỗi in.">Bàn giao đợt 1 · Nguyên vẹn</button>
+        </div>
       </div>
       <div class="form-group">
         <label for="docHandoverNotes">Ghi chú giao nhận / hóa đơn / công nợ (tùy chọn)</label>
-        <input id="docHandoverNotes" name="handover_notes" class="form-control" value="{{ initial_doc.handover_notes }}" placeholder="VD: Đã gửi hóa đơn VAT điện tử · Còn lại thanh toán chuyển khoản…">
+        <textarea id="docHandoverNotes" name="handover_notes" class="form-control doc-autogrow is-clause" rows="2" placeholder="VD: Đã gửi hóa đơn VAT điện tử · Còn lại thanh toán chuyển khoản…">{{ initial_doc.handover_notes }}</textarea>
+        <div class="doc-preset-chips">
+          <button type="button" class="doc-chip-btn" data-fill-target="docHandoverNotes" data-fill-val="Hai bên đã kiểm đếm trực tiếp và xác nhận hàng hóa nguyên vẹn khi giao nhận.">Đã kiểm đếm nguyên vẹn</button>
+          <button type="button" class="doc-chip-btn" data-fill-target="docHandoverNotes" data-fill-val="Đã bàn giao đủ hàng kèm hóa đơn GTGT điện tử qua email của Bên A.">Kèm hóa đơn VAT điện tử</button>
+          <button type="button" class="doc-chip-btn" data-fill-target="docHandoverNotes" data-fill-val="Bên A đã đặt cọc 50%, thanh toán 50% còn lại theo điều khoản hợp đồng.">Còn 50% công nợ theo HĐ</button>
+        </div>
       </div>
       <div class="doc-check-inline">
         <input id="docShowPrices" name="show_prices" type="checkbox" value="1" {% if initial_doc.show_prices %}checked{% endif %}>
@@ -686,23 +757,195 @@
     });
   });
 
-  // Item Rows Management
+  // Progressive fallback for browsers without CSS `field-sizing: content`
+  const supportsFieldSizing = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('field-sizing', 'content');
+  function syncAutoGrow(el) {
+    if (!el || supportsFieldSizing) return;
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight + 4, 280) + 'px';
+  }
+  if (!supportsFieldSizing) {
+    document.querySelectorAll('textarea.doc-autogrow').forEach(ta => {
+      syncAutoGrow(ta);
+      ta.addEventListener('input', () => syncAutoGrow(ta));
+    });
+  }
+
+  // Smart Spec Builder Catalogs (tailored by product type)
+  const SPEC_CATALOGS = {
+    lanyard: [
+      {
+        label: 'Chất liệu', mode: 'prefix', prefix: 'Chất liệu:',
+        options: [
+          { tag: 'Lụa satin', line: 'Chất liệu: Lụa satin.' },
+          { tag: 'Polyester gân', line: 'Chất liệu: Dây polyester gân.' },
+          { tag: 'Dây trơn không in', line: 'Chất liệu: Dây trơn không in.' },
+        ],
+      },
+      {
+        label: 'Kích thước', mode: 'prefix', prefix: 'Kích thước:',
+        options: [
+          { tag: '1.5×90cm', line: 'Kích thước: 1.5x90cm.' },
+          { tag: '2×90cm', line: 'Kích thước: 2x90cm.' },
+          { tag: '2.5×90cm', line: 'Kích thước: 2.5x90cm.' },
+        ],
+      },
+      {
+        label: 'In & Móc', mode: 'mixed',
+        options: [
+          { tag: 'In 2 mặt', prefix: 'In:', line: 'In: 2 mặt.' },
+          { tag: 'In 1 mặt', prefix: 'In:', line: 'In: 1 mặt.' },
+          { tag: 'In chuyển nhiệt', prefix: 'In:', line: 'In: Chuyển nhiệt 2 mặt sắc nét.' },
+          { tag: '1 móc kim loại', prefix: 'Gia công:', line: 'Gia công: 1 móc kim loại.' },
+          { tag: '2 móc kim loại', prefix: 'Gia công:', line: 'Gia công: 2 móc kim loại.' },
+          { tag: 'Móc xoay cao cấp', prefix: 'Gia công:', line: 'Gia công: Móc xoay kim loại cao cấp.' },
+        ],
+      },
+      {
+        label: 'Phụ kiện', mode: 'accessory',
+        options: [
+          { tag: '+ Khóa an toàn', value: 'Khóa an toàn' },
+          { tag: '+ Khóa tháo lắp', value: 'Khóa tháo lắp' },
+          { tag: '+ Tăng chỉnh độ dài', value: 'Tăng chỉnh độ dài' },
+          { tag: '+ Vỏ đựng thẻ', value: 'Vỏ đựng thẻ' },
+        ],
+      },
+    ],
+    pvc: [
+      {
+        label: 'Chất liệu', mode: 'prefix', prefix: 'Chất liệu:',
+        options: [
+          { tag: 'PVC 4 lớp ISO 0.76mm', line: 'Chất liệu: Nhựa PVC 4 lớp chuẩn ISO (0.76mm).' },
+          { tag: 'PVC nhám chống xước', line: 'Chất liệu: Nhựa PVC cán mờ chống xước.' },
+          { tag: 'PVC cứng 0.8mm', line: 'Chất liệu: Nhựa PVC dày 0.8mm.' },
+        ],
+      },
+      {
+        label: 'Kích thước', mode: 'prefix', prefix: 'Kích thước:',
+        options: [
+          { tag: '86×54mm (chuẩn ATM)', line: 'Kích thước: 86x54mm.' },
+          { tag: '7×11cm (sự kiện)', line: 'Kích thước: 7x11cm.' },
+          { tag: '9×12cm (VIP)', line: 'Kích thước: 9x12cm.' },
+        ],
+      },
+      {
+        label: 'In & Gia công', mode: 'mixed',
+        options: [
+          { tag: 'In 2 mặt sắc nét', prefix: 'In:', line: 'In: 2 mặt sắc nét.' },
+          { tag: 'In 1 mặt', prefix: 'In:', line: 'In: 1 mặt.' },
+          { tag: 'Đục lỗ hạt xoài', prefix: 'Gia công:', line: 'Gia công: Bo góc, đục lỗ hạt xoài.' },
+          { tag: 'In dữ liệu biến đổi/QR', prefix: 'Gia công:', line: 'Gia công: In tên/chức vụ/mã QR biến đổi.' },
+        ],
+      },
+    ],
+    holder: [
+      {
+        label: 'Chất liệu', mode: 'prefix', prefix: 'Chất liệu:',
+        options: [
+          { tag: 'Nhựa ABS cứng', line: 'Chất liệu: Nhựa ABS cứng cáp.' },
+          { tag: 'Nhựa trong dẻo', line: 'Chất liệu: Nhựa trong / cứng không in.' },
+          { tag: 'Da PU cao cấp', line: 'Chất liệu: Da PU cao cấp.' },
+        ],
+      },
+      {
+        label: 'Kích thước', mode: 'prefix', prefix: 'Kích thước:',
+        options: [
+          { tag: 'Vừa thẻ 86×54mm', line: 'Kích thước: Vừa thẻ chuẩn 86x54mm.' },
+          { tag: 'Vừa thẻ 7×11cm', line: 'Kích thước: Vừa thẻ sự kiện 7x11cm.' },
+          { tag: 'Kiểu dọc', prefix: 'Kiểu dáng:', line: 'Kiểu dáng: Dọc.' },
+          { tag: 'Kiểu ngang', prefix: 'Kiểu dáng:', line: 'Kiểu dáng: Ngang.' },
+        ],
+      },
+      {
+        label: 'In ấn', mode: 'prefix', prefix: 'In:',
+        options: [
+          { tag: 'In logo theo thiết kế', line: 'In: Theo thiết kế.' },
+          { tag: 'Trơn không in', line: 'In: Trơn không in.' },
+        ],
+      },
+    ],
+  };
+
+  function detectSpecFamily(presetKey, itemName) {
+    if (presetKey === 'pvc' || presetKey === 'pvc_7x11') return 'pvc';
+    if (presetKey === 'holder' || presetKey === 'holder_plain') return 'holder';
+    if (presetKey === 'lanyard' || presetKey === 'combo') return 'lanyard';
+    const norm = stripVi(itemName).toLowerCase();
+    if (norm.includes('vo ') || norm.includes('bao the') || norm.includes('holder')) return 'holder';
+    if ((norm.includes('the nhua') || norm.includes('pvc')) && !norm.includes('day') && !norm.includes('combo')) return 'pvc';
+    return 'lanyard';
+  }
+
+  function parseSpecLines(rawText) {
+    return String(rawText || '')
+      .split(/\r?\n/)
+      .map(s => s.replace(/^\s*[+\-•*]\s*/, '').trim())
+      .filter(Boolean);
+  }
+
+  const normSpecCmp = s => stripVi(s).toLowerCase().replace(/[.\s]+$/g, '').replace(/\s+/g, ' ').trim();
+
+  function upsertPrefixLine(textarea, prefix, fullLine) {
+    const lines = parseSpecLines(textarea.value);
+    const pNorm = normSpecCmp(prefix);
+    const fNorm = normSpecCmp(fullLine);
+    const idx = lines.findIndex(l => normSpecCmp(l).startsWith(pNorm));
+    if (idx >= 0) {
+      if (normSpecCmp(lines[idx]) === fNorm) {
+        lines.splice(idx, 1); // toggle off if clicking exact active chip
+      } else {
+        lines[idx] = fullLine; // smart in-place replacement (zero duplicates!)
+      }
+    } else {
+      lines.push(fullLine);
+    }
+    textarea.value = lines.join('\n');
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function toggleAccessorySpec(textarea, accName) {
+    const lines = parseSpecLines(textarea.value);
+    const accNorm = normSpecCmp(accName);
+    const idx = lines.findIndex(l => {
+      const nl = normSpecCmp(l);
+      return nl.startsWith('phu kien:') || nl.startsWith('phu kien di kem:');
+    });
+    if (idx >= 0) {
+      const sep = lines[idx].indexOf(':');
+      const head = lines[idx].slice(0, sep + 1);
+      const rest = lines[idx].slice(sep + 1).replace(/\.$/, '');
+      const items = rest.split(',').map(x => x.trim()).filter(Boolean);
+      const pos = items.findIndex(x => normSpecCmp(x) === accNorm);
+      if (pos >= 0) items.splice(pos, 1);
+      else items.push(accName);
+      if (items.length) lines[idx] = `${head} ${items.join(', ')}.`;
+      else lines.splice(idx, 1);
+    } else {
+      lines.push(`Phụ kiện: ${accName}.`);
+    }
+    textarea.value = lines.join('\n');
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  let itemUidCounter = 0;
+
+  // Item Cards Management
   function renumberRows() {
-    [...tbody.querySelectorAll('tr')].forEach((tr, i) => {
-      const cell = tr.querySelector('.doc-row-stt');
-      if (cell) cell.textContent = String(i + 1);
+    [...tbody.querySelectorAll('.doc-item-card')].forEach((card, i) => {
+      const cell = card.querySelector('.doc-row-stt');
+      if (cell) cell.textContent = `#${i + 1}`;
     });
   }
 
   function recalcTotals() {
     let subtotal = 0, totalQty = 0;
-    tbody.querySelectorAll('tr').forEach(tr => {
-      const q = Math.max(0, parseInt(tr.querySelector('[name="item_qty[]"]')?.value || '0', 10) || 0);
-      const p = Math.max(0, parseInt(tr.querySelector('[name="item_unit_price[]"]')?.value || '0', 10) || 0);
+    tbody.querySelectorAll('.doc-item-card').forEach(card => {
+      const q = Math.max(0, parseInt(card.querySelector('[name="item_qty[]"]')?.value || '0', 10) || 0);
+      const p = Math.max(0, parseInt(card.querySelector('[name="item_unit_price[]"]')?.value || '0', 10) || 0);
       const line = q * p;
       subtotal += line;
       totalQty += q;
-      const totCell = tr.querySelector('.doc-line-total');
+      const totCell = card.querySelector('.doc-line-total');
       if (totCell) totCell.textContent = fmtVnd(line);
     });
 
@@ -729,57 +972,215 @@
     document.getElementById('sumAmountWords').textContent = vndToWords(grand);
   }
 
-  function createItemRow(data = {}) {
-    const tr = document.createElement('tr');
+  function createItemRow(data = {}, insertAfterEl = null) {
+    const uid = ++itemUidCounter;
+    const card = document.createElement('div');
+    card.className = 'doc-item-card';
     const descVal = Array.isArray(data.description) ? data.description.join('\n') : String(data.description || '');
     const isHandover = docTypeInput.value === 'handover';
 
-    tr.innerHTML = `
-      <td class="doc-row-stt" style="text-align:center;font-weight:700">1</td>
-      <td>
-        <select class="form-control doc-preset-sel" aria-label="Chọn mẫu sản phẩm nhanh">
-          <option value="">Mẫu nhanh…</option>
-          <option value="lanyard">Dây đeo thẻ (tự tính giá web)</option>
-          <option value="pvc">Thẻ nhựa PVC 5.4×8.6</option>
-          <option value="pvc_7x11">Thẻ nhựa PVC 7×11</option>
-          <option value="holder">Vỏ đựng thẻ in logo</option>
-          <option value="holder_plain">Vỏ đựng thẻ trơn</option>
-          <option value="combo">Combo Dây + Thẻ PVC</option>
-        </select>
-        <input name="item_name[]" class="form-control" required maxlength="140" placeholder="Tên sản phẩm / hạng mục" style="margin-top:6px">
-      </td>
-      <td><input name="item_unit[]" class="form-control" maxlength="20" value="Cái" aria-label="Đơn vị tính"></td>
-      <td><input name="item_qty[]" type="number" min="1" step="1" required class="form-control doc-num-input" value="100" aria-label="Số lượng"></td>
-      <td><input name="item_unit_price[]" type="number" min="0" step="1" required class="form-control doc-num-input" value="0" aria-label="Đơn giá"></td>
-      <td style="text-align:right;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums" class="doc-line-total">0 đ</td>
-      <td><textarea name="item_desc[]" class="form-control doc-desc-area" rows="3" placeholder="+ Chất liệu…&#10;+ Gia công…&#10;+ In 2 mặt · Kích thước…" aria-label="Mô tả quy cách"></textarea></td>
-      <td data-doc-only="handover" ${isHandover ? '' : 'hidden'}><input name="item_condition[]" class="form-control" maxlength="80" value="Đủ SL, đạt chuẩn" aria-label="Tình trạng bàn giao"></td>
-      <td style="text-align:center"><button type="button" class="btn btn-danger btn-sm doc-del-row" aria-label="Xóa dòng sản phẩm">×</button></td>
+    card.innerHTML = `
+      <div class="doc-item-head">
+        <div class="doc-item-head-left">
+          <span class="doc-row-stt">#1</span>
+          <select class="form-control doc-preset-sel" aria-label="Chọn mẫu sản phẩm nhanh">
+            <option value="">Mẫu nhanh (tự điền giá web &amp; quy cách)…</option>
+            <option value="lanyard">Dây đeo thẻ (tự tính giá web)</option>
+            <option value="pvc">Thẻ nhựa PVC 5.4×8.6</option>
+            <option value="pvc_7x11">Thẻ nhựa PVC 7×11</option>
+            <option value="holder">Vỏ đựng thẻ in logo</option>
+            <option value="holder_plain">Vỏ đựng thẻ trơn</option>
+            <option value="combo">Combo Dây + Thẻ PVC</option>
+          </select>
+        </div>
+        <div class="doc-item-head-right">
+          <span class="doc-item-total-pill doc-line-total">0 đ</span>
+          <button type="button" class="btn btn-secondary btn-sm doc-dup-row" title="Nhân bản dòng sản phẩm này">Nhân bản</button>
+          <button type="button" class="btn btn-danger btn-sm doc-del-row" aria-label="Xóa dòng sản phẩm">×</button>
+        </div>
+      </div>
+
+      <div class="doc-item-metrics">
+        <div class="form-group">
+          <label for="itemName_${uid}">Tên sản phẩm / Hạng mục</label>
+          <input id="itemName_${uid}" name="item_name[]" class="form-control" required maxlength="140" placeholder="VD: Dây đeo thẻ lụa satin">
+        </div>
+        <div class="form-group">
+          <label for="itemUnit_${uid}">ĐVT</label>
+          <input id="itemUnit_${uid}" name="item_unit[]" class="form-control" maxlength="20" value="Cái">
+        </div>
+        <div class="form-group">
+          <label for="itemQty_${uid}">Số lượng</label>
+          <input id="itemQty_${uid}" name="item_qty[]" type="number" min="1" step="1" required class="form-control doc-num-input" value="100">
+        </div>
+        <div class="form-group">
+          <label for="itemPrice_${uid}">Đơn giá (đ)</label>
+          <input id="itemPrice_${uid}" name="item_unit_price[]" type="number" min="0" step="1" required class="form-control doc-num-input" value="0">
+        </div>
+      </div>
+
+      <div class="doc-spec-panel">
+        <div class="doc-spec-head">
+          <label for="itemDesc_${uid}" class="doc-spec-title">
+            <span>Mô tả quy cách (mỗi dòng 1 ý)</span>
+            <span class="doc-spec-count">0 dòng</span>
+          </label>
+          <button type="button" class="btn btn-secondary btn-sm doc-spec-clear">Xóa quy cách</button>
+        </div>
+        <div class="doc-spec-groups"></div>
+        <textarea id="itemDesc_${uid}" name="item_desc[]" class="form-control doc-autogrow" rows="3" placeholder="+ Chất liệu: Lụa satin.&#10;+ Gia công: 1 móc kim loại.&#10;+ In: 2 mặt · Kích thước: 2x90cm."></textarea>
+        <div class="doc-spec-quick-add">
+          <input type="text" class="form-control doc-spec-add-input" placeholder="Gõ nhanh 1 ý quy cách mới rồi nhấn Enter (VD: Đóng gói túi zip từng bộ)…" aria-label="Thêm 1 dòng quy cách nhanh">
+          <button type="button" class="btn btn-secondary btn-sm doc-spec-add-btn">+ Thêm ý</button>
+        </div>
+
+        <div class="doc-handover-cond-row" data-doc-only="handover" ${isHandover ? '' : 'hidden'}>
+          <label for="itemCond_${uid}">Tình trạng bàn giao:</label>
+          <input id="itemCond_${uid}" name="item_condition[]" class="form-control" maxlength="80" value="Đủ SL, đạt chuẩn">
+          <div class="doc-preset-chips" style="margin-top:0">
+            <button type="button" class="doc-chip-btn doc-cond-chip" data-cond-val="Đủ SL, đạt chuẩn">Đủ SL, đạt chuẩn</button>
+            <button type="button" class="doc-chip-btn doc-cond-chip" data-cond-val="Đủ SL, kèm hàng dự phòng">Kèm dự phòng</button>
+            <button type="button" class="doc-chip-btn doc-cond-chip" data-cond-val="Giao đợt 1, đạt chuẩn">Giao đợt 1</button>
+          </div>
+        </div>
+      </div>
     `;
 
-    tr.querySelector('[name="item_name[]"]').value = data.name || '';
-    tr.querySelector('[name="item_unit[]"]').value = data.unit || 'Cái';
-    tr.querySelector('[name="item_qty[]"]').value = String(data.quantity || 100);
-    tr.querySelector('[name="item_unit_price[]"]').value = String(data.unit_price ?? 0);
-    tr.querySelector('[name="item_desc[]"]').value = descVal;
-    tr.querySelector('[name="item_condition[]"]').value = data.condition || 'Đủ SL, đạt chuẩn';
+    const nameEl = card.querySelector('[name="item_name[]"]');
+    const unitEl = card.querySelector('[name="item_unit[]"]');
+    const qtyEl = card.querySelector('[name="item_qty[]"]');
+    const priceEl = card.querySelector('[name="item_unit_price[]"]');
+    const descEl = card.querySelector('[name="item_desc[]"]');
+    const condEl = card.querySelector('[name="item_condition[]"]');
+    const presetSel = card.querySelector('.doc-preset-sel');
+    const groupsWrap = card.querySelector('.doc-spec-groups');
+    const countBadge = card.querySelector('.doc-spec-count');
+    const addInput = card.querySelector('.doc-spec-add-input');
+    const addBtn = card.querySelector('.doc-spec-add-btn');
 
-    const presetSel = tr.querySelector('.doc-preset-sel');
-    const qtyEl = tr.querySelector('[name="item_qty[]"]');
-    const priceEl = tr.querySelector('[name="item_unit_price[]"]');
+    nameEl.value = data.name || '';
+    unitEl.value = data.unit || 'Cái';
+    qtyEl.value = String(data.quantity || 100);
+    priceEl.value = String(data.unit_price ?? 0);
+    descEl.value = descVal;
+    condEl.value = data.condition || 'Đủ SL, đạt chuẩn';
+
+    let currentSpecFamily = '';
+
+    function syncSpecUi() {
+      const lines = parseSpecLines(descEl.value);
+      countBadge.textContent = `${lines.length} dòng`;
+      const normLines = lines.map(normSpecCmp);
+      const fullNorm = normSpecCmp(descEl.value);
+
+      groupsWrap.querySelectorAll('.doc-spec-chip').forEach(btn => {
+        let active = false;
+        if (btn.dataset.specMode === 'accessory') {
+          active = fullNorm.includes(normSpecCmp(btn.dataset.specVal || ''));
+        } else {
+          const targetNorm = normSpecCmp(btn.dataset.specLine || '');
+          active = normLines.some(nl => nl === targetNorm);
+        }
+        btn.setAttribute('aria-pressed', String(active));
+        btn.classList.toggle('is-selected', active);
+      });
+
+      card.querySelectorAll('.doc-cond-chip').forEach(btn => {
+        const active = (condEl.value || '').trim() === (btn.dataset.condVal || '');
+        btn.setAttribute('aria-pressed', String(active));
+        btn.classList.toggle('is-selected', active);
+      });
+      syncAutoGrow(descEl);
+    }
+
+    function renderSpecChips(force = false) {
+      const fam = detectSpecFamily(presetSel.value, nameEl.value);
+      if (!force && fam === currentSpecFamily) {
+        syncSpecUi();
+        return;
+      }
+      currentSpecFamily = fam;
+      groupsWrap.replaceChildren();
+      const groups = SPEC_CATALOGS[fam] || SPEC_CATALOGS.lanyard;
+      groups.forEach(group => {
+        const row = document.createElement('div');
+        row.className = 'doc-spec-row';
+        const lbl = document.createElement('span');
+        lbl.className = 'doc-spec-group-lbl';
+        lbl.textContent = group.label;
+        row.append(lbl);
+
+        group.options.forEach(opt => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'doc-chip-btn doc-spec-chip';
+          btn.textContent = opt.tag;
+          btn.setAttribute('aria-pressed', 'false');
+          if (group.mode === 'accessory') {
+            btn.dataset.specMode = 'accessory';
+            btn.dataset.specVal = opt.value;
+            btn.addEventListener('click', () => toggleAccessorySpec(descEl, opt.value));
+          } else {
+            const pfx = opt.prefix || group.prefix;
+            btn.dataset.specMode = 'prefix';
+            btn.dataset.specLine = opt.line;
+            btn.addEventListener('click', () => upsertPrefixLine(descEl, pfx, opt.line));
+          }
+          row.append(btn);
+        });
+        groupsWrap.append(row);
+      });
+      syncSpecUi();
+    }
+
+    function appendQuickSpecLine() {
+      const raw = (addInput.value || '').trim();
+      if (!raw) return;
+      const lines = parseSpecLines(descEl.value);
+      lines.push(raw);
+      descEl.value = lines.join('\n');
+      addInput.value = '';
+      descEl.dispatchEvent(new Event('input', { bubbles: true }));
+      addInput.focus();
+    }
+
+    addBtn.addEventListener('click', appendQuickSpecLine);
+    addInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+        e.preventDefault();
+        appendQuickSpecLine();
+      }
+    });
+
+    card.querySelector('.doc-spec-clear').addEventListener('click', () => {
+      descEl.value = '';
+      descEl.dispatchEvent(new Event('input', { bubbles: true }));
+      descEl.focus();
+    });
+
+    card.querySelectorAll('.doc-cond-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        condEl.value = btn.dataset.condVal || '';
+        syncSpecUi();
+      });
+    });
+    condEl.addEventListener('input', syncSpecUi);
+    descEl.addEventListener('input', syncSpecUi);
+    nameEl.addEventListener('input', () => renderSpecChips(false));
 
     presetSel.addEventListener('change', () => {
       const p = PRESETS[presetSel.value];
       if (!p) return;
-      tr.querySelector('[name="item_name[]"]').value = p.name;
-      tr.querySelector('[name="item_unit[]"]').value = p.unit;
-      tr.querySelector('[name="item_desc[]"]').value = p.desc;
+      nameEl.value = p.name;
+      unitEl.value = p.unit;
+      descEl.value = p.desc;
       const q = Math.max(1, parseInt(qtyEl.value || '100', 10) || 100);
       const webP = p.price(q);
       if (webP > 0) {
         priceEl.value = String(webP);
         priceEl.dataset.presetKey = presetSel.value;
       }
+      renderSpecChips(true);
       recalcTotals();
     });
 
@@ -798,17 +1199,34 @@
       recalcTotals();
     });
 
-    tr.querySelector('.doc-del-row').addEventListener('click', () => {
-      if (tbody.querySelectorAll('tr').length <= 1) {
+    card.querySelector('.doc-dup-row').addEventListener('click', () => {
+      createItemRow({
+        name: nameEl.value,
+        unit: unitEl.value,
+        quantity: parseInt(qtyEl.value || '1', 10) || 1,
+        unit_price: parseInt(priceEl.value || '0', 10) || 0,
+        description: descEl.value,
+        condition: condEl.value,
+      }, card);
+      window.adminSaveNotice?.('Đã nhân bản dòng sản phẩm kèm mô tả quy cách.');
+    });
+
+    card.querySelector('.doc-del-row').addEventListener('click', () => {
+      if (tbody.querySelectorAll('.doc-item-card').length <= 1) {
         window.adminSaveNotice?.('Chứng từ cần ít nhất 1 dòng sản phẩm.', true);
         return;
       }
-      tr.remove();
+      card.remove();
       renumberRows();
       recalcTotals();
     });
 
-    tbody.appendChild(tr);
+    if (insertAfterEl && insertAfterEl.parentNode === tbody) {
+      insertAfterEl.insertAdjacentElement('afterend', card);
+    } else {
+      tbody.appendChild(card);
+    }
+    renderSpecChips(true);
     renumberRows();
     recalcTotals();
   }
@@ -834,13 +1252,128 @@
     document.getElementById('docNumber').value = suggestNumber(docTypeInput.value, name, iso);
   });
 
-  // Preset text chips
-  document.querySelectorAll('[data-fill-target]').forEach(btn => {
+  // Interactive Preset Chips with Live Selected State Sync (Quote, Contract, Handover)
+  const fillChipButtons = [...document.querySelectorAll('[data-fill-target]')];
+  const watchedFillIds = [...new Set(fillChipButtons.map(b => b.dataset.fillTarget))];
+
+  function syncFillChips(onlyTargetId = '') {
+    fillChipButtons.forEach(btn => {
+      const tid = btn.dataset.fillTarget;
+      if (onlyTargetId && tid !== onlyTargetId) return;
+      const target = document.getElementById(tid);
+      const isMatch = Boolean(target && (target.value || '').trim() === (btn.dataset.fillVal || '').trim());
+      btn.setAttribute('aria-pressed', String(isMatch));
+      btn.classList.toggle('is-selected', isMatch);
+    });
+  }
+
+  fillChipButtons.forEach(btn => {
     btn.addEventListener('click', () => {
       const target = document.getElementById(btn.dataset.fillTarget);
-      if (target) { target.value = btn.dataset.fillVal || ''; target.focus(); }
+      if (!target) return;
+      target.value = btn.dataset.fillVal || '';
+      syncAutoGrow(target);
+      syncFillChips(btn.dataset.fillTarget);
+      target.classList.add('is-ai-filled');
+      clearTimeout(target._chipGlow);
+      target._chipGlow = setTimeout(() => target.classList.remove('is-ai-filled'), 1200);
     });
   });
+
+  watchedFillIds.forEach(id => {
+    const el = document.getElementById(id);
+    el?.addEventListener('input', () => syncFillChips(id));
+  });
+
+  // 1-Click Contract Term Bundles
+  const CONTRACT_BUNDLES = {
+    ducanh_standard: {
+      label: 'Chuẩn Đức Anh (100% CK · 7 ngày)',
+      quality: 'Chất lượng màu bản in đạt yêu cầu như bản test',
+      delivery: 'Bên B sẽ giao hàng sau 7 ngày kể từ khi nhận được tiền cọc (không tính chủ nhật và ngày lễ).',
+      payment: 'Bên A thanh toán cho Bên B 100% giá trị hợp đồng bằng hình thức chuyển khoản.',
+      copies: '04 bản (có giá trị pháp lý như nhau), mỗi bên giữ 02 bản.',
+      nda: true,
+    },
+    b2b_deposit: {
+      label: 'Doanh nghiệp (Cọc 50% · 5 ngày)',
+      quality: 'Chất lượng màu in, chất liệu và quy cách gia công đạt yêu cầu như bản thiết kế/mẫu duyệt cuối cùng.',
+      delivery: 'Bên B sẽ giao hàng sau 05 ngày làm việc kể từ khi nhận được tiền cọc và duyệt mẫu (không tính chủ nhật và ngày lễ).',
+      payment: 'Bên A đặt cọc 50% giá trị hợp đồng ngay sau khi ký, thanh toán 50% còn lại trong vòng 03 ngày kể từ khi nhận đủ hàng và hóa đơn VAT.',
+      copies: '02 bản có giá trị pháp lý như nhau, mỗi bên giữ 01 bản.',
+      nda: true,
+    },
+    event_rush: {
+      label: 'Đơn gấp sự kiện (Cọc 50% · 2–3 ngày)',
+      quality: 'Đảm bảo đúng quy cách, màu sắc theo bản duyệt; Bên B chịu trách nhiệm in bù 1 đổi 1 đối với sản phẩm lỗi sản xuất.',
+      delivery: 'Bên B sẽ giao hàng trong vòng 02 – 03 ngày làm việc kể từ khi nhận được tiền cọc và duyệt file in.',
+      payment: 'Bên A đặt cọc 50% giá trị hợp đồng sau khi ký, thanh toán 50% còn lại trước khi Bên B tiến hành giao hàng.',
+      copies: '02 bản có giá trị pháp lý như nhau, mỗi bên giữ 01 bản.',
+      nda: false,
+    },
+    net5_credit: {
+      label: 'Công nợ đối tác (Sau giao 5 ngày)',
+      quality: 'Chất lượng màu in, chất liệu và quy cách gia công đạt yêu cầu như bản thiết kế/mẫu duyệt cuối cùng.',
+      delivery: 'Bên B sẽ giao hàng sau 05 ngày làm việc kể từ khi nhận được tiền cọc và duyệt mẫu (không tính chủ nhật và ngày lễ).',
+      payment: 'Bên A thanh toán 100% giá trị hợp đồng trong vòng 05 ngày làm việc kể từ ngày nhận đủ hàng hóa, biên bản bàn giao và hóa đơn GTGT.',
+      copies: '04 bản (có giá trị pháp lý như nhau), mỗi bên giữ 02 bản.',
+      nda: true,
+    },
+  };
+
+  const bundleButtons = [...document.querySelectorAll('[data-contract-bundle]')];
+  bundleButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const b = CONTRACT_BUNDLES[btn.dataset.contractBundle];
+      if (!b) return;
+      const map = [
+        ['docQualityReq', b.quality],
+        ['docDeliveryLead', b.delivery],
+        ['docPaymentTerms', b.payment],
+        ['docCopiesText', b.copies],
+      ];
+      map.forEach(([id, val]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.value = val;
+        syncAutoGrow(el);
+        el.classList.add('is-ai-filled');
+        clearTimeout(el._chipGlow);
+        el._chipGlow = setTimeout(() => el.classList.remove('is-ai-filled'), 1500);
+      });
+      const ndaEl = document.getElementById('docIncludeNda');
+      if (ndaEl) ndaEl.checked = Boolean(b.nda);
+      bundleButtons.forEach(x => {
+        const active = x === btn;
+        x.setAttribute('aria-pressed', String(active));
+        x.classList.toggle('is-selected', active);
+      });
+      syncFillChips();
+      window.adminSaveNotice?.(`Đã áp dụng bộ điều khoản: ${b.label}.`);
+    });
+  });
+
+  // Auto-generate Điều 1 work summary from current item list
+  document.getElementById('btnAutoWorkSummary')?.addEventListener('click', () => {
+    const names = [...tbody.querySelectorAll('[name="item_name[]"]')]
+      .map(el => (el.value || '').trim())
+      .filter(Boolean);
+    const uniqueNames = [...new Set(names)];
+    const summary = uniqueNames.length
+      ? `In ấn và cung cấp ${uniqueNames.join(', ')} theo thiết kế duyệt mẫu của Bên A`
+      : 'In ấn và cung cấp dây đeo thẻ theo thiết kế duyệt mẫu của Bên A';
+    const wsEl = document.getElementById('docWorkSummary');
+    if (wsEl) {
+      wsEl.value = summary;
+      syncAutoGrow(wsEl);
+      syncFillChips('docWorkSummary');
+      wsEl.classList.add('is-ai-filled');
+      clearTimeout(wsEl._chipGlow);
+      wsEl._chipGlow = setTimeout(() => wsEl.classList.remove('is-ai-filled'), 1400);
+    }
+  });
+
+  syncFillChips();
 
   // =========================================================================
   // AI Company Lookup (Auto-fill MST, Legal Representative & Official Address
