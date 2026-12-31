@@ -42,6 +42,7 @@ TRUSTED_REGISTRY_DOMAINS = frozenset({
     'gdt.gov.vn',
     'tracuunnt.gdt.gov.vn',
     'dangkykinhdoanh.gov.vn',
+    'dkkd.gov.vn',
     'dichvuthongtin.dkkd.gov.vn',
     'vietqr.io',
     'api.vietqr.io',
@@ -595,10 +596,370 @@ def _search_tracuumst(query: str) -> list[dict]:
         )
         if resp.status_code != 200:
             return []
+        final_url = (resp.url or '').strip()
+        # Direct MST searches on tracuumst.com 302-redirect straight to the detail page
+        if '/tim-kiem' not in final_url and re.search(r'/\d{10}(?:-\d{3})?-', final_url) and is_trusted_url(final_url):
+            det = _parse_tracuumst_detail(resp.text, final_url)
+            mst_d = normalize_tax_code(det.get('tax_code') or '')
+            if not mst_d:
+                m_url = re.search(r'/(\d{10}(?:-\d{3})?)-', final_url)
+                if m_url:
+                    mst_d = normalize_tax_code(m_url.group(1))
+            if mst_d and det.get('official_name'):
+                return [{
+                    'tax_code': mst_d,
+                    'official_name': det['official_name'],
+                    'representative': det.get('representative', ''),
+                    'representative_title': det.get('representative_title', ''),
+                    'title_verified': bool(det.get('title_verified', False)),
+                    'address': det.get('address_old') or det.get('address_new') or det.get('address') or '',
+                    'status': det.get('status', ''),
+                    'is_active': det.get('is_active', True),
+                    'company_type': det.get('company_type', ''),
+                    'international_name': det.get('international_name', ''),
+                    'short_name': det.get('short_name', ''),
+                    'tracuumst_url': final_url,
+                    'sources': [{'name': 'tracuumst.com', 'url': final_url, 'label': 'TraCuuMST (GDT)'}],
+                }]
         return _parse_tracuumst_search_cards(resp.text)
     except Exception as exc:
         logger.debug('[COMPANY_LOOKUP] tracuumst search failed for %r: %s', q, exc)
         return []
+
+
+_DKKD_LOCK = threading.Lock()
+_DKKD_STATE: dict = {'session': None, 'hval': '', 'ts': 0.0}
+_DKKD_SESSION_TTL = 240.0
+
+
+def _get_dkkd_session(*, force_refresh: bool = False) -> tuple[requests.Session | None, str]:
+    """Maintains a short-lived public session for dichvuthongtin.dkkd.gov.vn (no login/CAPTCHA)."""
+    now = time.time()
+    with _DKKD_LOCK:
+        if (
+            not force_refresh
+            and _DKKD_STATE['session'] is not None
+            and _DKKD_STATE['hval']
+            and (now - _DKKD_STATE['ts']) < _DKKD_SESSION_TTL
+        ):
+            return _DKKD_STATE['session'], _DKKD_STATE['hval']
+
+    try:
+        sess = requests.Session()
+        resp = sess.get(
+            'https://dichvuthongtin.dkkd.gov.vn/inf/default.aspx',
+            headers=REQUEST_HEADERS,
+            timeout=(3.0, 5.5),
+        )
+        if resp.status_code != 200:
+            return None, ''
+        m = re.search(r'id="ctl00_hdParameter"[^>]*value="([^"]+)"', resp.text)
+        hval = m.group(1).strip() if m else ''
+        if not hval:
+            return None, ''
+        with _DKKD_LOCK:
+            _DKKD_STATE['session'] = sess
+            _DKKD_STATE['hval'] = hval
+            _DKKD_STATE['ts'] = time.time()
+        return sess, hval
+    except Exception as exc:
+        logger.debug('[COMPANY_LOOKUP] dkkd.gov.vn session init failed: %s', exc)
+        return None, ''
+
+
+def _search_dkkd(query: str, *, target_mst: str = '') -> list[dict]:
+    """Queries Vietnam's Official National Business Registration Portal (dichvuthongtin.dkkd.gov.vn).
+
+    Returns authoritative Enterprise_Gdt_Code (MST), Name, Name_F, Short_Name,
+    Ho_Address, and Legal_First_Name (Người đại diện pháp luật hiện tại).
+    """
+    q = re.sub(r'\s+', ' ', (query or '').strip())
+    if len(q) < 3:
+        return []
+    wanted_mst = normalize_tax_code(target_mst)
+    items = None
+    for attempt in range(2):
+        sess, hval = _get_dkkd_session(force_refresh=(attempt == 1))
+        if not sess or not hval:
+            return []
+        try:
+            resp = sess.post(
+                'https://dichvuthongtin.dkkd.gov.vn/inf/Public/Srv.aspx/GetSearch',
+                headers={
+                    **REQUEST_HEADERS,
+                    'Content-Type': 'application/json; charset=utf-8',
+                    'Referer': 'https://dichvuthongtin.dkkd.gov.vn/inf/default.aspx',
+                },
+                json={'searchField': q, 'h': hval},
+                timeout=(3.0, 5.5),
+            )
+            if resp.status_code != 200:
+                return []
+            body = resp.json()
+            d = body.get('d')
+            if d is None:
+                # Session timed out on portal — refresh once
+                continue
+            items = d if isinstance(d, list) else []
+            break
+        except Exception as exc:
+            logger.debug('[COMPANY_LOOKUP] dkkd.gov.vn search failed for %r: %s', q, exc)
+            return []
+
+    if not items:
+        return []
+
+    results: list[dict] = []
+    seen: set[str] = set()
+    for raw in items:
+        if not isinstance(raw, dict):
+            continue
+        mst = normalize_tax_code(raw.get('Enterprise_Gdt_Code') or '')
+        if not mst or mst in seen:
+            continue
+        if wanted_mst and mst != wanted_mst:
+            continue
+        name = re.sub(r'\s+', ' ', str(raw.get('Name') or '')).strip()
+        if not name:
+            continue
+        seen.add(mst)
+        rep = _clean_rep_name(raw.get('Legal_First_Name') or '')
+        addr = _clean_address(raw.get('Ho_Address') or '')
+        intl_name = re.sub(r'\s+', ' ', str(raw.get('Name_F') or '')).strip()[:180]
+        short_name = re.sub(r'\s+', ' ', str(raw.get('Short_Name') or '')).strip()[:120]
+        results.append({
+            'tax_code': mst,
+            'official_name': name,
+            'international_name': intl_name,
+            'short_name': short_name,
+            'representative': rep,
+            'representative_title': '',
+            'title_verified': False,
+            'address': addr,
+            'status': '',
+            'is_active': True,
+            'company_type': '',
+            'dkkd_verified': True,
+            'sources': [{
+                'name': 'dkkd.gov.vn',
+                'url': 'https://dichvuthongtin.dkkd.gov.vn',
+                'label': 'Cổng TTQG ĐKKD (dkkd.gov.vn)',
+            }],
+        })
+    return results
+
+
+_WIKI_COMPANY_HINTS = (
+    'công ty', 'tập đoàn', 'ngân hàng', 'doanh nghiệp', 'thương hiệu',
+    'mã chứng khoán', 'sàn giao dịch', 'infobox company', 'thông tin công ty',
+    'thông tin doanh nghiệp', 'joint stock', 'corporation', 'cổ phần',
+)
+
+
+def _extract_wiki_legal_names(extract: str) -> list[str]:
+    """Extracts Vietnamese legal entity names from a Wikipedia intro paragraph."""
+    if not extract:
+        return []
+    found: list[str] = []
+    seen: set[str] = set()
+
+    def _push(raw: str) -> None:
+        cleaned = re.sub(r'\s+', ' ', raw).strip(' .,;:-–—()"\'')
+        cleaned = re.split(r'\s+(?:là|hay|được|có|trực thuộc|thuộc|một)\b', cleaned, maxsplit=1, flags=re.I)[0].strip(' .,;:-–—()"\'')
+        if len(cleaned) < 8 or len(cleaned) > 120:
+            return
+        key = normalize_company_name(cleaned)
+        if key and key not in seen:
+            seen.add(key)
+            found.append(cleaned)
+
+    # 1) Explicit official name phrases ("tên chính thức là ...", "tên đầy đủ: ...")
+    for m in re.finditer(
+        r'(?:tên\s+(?:chính\s+thức|đầy\s+đủ|pháp\s+lý)\s*(?:là|:)\s*)([^\n(\[;,.)]{8,110})',
+        extract,
+        re.I,
+    ):
+        _push(m.group(1))
+
+    # 2) Leading legal-entity noun phrases
+    for m in re.finditer(
+        r'((?:Tổng\s+Công\s+ty|Ngân\s+hàng\s+(?:TMCP|Thương\s+mại\s+Cổ\s+phần)|Công\s+ty\s+(?:Cổ\s+phần|TNHH|Trách\s+nhiệm\s+hữu\s+hạn|CP)|Tập\s+đoàn)[^\n(\[;,.)]{3,100})',
+        extract,
+        re.I,
+    ):
+        _push(m.group(1))
+
+    return found[:3]
+
+
+def _extract_wiki_executives(wikitext: str) -> list[tuple[str, str]]:
+    """Extracts (person_name, canonical_title) pairs from Wikipedia infobox leadership fields."""
+    if not wikitext:
+        return []
+    out: list[tuple[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    # Grab lines from key_people / lãnh đạo / thành viên chủ chốt block
+    block_m = re.search(
+        r'\|\s*(?:key_people|lãnh đạo|ban lãnh đạo|thành viên chủ chốt|nhân sự chủ chốt|người lãnh đạo)\s*=(.*?)(?:\n\s*\|\s*[a-zA-ZÀ-ỹ_]+\s*=|\n\}\})',
+        wikitext,
+        re.S | re.I,
+    )
+    if not block_m:
+        return []
+    raw_block = block_m.group(1)
+    # Strip wiki links [[Page|Display]] -> Display, [[Name]] -> Name, and <ref>...</ref>
+    raw_block = re.sub(r'<ref[^>]*>.*?</ref>', ' ', raw_block, flags=re.S | re.I)
+    raw_block = re.sub(r'<ref[^/>]*/\s*>', ' ', raw_block, flags=re.I)
+    raw_block = re.sub(r'\[\[(?:[^|\]]*\|)?([^\]]+)\]\]', r'\1', raw_block)
+    raw_block = re.sub(r'<br\s*/?>|\n|\*', '\n', raw_block, flags=re.I)
+    raw_block = re.sub(r'<[^>]+>', ' ', raw_block)
+    raw_block = re.sub(r"'{2,}", '', raw_block)
+
+    def _canonical_title_only(raw_text: str) -> str:
+        norm = re.sub(r'[^a-z0-9\s]', ' ', _strip_vi(raw_text).lower())
+        norm = re.sub(r'\s+', ' ', norm).strip()
+        for needle, canonical in _CANONICAL_TITLES:
+            if needle in norm:
+                return canonical
+        return ''
+
+    for line in raw_block.splitlines():
+        ln = re.sub(r'\s+', ' ', html_lib.unescape(line)).strip(' ,;•-')
+        if len(ln) < 6:
+            continue
+        # Match patterns like "Mai Kiều Liên – Tổng Giám đốc" or "Nguyễn Văn Khoa (CEO)" or "Tổng Giám đốc: Mai Kiều Liên"
+        person = ''
+        title = ''
+        m_paren = re.match(r'^([^(–—:\-]{4,55})\s*\(([^)]{2,60})\)\s*$', ln)
+        m_dash = re.match(r'^([^–—:\-]{4,55})\s*[–—\-:]\s*(.{2,75})$', ln)
+        if m_paren:
+            p_raw, t_raw = m_paren.group(1), m_paren.group(2)
+            t_clean = _canonical_title_only(t_raw)
+            p_clean = _clean_rep_name(p_raw)
+            if p_clean and t_clean:
+                person, title = p_clean, t_clean
+        elif m_dash:
+            left, right = m_dash.group(1).strip(), m_dash.group(2).strip()
+            t_right = _canonical_title_only(right)
+            t_left = _canonical_title_only(left)
+            if t_right and not t_left:
+                person, title = _clean_rep_name(left), t_right
+            elif t_left and not t_right:
+                person, title = _clean_rep_name(right), t_left
+        if person and title:
+            key = (_strip_vi(person).lower(), title)
+            if key not in seen:
+                seen.add(key)
+                out.append((person, title))
+    return out[:8]
+
+
+def _match_wiki_executive_title(rep_name: str, wiki_info: dict | None) -> str:
+    """Returns canonical title ONLY if wiki_info explicitly states the title of this exact representative."""
+    if not rep_name or not wiki_info:
+        return ''
+    target = re.sub(r'\s+', ' ', _strip_vi(rep_name).lower()).strip()
+    if len(target) < 4:
+        return ''
+    for person, title in (wiki_info.get('executives') or []):
+        p_norm = re.sub(r'\s+', ' ', _strip_vi(person).lower()).strip()
+        if p_norm and (p_norm == target or target in p_norm or p_norm in target):
+            return title
+    return ''
+
+
+def _fetch_wikipedia_vi_company(company_name: str) -> dict | None:
+    """Fetches Vietnamese Wikipedia intro + infobox for brand resolution & executive titles.
+
+    Applies a strict company-relevance guard so unrelated articles (e.g. movies for SME names)
+    are never returned.
+    """
+    q = re.sub(r'\s+', ' ', (company_name or '').strip())
+    if len(q) < 3:
+        return None
+    wiki_headers = {
+        'User-Agent': 'TagluxeDocAgent/1.0 (https://tagluxe.store)',
+        'Accept': 'application/json',
+    }
+    try:
+        r_search = requests.get(
+            'https://vi.wikipedia.org/w/api.php',
+            params={'action': 'query', 'list': 'search', 'srsearch': q, 'srlimit': 2, 'format': 'json'},
+            headers=wiki_headers,
+            timeout=(2.5, 4.5),
+        )
+        if r_search.status_code != 200:
+            return None
+        hits = (r_search.json().get('query') or {}).get('search') or []
+        if not hits:
+            return None
+        title = (hits[0].get('title') or '').strip()
+        if not title:
+            return None
+
+        r_page = requests.get(
+            'https://vi.wikipedia.org/w/api.php',
+            params={
+                'action': 'query',
+                'titles': title,
+                'prop': 'extracts|revisions',
+                'exintro': 1,
+                'explaintext': 1,
+                'rvprop': 'content',
+                'rvslots': 'main',
+                'rvsection': 0,
+                'format': 'json',
+                'redirects': 1,
+            },
+            headers=wiki_headers,
+            timeout=(2.5, 4.5),
+        )
+        if r_page.status_code != 200:
+            return None
+        pages = (r_page.json().get('query') or {}).get('pages') or {}
+        if not pages:
+            return None
+        page = next(iter(pages.values()))
+        if not isinstance(page, dict) or page.get('missing') is not None:
+            return None
+        final_title = (page.get('title') or title).strip()
+        extract = (page.get('extract') or '')[:900].strip()
+        wikitext = ''
+        revs = page.get('revisions') or []
+        if revs and isinstance(revs[0], dict):
+            wikitext = (((revs[0].get('slots') or {}).get('main') or {}).get('*') or '')[:2600]
+
+        combined_lower = f'{final_title}\n{extract}\n{wikitext[:1000]}'.lower()
+        if not any(h in combined_lower for h in _WIKI_COMPANY_HINTS):
+            return None
+
+        # Relevance check against user's query (prevents unrelated articles on unknown SMEs)
+        q_core = [t for t in normalize_company_name(q).split() if t not in _LEGAL_FORM_TOKENS and t != 'VA' and len(t) >= 2]
+        haystack = normalize_company_name(f'{final_title} {extract[:400]}')
+        title_match_score = score_company_match(q, final_title)
+        all_core_present = bool(q_core) and all(tok in haystack for tok in q_core)
+        if title_match_score < 55 and not all_core_present:
+            return None
+
+        legal_names = _extract_wiki_legal_names(extract)
+        executives = _extract_wiki_executives(wikitext)
+        url = f"https://vi.wikipedia.org/wiki/{quote_plus(final_title.replace(' ', '_'))}"
+
+        exec_lines = '; '.join(f'{p} ({t})' for p, t in executives)
+        snippet_parts = [f'Wikipedia: {final_title}', extract[:600]]
+        if exec_lines:
+            snippet_parts.append(f'Ban lãnh đạo (infobox): {exec_lines}')
+
+        return {
+            'title': final_title,
+            'url': url,
+            'legal_names': legal_names,
+            'executives': executives,
+            'snippet': '\n'.join(p for p in snippet_parts if p)[:1100],
+        }
+    except Exception as exc:
+        logger.debug('[COMPANY_LOOKUP] vi.wikipedia lookup failed for %r: %s', q, exc)
+        return None
 
 
 def _parse_tracuumst_detail(html_text: str, url: str) -> dict:
@@ -761,7 +1122,6 @@ def _parse_interactions_response(data: dict) -> tuple[str, list[dict]]:
         if not (is_trusted_url(u, include_disclosure=True) or is_trusted_domain_label(t, include_disclosure=True)):
             return
         host = t if is_trusted_domain_label(t, include_disclosure=True) else (urlparse(u).hostname or 'trusted-web')
-        # Keep only direct https links (skip opaque redirect URLs if we have clean host)
         clean_url = u if (u.startswith('https://') and 'vertexaisearch.cloud.google.com' not in u) else ''
         key = f'{host}|{clean_url}'
         if key in seen_urls:
@@ -799,6 +1159,21 @@ def _parse_interactions_response(data: dict) -> tuple[str, list[dict]]:
                     _add_source(ann.get('url', ''), ann.get('title', ''), 'Agent Read')
 
     return ''.join(texts).strip(), sources
+
+
+def _interactions_has_web_grounding(data: dict) -> bool:
+    for step in (data.get('steps') or []):
+        if not isinstance(step, dict):
+            continue
+        if step.get('type') in ('google_search_call', 'google_search_result', 'url_context_call', 'url_context_result'):
+            return True
+        for block in (step.get('content') or []):
+            if isinstance(block, dict) and block.get('annotations'):
+                return True
+    for out in (data.get('outputs') or []):
+        if isinstance(out, dict) and out.get('annotations'):
+            return True
+    return False
 
 
 def _parse_generate_content_response(data: dict) -> tuple[str, list[dict]]:
@@ -839,24 +1214,57 @@ def _parse_generate_content_response(data: dict) -> tuple[str, list[dict]]:
     return text, sources
 
 
-def _agent_read_company_lookup(company_name: str, tax_code: str = '') -> dict | None:
-    """Runs Gemini Agent Read (Google Search + URL Context web reader) to find exact MST,
+def _generate_content_has_web_grounding(data: dict) -> bool:
+    cands = data.get('candidates') or []
+    if not cands:
+        return False
+    cand0 = cands[0] or {}
+    gm = cand0.get('groundingMetadata') or {}
+    if gm.get('groundingChunks') or gm.get('webSearchQueries'):
+        return True
+    ucm = cand0.get('urlContextMetadata') or {}
+    return bool(ucm.get('urlMetadata'))
+
+
+def _brief_http_err(resp: requests.Response) -> str:
+    try:
+        j = resp.json()
+        err = j.get('error') if isinstance(j, dict) else None
+        if isinstance(err, dict):
+            st = err.get('status') or ''
+            msg = (err.get('message') or '')[:90]
+            return f'{st}:{msg}'.strip(':')
+    except Exception:
+        pass
+    return (resp.text or '')[:80].replace('\n', ' ')
+
+
+def _agent_read_company_lookup(
+    company_name: str,
+    tax_code: str = '',
+    *,
+    trace: list[str] | None = None,
+) -> dict | None:
+    """Layer 1 — Runs Gemini Agent Read (Google Search + URL Context web reader) to find exact MST,
     current Legal Representative, exact Executive Title (Chức vụ), and registered address.
 
-    Uses `gemini-3.5-flash-lite` FIRST (sub-second base latency on Render, officially supports
-    both `google_search` and `url_context`!) so it completes quickly within Gunicorn's budget.
+    Uses canonical REST payloads aligned with `agent_company.py` (`gemini-3.5-flash-lite` with
+    `thinkingLevel: low` and `maxOutputTokens: 2400`, no `temperature: 0.0`) so thinking tokens
+    never starve JSON output.
     """
     api_key = (os.environ.get('GEMINI_API_KEY') or '').strip()
     if not api_key:
+        if trace is not None:
+            trace.append('agent:no_key')
         return None
 
     system_prompt = (
         'Bạn là AI Agent tra cứu & đọc trang pháp lý doanh nghiệp Việt Nam phục vụ lập Hợp đồng kinh tế.\n'
-        'BẮT BUỘC dùng công cụ Google Search và URL Context để TÌM và ĐỌC trực tiếp các trang uy tín:\n'
-        '- Cổng thuế & ĐKKD: masothue.com, thuvienphapluat.vn/ma-so-thue, dangkykinhdoanh.gov.vn, '
+        'BẮT BUỘC dùng công cụ Google Search (và URL Context nếu có) để TÌM và ĐỌC trực tiếp các trang uy tín:\n'
+        '- Cổng thuế & ĐKKD: dangkykinhdoanh.gov.vn, masothue.com, thuvienphapluat.vn/ma-so-thue, '
         'tracuumst.com, infodoanhnghiep.com, gdt.gov.vn.\n'
-        '- Trang công bố thông tin/chức vụ lãnh đạo hiện tại (nếu cần xác định chính xác Tổng Giám đốc / '
-        'Chủ tịch HĐQT / Giám đốc): cafef.vn, vietstock.vn, website chính thức doanh nghiệp.\n\n'
+        '- Trang công bố thông tin/chức vụ lãnh đạo hiện tại (để xác định chính xác Tổng Giám đốc / '
+        'Chủ tịch HĐQT / Giám đốc): cafef.vn, vietstock.vn, website chính thức doanh nghiệp, wikipedia.\n\n'
         'QUY TẮC TUYỆT ĐỐI:\n'
         '1. CHỌN MÃ SỐ THUẾ CHÍNH của pháp nhân doanh nghiệp (KHÔNG lấy MST nhà thầu nước ngoài NTNN hay chi nhánh trừ khi người dùng hỏi đúng chi nhánh).\n'
         '2. Xác định ĐÚNG Người đại diện pháp luật HIỆN TẠI và CHỨC VỤ CHÍNH XÁC (ví dụ: Tổng Giám đốc, Giám đốc, Chủ tịch HĐQT, Chủ tịch HĐTV, Chủ doanh nghiệp).\n'
@@ -881,24 +1289,22 @@ def _agent_read_company_lookup(company_name: str, tax_code: str = '') -> dict | 
 
     if tax_code and company_name:
         user_prompt = (
-            f'Hãy tìm và đọc trang uy tín (masothue.com, thuvienphapluat.vn, tracuumst.com, cafef.vn) '
-            f'cho doanh nghiệp Việt Nam:\n'
+            f'Hãy tìm kiếm Google và đọc nguồn uy tín cho doanh nghiệp Việt Nam:\n'
             f'- Tên công ty: {company_name}\n'
             f'- Mã số thuế: {tax_code}\n'
-            f'Trích xuất chính xác: Tên công ty chuẩn GPKD, Mã số thuế, Người đại diện pháp luật hiện tại, '
+            f'Trích xuất chính xác JSON: Tên công ty chuẩn GPKD, Mã số thuế, Người đại diện pháp luật hiện tại, '
             f'CHỨC VỤ chính xác của người đại diện, Địa chỉ trụ sở, Tình trạng hoạt động.'
         )
     elif tax_code:
         user_prompt = (
-            f'Hãy tìm và đọc trang uy tín cho doanh nghiệp Việt Nam có Mã số thuế {tax_code}. '
-            f'Trích xuất chính xác Tên công ty chuẩn GPKD, Người đại diện pháp luật hiện tại, '
+            f'Hãy tìm kiếm Google và đọc nguồn uy tín cho doanh nghiệp Việt Nam có Mã số thuế {tax_code}. '
+            f'Trích xuất chính xác JSON: Tên công ty chuẩn GPKD, Người đại diện pháp luật hiện tại, '
             f'CHỨC VỤ chính xác của người đại diện, Địa chỉ trụ sở, Tình trạng hoạt động.'
         )
     else:
         user_prompt = (
-            f'Hãy tìm và đọc trang uy tín (masothue.com, thuvienphapluat.vn, tracuumst.com, cafef.vn) '
-            f'cho doanh nghiệp Việt Nam: "{company_name}".\n'
-            f'Trích xuất chính xác Mã số thuế chính, Tên công ty chuẩn GPKD, Người đại diện pháp luật hiện tại, '
+            f'Hãy tìm kiếm Google và đọc nguồn uy tín cho doanh nghiệp Việt Nam: "{company_name}".\n'
+            f'Trích xuất chính xác JSON: Mã số thuế chính, Tên công ty chuẩn GPKD, Người đại diện pháp luật hiện tại, '
             f'CHỨC VỤ chính xác của người đại diện, Địa chỉ trụ sở và Tình trạng hoạt động.'
         )
 
@@ -909,86 +1315,120 @@ def _agent_read_company_lookup(company_name: str, tax_code: str = '') -> dict | 
         'Api-Revision': '2026-05-20',
     }
 
-    # Fast, reliable models first (verified <1s base latency on Render + full google_search & url_context support)
-    models = ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-2.5-flash']
-    deadline = time.time() + 13.0
+    # Verified live on Render: gemini-3.5-flash-lite completes in <1s base latency & supports google_search + url_context
+    models = ['gemini-3.5-flash-lite', 'gemini-helium']
+    deadline = time.time() + 11.0
 
     for model in models:
         remaining = deadline - time.time()
-        if remaining < 3.0:
+        if remaining < 2.8:
             break
-        read_timeout = min(9.5, max(4.0, remaining))
 
         text = ''
         sources: list[dict] = []
+        has_web_grounding = False
         engine_tag = ''
 
-        # 1) Try official Interactions API with google_search + url_context (Agent Read)
-        try:
-            ix_payload = {
-                'model': model,
-                'system_instruction': system_prompt,
-                'input': user_prompt,
-                'tools': [
-                    {'type': 'google_search'},
-                    {'type': 'url_context'},
-                ],
-            }
-            resp = requests.post(
-                'https://generativelanguage.googleapis.com/v1beta/interactions',
-                headers=headers_ix,
-                json=ix_payload,
-                timeout=(3.5, read_timeout),
-            )
-            if resp.status_code == 200:
-                text, sources = _parse_interactions_response(resp.json())
-                if text:
-                    engine_tag = f'agent-read:{model}'
-        except Exception as exc:
-            logger.debug('[COMPANY_LOOKUP] Interactions API error (%s): %s', model, exc)
-
-        # 2) Fallback to generateContent REST with google_search + url_context
-        if not text and (deadline - time.time()) >= 3.0:
-            read_timeout = min(9.0, max(4.0, deadline - time.time()))
-            for tool_set in (
-                [{'google_search': {}}, {'url_context': {}}],
-                [{'google_search': {}}],
-            ):
-                try:
-                    gc_payload = {
-                        'systemInstruction': {'parts': [{'text': system_prompt}]},
-                        'contents': [{'role': 'user', 'parts': [{'text': user_prompt}]}],
-                        'tools': tool_set,
-                        'generationConfig': {
-                            'temperature': 0.0,
-                            'maxOutputTokens': 1200,
-                        },
-                    }
-                    resp = requests.post(
-                        f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
-                        headers=headers_gc,
-                        json=gc_payload,
-                        timeout=(3.5, read_timeout),
-                    )
-                    if resp.status_code == 200:
-                        text, sources = _parse_generate_content_response(resp.json())
-                        if text:
-                            engine_tag = f'agent-read:{model}'
-                            break
-                    elif resp.status_code == 400 and len(tool_set) > 1:
-                        continue  # retry without url_context if model rejected combo
-                    else:
+        # 1) Try generateContent FIRST with canonical camelCase tools + thinkingConfig (matching working agent_company.py)
+        for tool_set, tool_label in (
+            ([{'googleSearch': {}}, {'urlContext': {}}], 'gs+uc'),
+            ([{'googleSearch': {}}], 'gs'),
+        ):
+            rem = deadline - time.time()
+            if rem < 2.5:
+                break
+            try:
+                gc_payload = {
+                    'system_instruction': {'parts': [{'text': system_prompt}]},
+                    'contents': [{'role': 'user', 'parts': [{'text': user_prompt}]}],
+                    'tools': tool_set,
+                    'generationConfig': {
+                        'maxOutputTokens': 2400,
+                        'thinkingConfig': {'thinkingLevel': 'low'},
+                    },
+                }
+                resp = requests.post(
+                    f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
+                    headers=headers_gc,
+                    json=gc_payload,
+                    timeout=(3.0, min(7.5, max(3.5, rem))),
+                )
+                if resp.status_code == 200:
+                    body = resp.json()
+                    t_out, s_out = _parse_generate_content_response(body)
+                    has_gr = _generate_content_has_web_grounding(body)
+                    if trace is not None:
+                        trace.append(f'gc:{model}:{tool_label}:200:len={len(t_out)}:src={len(s_out)}:gr={int(has_gr)}')
+                    if t_out:
+                        text, sources, has_web_grounding = t_out, s_out, has_gr
+                        engine_tag = f'agent-read:{model}'
                         break
-                except Exception as exc:
-                    logger.debug('[COMPANY_LOOKUP] generateContent Agent Read error (%s): %s', model, exc)
+                else:
+                    if trace is not None:
+                        trace.append(f'gc:{model}:{tool_label}:{resp.status_code}:{_brief_http_err(resp)}')
+                    if resp.status_code == 400 and len(tool_set) > 1:
+                        continue  # retry with googleSearch alone
                     break
+            except Exception as exc:
+                if trace is not None:
+                    trace.append(f'gc:{model}:{tool_label}:exc:{type(exc).__name__}')
+                logger.debug('[COMPANY_LOOKUP] generateContent Agent Read error (%s): %s', model, exc)
+                break
+
+        # 2) Fallback to Interactions API (/v1beta/interactions) with thinking_level='low'
+        if not text and (deadline - time.time()) >= 3.0:
+            rem = deadline - time.time()
+            try:
+                ix_payload = {
+                    'model': model,
+                    'system_instruction': system_prompt,
+                    'input': user_prompt,
+                    'generation_config': {
+                        'thinking_level': 'low',
+                        'max_output_tokens': 2400,
+                    },
+                    'tools': [
+                        {'type': 'google_search'},
+                        {'type': 'url_context'},
+                    ],
+                }
+                resp = requests.post(
+                    'https://generativelanguage.googleapis.com/v1beta/interactions',
+                    headers=headers_ix,
+                    json=ix_payload,
+                    timeout=(3.0, min(7.5, max(3.5, rem))),
+                )
+                if resp.status_code == 200:
+                    body = resp.json()
+                    t_out, s_out = _parse_interactions_response(body)
+                    has_gr = _interactions_has_web_grounding(body)
+                    if trace is not None:
+                        trace.append(f'ix:{model}:200:len={len(t_out)}:src={len(s_out)}:gr={int(has_gr)}')
+                    if t_out:
+                        text, sources, has_web_grounding = t_out, s_out, has_gr
+                        engine_tag = f'agent-read:{model}'
+                else:
+                    if trace is not None:
+                        trace.append(f'ix:{model}:{resp.status_code}:{_brief_http_err(resp)}')
+            except Exception as exc:
+                if trace is not None:
+                    trace.append(f'ix:{model}:exc:{type(exc).__name__}')
+                logger.debug('[COMPANY_LOOKUP] Interactions API error (%s): %s', model, exc)
 
         if not text:
             continue
 
         parsed = _extract_json_block(text)
-        if not parsed or not parsed.get('found'):
-            return None
+        if not parsed:
+            if trace is not None:
+                trace.append(f'parse:{model}:bad_json')
+            continue
+        if not parsed.get('found'):
+            if trace is not None:
+                trace.append(f'parse:{model}:found_false')
+            if has_web_grounding:
+                return None
+            continue
 
         src_url = (parsed.get('source_url') or '').strip()
         if is_trusted_url(src_url, include_disclosure=True) and not any(s.get('url') == src_url for s in sources):
@@ -1003,8 +1443,9 @@ def _agent_read_company_lookup(company_name: str, tax_code: str = '') -> dict | 
         status = (parsed.get('status') or '').strip()
 
         if not mst and not rep:
-            return None
+            continue
 
+        grounded = bool(sources or has_web_grounding)
         extra_cands = []
         for raw_c in (parsed.get('candidates') or [])[:4]:
             if not isinstance(raw_c, dict):
@@ -1017,7 +1458,7 @@ def _agent_read_company_lookup(company_name: str, tax_code: str = '') -> dict | 
                 'official_name': (raw_c.get('official_name') or '').strip(),
                 'representative': _clean_rep_name(raw_c.get('representative') or ''),
                 'representative_title': _clean_rep_title(raw_c.get('representative_title') or ''),
-                'title_verified': bool(_clean_rep_title(raw_c.get('representative_title') or '')),
+                'title_verified': bool(_clean_rep_title(raw_c.get('representative_title') or '') and grounded),
                 'address': _clean_address(raw_c.get('address') or ''),
                 'status': (raw_c.get('status') or '').strip(),
                 'is_active': _is_active_status(raw_c.get('status') or ''),
@@ -1030,7 +1471,7 @@ def _agent_read_company_lookup(company_name: str, tax_code: str = '') -> dict | 
             'official_name': official,
             'representative': rep,
             'representative_title': rep_title,
-            'title_verified': bool(rep_title and (parsed.get('title_verified', True) or sources)),
+            'title_verified': bool(rep_title and (parsed.get('title_verified', True) and grounded)),
             'address': addr,
             'status': status,
             'is_active': _is_active_status(status),
@@ -1038,11 +1479,120 @@ def _agent_read_company_lookup(company_name: str, tax_code: str = '') -> dict | 
             'sources': sources[:4],
             'extra_candidates': extra_cands,
             'from_agent_read': True,
-            'has_trusted_grounding': bool(sources),
+            'has_trusted_grounding': grounded,
             'engine': engine_tag or f'agent-read:{model}',
         }
 
     return None
+
+
+def _gemini_read_evidence_bundle(
+    company_name: str,
+    tax_code: str,
+    candidates: list[dict],
+    wiki_info: dict | None = None,
+    *,
+    trace: list[str] | None = None,
+) -> dict | None:
+    """Layer 3 — Open-Web Grounded Agent Reader using fast plain `gemini-3.5-flash-lite`.
+
+    Works even if Google Search Grounding is quota-limited/unavailable on Free Tier!
+    Reads the REAL fetched official documents (gdt.gov.vn + dkkd.gov.vn + tracuumst.com +
+    vi.wikipedia.org) and strictly selects ONLY from the verified MSTs in evidence, verifying
+    exact Representative & Executive Title with ZERO hallucination.
+    """
+    api_key = (os.environ.get('GEMINI_API_KEY') or '').strip()
+    if not api_key or not candidates:
+        return None
+
+    allowed_msts = {c['tax_code'] for c in candidates if c.get('tax_code')}
+    if not allowed_msts:
+        return None
+
+    compact_cands = []
+    for c in candidates[:6]:
+        compact_cands.append({
+            'tax_code': c.get('tax_code', ''),
+            'official_name': c.get('official_name', ''),
+            'short_name': c.get('short_name', ''),
+            'international_name': c.get('international_name', ''),
+            'representative': c.get('representative', ''),
+            'company_type': c.get('company_type', ''),
+            'address': c.get('address', ''),
+            'status': c.get('status', ''),
+            'gdt_verified': bool(c.get('gdt_verified')),
+            'sources': [s.get('name', '') for s in (c.get('sources') or []) if s.get('name')],
+        })
+
+    system_prompt = (
+        'Bạn là AI Agent đọc & đối soát hồ sơ doanh nghiệp Việt Nam từ dữ liệu thực tế vừa tải về '
+        '(Tổng cục Thuế gdt.gov.vn, Cổng TTQG ĐKKD dkkd.gov.vn, TraCuuMST, Wikipedia tiếng Việt).\n'
+        'QUY TẮC TUYỆT ĐỐI (KHÔNG ĐƯỢC BỊA ĐẶT):\n'
+        '1. `selected_tax_code` BẮT BUỘC phải là một trong các mã số thuế có trong danh sách `candidates` bên dưới (ưu tiên pháp nhân chính đang hoạt động, KHÔNG chọn chi nhánh/NTNN trừ khi người dùng hỏi đúng chi nhánh).\n'
+        '2. Nếu nhiều doanh nghiệp khác nhau hoàn toàn trùng tên (khác địa chỉ/tỉnh) và người dùng nhập tên ngắn mơ hồ, đặt `"ambiguous": true`.\n'
+        '3. `representative`: chỉ lấy tên người đại diện pháp luật có trong dữ liệu `candidates` hoặc `wikipedia` khớp đúng pháp nhân đó.\n'
+        '4. `representative_title` và `title_verified`:\n'
+        '   - CHỈ đặt `"title_verified": true` khi tài liệu `wikipedia` hoặc `candidates` NÊU RÕ chức vụ của ĐÚNG NGƯỜI ĐẠI DIỆN ĐÓ (ví dụ: "Mai Kiều Liên – Tổng Giám đốc", "Nguyễn Văn Khoa (CEO)").\n'
+        '   - Nếu Wikipedia nêu chức vụ của người KHÁC (lãnh đạo cũ hoặc Chủ tịch khác người đại diện), TUYỆT ĐỐI KHÔNG gán nhầm chức vụ người khác: hãy đặt `"title_verified": false` và gợi ý chức vụ chuẩn theo loại hình DN (TNHH/CP -> Giám đốc hoặc Tổng Giám đốc, DNTN -> Chủ doanh nghiệp).\n'
+        '5. CHỈ trả về JSON hợp lệ theo đúng mẫu:\n'
+        '{"selected_tax_code":"...","ambiguous":false,"representative":"...","representative_title":"...","title_verified":true}'
+    )
+
+    user_parts = [
+        f'Yêu cầu người dùng: company_name={company_name!r}, tax_code={tax_code!r}',
+        'Hồ sơ cổng chính thống (gdt.gov.vn / dkkd.gov.vn / tracuumst.com):',
+        json.dumps(compact_cands, ensure_ascii=False),
+    ]
+    if wiki_info and wiki_info.get('snippet'):
+        user_parts.append(f'Tài liệu đọc từ {wiki_info.get("url", "vi.wikipedia.org")}:\n{wiki_info["snippet"]}')
+
+    payload = {
+        'system_instruction': {'parts': [{'text': system_prompt}]},
+        'contents': [{'role': 'user', 'parts': [{'text': '\n\n'.join(user_parts)}]}],
+        'generationConfig': {
+            'maxOutputTokens': 1024,
+            'responseMimeType': 'application/json',
+            'thinkingConfig': {'thinkingLevel': 'low'},
+        },
+    }
+
+    try:
+        resp = requests.post(
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
+            headers={'Content-Type': 'application/json', 'x-goog-api-key': api_key},
+            json=payload,
+            timeout=(3.0, 6.5),
+        )
+        if resp.status_code != 200:
+            if trace is not None:
+                trace.append(f'reader:gemini-3.5-flash-lite:{resp.status_code}:{_brief_http_err(resp)}')
+            return None
+        text, _ = _parse_generate_content_response(resp.json())
+        parsed = _extract_json_block(text)
+        if not parsed:
+            if trace is not None:
+                trace.append('reader:gemini-3.5-flash-lite:bad_json')
+            return None
+        sel_mst = normalize_tax_code(parsed.get('selected_tax_code') or '')
+        if sel_mst not in allowed_msts:
+            if trace is not None:
+                trace.append(f'reader:rejected_mst:{sel_mst}')
+            return None
+        if trace is not None:
+            trace.append(f'reader:gemini-3.5-flash-lite:200:ok:mst={sel_mst}:tv={int(bool(parsed.get("title_verified")))}')
+        return {
+            'tax_code': sel_mst,
+            'ambiguous': bool(parsed.get('ambiguous', False)),
+            'representative': _clean_rep_name(parsed.get('representative') or ''),
+            'representative_title': _clean_rep_title(parsed.get('representative_title') or ''),
+            'title_verified': bool(parsed.get('title_verified', False)),
+            'engine': 'agent-reader:gemini-3.5-flash-lite',
+        }
+    except Exception as exc:
+        if trace is not None:
+            trace.append(f'reader:gemini-3.5-flash-lite:exc:{type(exc).__name__}')
+        logger.debug('[COMPANY_LOOKUP] Evidence reader error: %s', exc)
+        return None
 
 
 def _lookup_local_saved_docs(company_name: str, tax_code: str = '') -> list[dict]:
@@ -1114,20 +1664,49 @@ def _enrich_and_verify_candidate(
     *,
     fetch_detail: bool = False,
     verify_gdt: bool = True,
+    fetch_dkkd: bool = False,
+    wiki_info: dict | None = None,
+    alias_names: tuple[str, ...] | list[str] = (),
 ) -> dict:
-    """Cross-verifies a candidate against official GDT (VietQR/esgoo) and enriches missing details."""
+    """Cross-verifies a candidate against official GDT (VietQR/esgoo) & ĐKKD, and enriches details."""
     c = dict(cand)
     mst = normalize_tax_code(c.get('tax_code') or '')
     c['tax_code'] = mst
     c['gdt_verified'] = bool(c.get('gdt_verified', False))
+    c['dkkd_verified'] = bool(c.get('dkkd_verified', False))
     c['from_agent_read'] = bool(c.get('from_agent_read', False))
     c['title_verified'] = bool(c.get('title_verified', False))
     c['sources'] = list(c.get('sources') or [])
 
     gdt = _fetch_vietqr_gdt(mst) if (mst and verify_gdt and not c['gdt_verified']) else None
+
+    dkkd_hit = None
+    if fetch_dkkd and mst and not c['dkkd_verified']:
+        d_hits = _search_dkkd(mst, target_mst=mst)
+        if d_hits:
+            dkkd_hit = d_hits[0]
+
     detail = None
-    if fetch_detail and c.get('tracuumst_url') and (not c.get('representative') or not c.get('company_type') or not (gdt or c['gdt_verified'])):
+    if fetch_detail and c.get('tracuumst_url') and (
+        not c.get('representative')
+        or not c.get('company_type')
+        or not (gdt or c['gdt_verified'])
+    ):
         detail = _fetch_tracuumst_detail(c['tracuumst_url'])
+
+    if dkkd_hit:
+        c['dkkd_verified'] = True
+        if dkkd_hit.get('representative') and (not c.get('representative') or not c.get('from_agent_read')):
+            c['representative'] = dkkd_hit['representative']
+        if dkkd_hit.get('international_name') and not c.get('international_name'):
+            c['international_name'] = dkkd_hit['international_name']
+        if dkkd_hit.get('short_name') and not c.get('short_name'):
+            c['short_name'] = dkkd_hit['short_name']
+        if dkkd_hit.get('address') and not c.get('address'):
+            c['address'] = dkkd_hit['address']
+        if dkkd_hit.get('official_name') and not c.get('official_name'):
+            c['official_name'] = dkkd_hit['official_name']
+        c['sources'] = _merge_sources(c['sources'], dkkd_hit.get('sources', []))
 
     if detail:
         if detail.get('representative') and not c.get('representative'):
@@ -1170,6 +1749,20 @@ def _enrich_and_verify_candidate(
         )
 
     c['representative'] = _clean_rep_name(c.get('representative') or '')
+
+    # Match exact representative against Wikipedia executive infobox (only when name matches!)
+    if wiki_info and c['representative'] and not c.get('title_verified'):
+        wiki_title = _match_wiki_executive_title(c['representative'], wiki_info)
+        if wiki_title:
+            c['representative_title'] = wiki_title
+            c['title_verified'] = True
+            wiki_url = (wiki_info.get('url') or '').strip()
+            if wiki_url and is_trusted_url(wiki_url, include_disclosure=True):
+                c['sources'] = _merge_sources(
+                    c['sources'],
+                    [{'name': 'vi.wikipedia.org', 'url': wiki_url, 'label': 'Agent Read · vi.wikipedia.org'}],
+                )
+
     cleaned_title = _clean_rep_title(c.get('representative_title') or '')
     if cleaned_title:
         c['representative_title'] = cleaned_title
@@ -1189,10 +1782,14 @@ def _enrich_and_verify_candidate(
             short_name=c.get('short_name') or '',
             is_active=c['is_active'],
         )
-        # If Agent Read matched a brand/alias (e.g. "Vinamilk" -> "CÔNG TY CỔ PHẦN SỮA VIỆT NAM")
-        # AND GDT officially verified that MST + active status, honor the verified brand resolution!
-        if c['from_agent_read'] and c['gdt_verified'] and c['is_active']:
-            base_score = max(base_score, 93)
+        # Honor verified brand-to-legal-name resolution (e.g. "Vinamilk" -> "CÔNG TY CỔ PHẦN SỮA VIỆT NAM")
+        if c['gdt_verified'] and c['is_active']:
+            if c['from_agent_read']:
+                base_score = max(base_score, 93)
+            for alias in (alias_names or ()):
+                if score_company_match(alias, c.get('official_name') or '', is_active=True) >= 88:
+                    base_score = max(base_score, 93)
+                    break
         c['score'] = base_score
     else:
         c['score'] = 100 if c['is_active'] else 70
@@ -1210,6 +1807,7 @@ def _enrich_and_verify_candidate(
         'is_active': bool(c.get('is_active', True)),
         'company_type': c.get('company_type', ''),
         'gdt_verified': bool(c.get('gdt_verified', False)),
+        'dkkd_verified': bool(c.get('dkkd_verified', False)),
         'gdt_updated_at': c.get('gdt_updated_at', ''),
         'from_agent_read': bool(c.get('from_agent_read', False)),
         'score': int(c.get('score', 0)),
@@ -1228,7 +1826,6 @@ def _is_same_legal_entity_duplicate(primary: dict, other: dict) -> bool:
         return False
     a1 = _strip_vi(primary.get('address') or '').lower()
     a2 = _strip_vi(other.get('address') or '').lower()
-    # Same company name + same representative OR overlapping street/district address
     r1 = _strip_vi(primary.get('representative') or '').lower()
     r2 = _strip_vi(other.get('representative') or '').lower()
     if r1 and r2 and r1 == r2:
@@ -1270,12 +1867,19 @@ def clear_lookup_cache() -> None:
 
 
 def _run_direct_registry_search(q_name: str, q_mst: str) -> tuple[list[dict], list[str]]:
-    """Track B: Fast direct lookup against open GDT-synced registries."""
+    """Track B: Fast direct lookup against official GDT, ĐKKD, and GDT-synced registries."""
     hits: list[dict] = []
     engines: list[str] = []
 
     if q_mst:
-        gdt = _fetch_vietqr_gdt(q_mst)
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            f_gdt = pool.submit(_fetch_vietqr_gdt, q_mst)
+            f_dkkd = pool.submit(_search_dkkd, q_mst, target_mst=q_mst)
+            f_tr = pool.submit(_search_tracuumst, q_mst)
+            gdt = f_gdt.result()
+            dkkd_hits = f_dkkd.result()
+            tr_raw = f_tr.result()
+
         discovered_name = ''
         if gdt:
             engines.append('gdt.gov.vn')
@@ -1296,36 +1900,54 @@ def _run_direct_registry_search(q_name: str, q_mst: str) -> tuple[list[dict], li
                 'sources': [{'name': 'gdt.gov.vn', 'url': gdt['source_url'], 'label': 'Tổng cục Thuế (gdt.gov.vn)'}],
             })
 
-        t_hits = [c for c in _search_tracuumst(q_mst) if c.get('tax_code') == q_mst]
-        if not t_hits and not gdt:
+        if dkkd_hits:
+            engines.append('dkkd.gov.vn')
+            hits.append(dkkd_hits[0])
+            discovered_name = discovered_name or dkkd_hits[0].get('official_name') or ''
+
+        t_hits = [c for c in tr_raw if c.get('tax_code') == q_mst]
+        if not t_hits and not gdt and not dkkd_hits:
             info_hits = _search_infodoanhnghiep(q_mst, by_mst=True)
             if info_hits:
                 engines.append('infodoanhnghiep.com')
                 hits.append(info_hits[0])
                 discovered_name = discovered_name or info_hits[0].get('official_name') or ''
-        if not t_hits and (discovered_name or q_name):
+        if not t_hits and not dkkd_hits and (discovered_name or q_name):
             t_hits = [c for c in _search_tracuumst(discovered_name or q_name) if c.get('tax_code') == q_mst]
         if t_hits:
             engines.append('tracuumst.com')
             hits.append(t_hits[0])
         return hits, engines
 
-    # Name search path
-    search_queries = [q_name]
+    # Name search path: query tracuumst.com and official dkkd.gov.vn in parallel
     expanded = _expand_query_for_search(q_name)
+    search_queries = [q_name]
     if expanded and expanded.lower() != q_name.lower():
         search_queries.append(expanded)
 
-    for sq in search_queries:
-        th = _search_tracuumst(sq)
-        if th:
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f_tr0 = pool.submit(_search_tracuumst, search_queries[0])
+        f_dkkd0 = pool.submit(_search_dkkd, expanded or q_name)
+        th0 = f_tr0.result()
+        dh0 = f_dkkd0.result()
+
+    if dh0:
+        engines.append('dkkd.gov.vn')
+        hits.extend(dh0)
+    if th0:
+        engines.append('tracuumst.com')
+        hits.extend(th0)
+
+    best_pre = max((score_company_match(q_name, h.get('official_name', '')) for h in hits), default=0)
+    if best_pre < 88 and len(search_queries) > 1:
+        th1 = _search_tracuumst(search_queries[1])
+        if th1:
             if 'tracuumst.com' not in engines:
                 engines.append('tracuumst.com')
-            hits.extend(th)
-            if any(score_company_match(q_name, h.get('official_name', '')) >= 88 for h in th):
-                break
+            hits.extend(th1)
+            best_pre = max(best_pre, max((score_company_match(q_name, h.get('official_name', '')) for h in th1), default=0))
 
-    if not hits or max(score_company_match(q_name, h.get('official_name', '')) for h in hits) < 72:
+    if best_pre < 72:
         core_q = _extract_core_query(q_name)
         if core_q and len(core_q) >= 4 and core_q.lower() not in {x.lower() for x in search_queries}:
             ch = _search_tracuumst(core_q)
@@ -1333,8 +1955,9 @@ def _run_direct_registry_search(q_name: str, q_mst: str) -> tuple[list[dict], li
                 if 'tracuumst.com' not in engines:
                     engines.append('tracuumst.com')
                 hits.extend(ch)
+                best_pre = max(best_pre, max((score_company_match(q_name, h.get('official_name', '')) for h in ch), default=0))
 
-    if not hits or max(score_company_match(q_name, h.get('official_name', '')) for h in hits) < 78:
+    if best_pre < 78:
         ih = _search_infodoanhnghiep(expanded or q_name, by_mst=False)
         if not ih:
             core_q = _extract_core_query(q_name)
@@ -1353,11 +1976,17 @@ def lookup_vietnam_company(
     *,
     allow_ai: bool = True,
     use_cache: bool = True,
+    include_debug: bool = False,
 ) -> dict:
     """Finds & cross-verifies a Vietnamese company's MST, Legal Representative, Title & Address.
 
-    Runs Gemini Agent Read (Google Search + URL Context) in parallel with direct GDT-synced
-    registries, then strictly cross-verifies MST against Tổng cục Thuế (`gdt.gov.vn`).
+    3-Layer Architecture (zero hallucination, strict official GDT & ĐKKD cross-verification):
+      - Layer 1: Gemini Native Agent Read (`google_search` + `url_context`)
+      - Layer 2: Parallel Official Registries (`gdt.gov.vn` + `dkkd.gov.vn` + `tracuumst.com`)
+                 + Open-Web Vietnamese Wikipedia brand & executive infobox reader
+      - Layer 3: Gemini Open-Web Evidence Reader (`gemini-3.5-flash-lite`) reading fetched official
+                 evidence to disambiguate parent entity & verify executive title when Layer 1
+                 search-grounding is unavailable/incomplete.
     """
     q_name = re.sub(r'\s+', ' ', (company_name or '').strip())
     q_mst = normalize_tax_code(tax_code)
@@ -1375,7 +2004,7 @@ def lookup_vietnam_company(
         }
 
     cache_key = (normalize_company_name(q_name), q_mst)
-    if use_cache:
+    if use_cache and not include_debug:
         cached = _cache_get(cache_key)
         if cached:
             cached['cached'] = True
@@ -1384,6 +2013,7 @@ def lookup_vietnam_company(
     engines_used: list[str] = []
     by_mst_map: dict[str, dict] = {}
     agent_ambiguous = False
+    trace: list[str] = []
 
     def _upsert(item: dict, *, prefer_rep_from_item: bool = False) -> None:
         mst = normalize_tax_code(item.get('tax_code') or '')
@@ -1394,7 +2024,11 @@ def lookup_vietnam_company(
             by_mst_map[mst] = dict(item)
             by_mst_map[mst]['tax_code'] = mst
             return
-        if item.get('representative') and (prefer_rep_from_item or not cur.get('representative')):
+        if item.get('representative') and (
+            prefer_rep_from_item
+            or not cur.get('representative')
+            or (item.get('dkkd_verified') and not cur.get('from_agent_read'))
+        ):
             cur['representative'] = item['representative']
         if item.get('representative_title') and (item.get('title_verified') or not cur.get('representative_title')):
             cur['representative_title'] = item['representative_title']
@@ -1403,6 +2037,10 @@ def lookup_vietnam_company(
             cur['address'] = item['address']
         if item.get('official_name') and (not cur.get('official_name') or item.get('gdt_verified')):
             cur['official_name'] = item['official_name']
+        if item.get('international_name') and not cur.get('international_name'):
+            cur['international_name'] = item['international_name']
+        if item.get('short_name') and not cur.get('short_name'):
+            cur['short_name'] = item['short_name']
         if item.get('tracuumst_url') and not cur.get('tracuumst_url'):
             cur['tracuumst_url'] = item['tracuumst_url']
         if item.get('status') and (not cur.get('status') or item.get('gdt_verified')):
@@ -1410,6 +2048,8 @@ def lookup_vietnam_company(
             cur['is_active'] = item.get('is_active', _is_active_status(item['status']))
         if item.get('gdt_verified'):
             cur['gdt_verified'] = True
+        if item.get('dkkd_verified'):
+            cur['dkkd_verified'] = True
         if item.get('from_agent_read'):
             cur['from_agent_read'] = True
         cur['sources'] = _merge_sources(cur.get('sources', []), item.get('sources', []))
@@ -1418,20 +2058,28 @@ def lookup_vietnam_company(
     for loc in _lookup_local_saved_docs(q_name, q_mst):
         _upsert(loc)
 
-    # Stage 1: Run Track A (Gemini Agent Read) and Track B (Open GDT Registries) IN PARALLEL!
+    # Stage 1: Run Track A (Gemini Agent Read), Track B (Official Registries), and Wikipedia IN PARALLEL!
     has_gemini_key = bool(allow_ai and (os.environ.get('GEMINI_API_KEY') or '').strip())
     ai_hit: dict | None = None
     direct_hits: list[dict] = []
     direct_engines: list[str] = []
+    wiki_info: dict | None = None
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    with ThreadPoolExecutor(max_workers=3) as pool:
         fut_direct = pool.submit(_run_direct_registry_search, q_name, q_mst)
-        fut_agent = pool.submit(_agent_read_company_lookup, q_name, q_mst) if has_gemini_key else None
+        fut_agent = pool.submit(_agent_read_company_lookup, q_name, q_mst, trace=trace) if has_gemini_key else None
+        fut_wiki = pool.submit(_fetch_wikipedia_vi_company, q_name) if (not q_mst and len(q_name) >= 3) else None
 
         try:
             direct_hits, direct_engines = fut_direct.result()
         except Exception as exc:
             logger.debug('[COMPANY_LOOKUP] Direct search error: %s', exc)
+
+        if fut_wiki is not None:
+            try:
+                wiki_info = fut_wiki.result()
+            except Exception as exc:
+                logger.debug('[COMPANY_LOOKUP] Wikipedia error: %s', exc)
 
         if fut_agent is not None:
             try:
@@ -1445,7 +2093,38 @@ def lookup_vietnam_company(
     for item in direct_hits:
         _upsert(item)
 
-    # Stage 2: Strictly cross-verify Agent Read output against official GDT (zero hallucination!)
+    wiki_legal_names: list[str] = list((wiki_info or {}).get('legal_names') or [])
+    if wiki_info:
+        trace.append(f'wiki:{wiki_info.get("title", "")}:legal={len(wiki_legal_names)}:exec={len(wiki_info.get("executives") or [])}')
+
+    # Stage 1.5: Wikipedia brand-to-legal-name expansion (e.g., "Vinamilk" -> "Công ty Cổ phần sữa Việt Nam")
+    if not q_mst and wiki_legal_names:
+        for legal_nm in wiki_legal_names[:2]:
+            already_has_exact = any(
+                score_company_match(legal_nm, c.get('official_name', '')) >= 92
+                for c in by_mst_map.values()
+            )
+            if already_has_exact:
+                continue
+            exp_hits = _search_tracuumst(legal_nm)
+            if exp_hits:
+                if 'tracuumst.com' not in engines_used:
+                    engines_used.append('tracuumst.com')
+                for eh in exp_hits:
+                    _upsert(eh)
+                trace.append(f'wiki_expand:{legal_nm}:{len(exp_hits)}')
+
+    # Reverse MST lookup: if we found the company name/short_name but lack verified title, check Wikipedia once
+    if q_mst and wiki_info is None and not (ai_hit and ai_hit.get('title_verified')):
+        mst_item = by_mst_map.get(q_mst)
+        if mst_item:
+            wiki_probe_q = (mst_item.get('short_name') or mst_item.get('official_name') or '').strip()
+            if len(wiki_probe_q) >= 3:
+                wiki_info = _fetch_wikipedia_vi_company(wiki_probe_q)
+                if wiki_info:
+                    trace.append(f'wiki_mst:{wiki_info.get("title", "")}:exec={len(wiki_info.get("executives") or [])}')
+
+    # Stage 2: Strictly cross-verify Layer 1 Agent Read output against official GDT (zero hallucination!)
     if ai_hit:
         agent_ambiguous = bool(ai_hit.get('ambiguous', False))
         ai_mst = normalize_tax_code(ai_hit.get('tax_code') or q_mst)
@@ -1466,8 +2145,6 @@ def lookup_vietnam_company(
                     )
                 )
                 ai_vs_gdt = score_company_match(ai_claimed_name, gdt_name, is_active=True) if ai_claimed_name else 0
-                # Accept ONLY if GDT's real company matches the user's query directly OR
-                # Agent Read had real trusted web citations AND GDT confirms the exact company the agent read!
                 agent_verified_ok = bool(
                     q_mst
                     or query_vs_gdt >= 75
@@ -1498,10 +2175,8 @@ def lookup_vietnam_company(
                             ai_hit.get('sources', []),
                         ),
                     }
-                    # Prefer live Agent Read rep & title over potentially stale tracuumst cache!
                     _upsert(verified_ai_item, prefer_rep_from_item=True)
             elif ai_has_grounding and ai_mst in by_mst_map:
-                # Even if VietQR temporarily throttled, merge grounded Agent Read rep/title into registry hit
                 _upsert(ai_hit, prefer_rep_from_item=True)
                 if ai_hit.get('engine') and ai_hit['engine'] not in engines_used:
                     engines_used.append(ai_hit['engine'])
@@ -1510,7 +2185,7 @@ def lookup_vietnam_company(
             for extra in (ai_hit.get('extra_candidates') or [])[:3]:
                 _upsert(extra)
 
-    # Pre-rank candidates before selective GDT cross-verification
+    # Pre-rank candidates before selective GDT & ĐKKD cross-verification
     pre_list = list(by_mst_map.values())
     for item in pre_list:
         raw_sc = (
@@ -1523,6 +2198,11 @@ def lookup_vietnam_company(
                 is_active=item.get('is_active', True),
             )
         )
+        if not q_mst and wiki_legal_names and item.get('is_active', True):
+            for alias in wiki_legal_names:
+                al_sc = score_company_match(alias, item.get('official_name', ''), is_active=item.get('is_active', True))
+                if al_sc >= 88:
+                    raw_sc = max(raw_sc, min(97, al_sc))
         if item.get('from_agent_read') and item.get('gdt_verified') and item.get('is_active', True):
             raw_sc = max(raw_sc, 93)
         item['_pre_score'] = raw_sc
@@ -1532,6 +2212,7 @@ def lookup_vietnam_company(
             -x['_pre_score'],
             -int(bool(x.get('from_agent_read') and x.get('gdt_verified'))),
             -int(bool(x.get('gdt_verified'))),
+            -int(bool(x.get('dkkd_verified'))),
             -int(bool(x.get('international_name'))),
             -int(bool(x.get('title_verified'))),
             -int(bool(x.get('representative'))),
@@ -1555,6 +2236,9 @@ def lookup_vietnam_company(
                     '' if q_mst else q_name,
                     fetch_detail=(idx == 0 and not c.get('from_agent_read')),
                     verify_gdt=(idx < gdt_verify_limit),
+                    fetch_dkkd=(idx == 0),
+                    wiki_info=wiki_info,
+                    alias_names=wiki_legal_names,
                 )
                 for idx, c in enumerate(shortlist)
             ]
@@ -1572,35 +2256,103 @@ def lookup_vietnam_company(
             -int(x['is_active']),
             -int(x['from_agent_read'] and x['gdt_verified']),
             -int(x['gdt_verified']),
+            -int(x.get('dkkd_verified', False)),
             -int(bool(x['international_name'])),
             -int(x['title_verified']),
             -int(bool(x['representative'])),
         )
     )
 
+    # Stage 4: Layer 3 — Gemini Open-Web Evidence Reader (when Layer 1 didn't already confirm a GDT hit)
+    # Runs fast plain gemini-3.5-flash-lite over our REAL fetched GDT + ĐKKD + TraCuuMST + Wikipedia evidence!
+    has_layer1_agent = any(c.get('from_agent_read') and c.get('gdt_verified') for c in verified_candidates)
+    if has_gemini_key and verified_candidates and not has_layer1_agent:
+        reader_res = _gemini_read_evidence_bundle(
+            q_name,
+            q_mst,
+            verified_candidates[:5],
+            wiki_info=wiki_info,
+            trace=trace,
+        )
+        if reader_res:
+            sel_mst = reader_res['tax_code']
+            chosen = next((c for c in verified_candidates if c.get('tax_code') == sel_mst), None)
+            if chosen is not None:
+                # Ensure chosen candidate is GDT-verified before honoring Agent Reader selection
+                if not chosen.get('gdt_verified'):
+                    chosen_verified = _enrich_and_verify_candidate(
+                        chosen,
+                        '' if q_mst else q_name,
+                        verify_gdt=True,
+                        fetch_dkkd=True,
+                        wiki_info=wiki_info,
+                        alias_names=wiki_legal_names,
+                    )
+                    verified_candidates = [
+                        chosen_verified if c.get('tax_code') == sel_mst else c
+                        for c in verified_candidates
+                    ]
+                    chosen = chosen_verified
+                if chosen.get('gdt_verified'):
+                    chosen['from_agent_read'] = True
+                    if reader_res.get('representative') and not chosen.get('representative'):
+                        chosen['representative'] = reader_res['representative']
+                    # Accept verified title from Layer 3 ONLY when Wikipedia/web snippet actually existed
+                    if reader_res.get('title_verified') and reader_res.get('representative_title') and wiki_info:
+                        chosen['representative_title'] = reader_res['representative_title']
+                        chosen['title_verified'] = True
+                        w_url = (wiki_info.get('url') or '').strip()
+                        if w_url and is_trusted_url(w_url, include_disclosure=True):
+                            chosen['sources'] = _merge_sources(
+                                chosen.get('sources', []),
+                                [{'name': 'vi.wikipedia.org', 'url': w_url, 'label': 'Agent Read · vi.wikipedia.org'}],
+                            )
+                    if reader_res.get('ambiguous'):
+                        agent_ambiguous = True
+                    if reader_res.get('engine') and reader_res['engine'] not in engines_used:
+                        engines_used.append(reader_res['engine'])
+                    verified_candidates.sort(
+                        key=lambda x: (
+                            -x['score'],
+                            -int(x['is_active']),
+                            -int(x['from_agent_read'] and x['gdt_verified']),
+                            -int(x['gdt_verified']),
+                            -int(x.get('dkkd_verified', False)),
+                            -int(bool(x['international_name'])),
+                            -int(x['title_verified']),
+                            -int(bool(x['representative'])),
+                        )
+                    )
+
     public_candidates = [
-        {k: v for k, v in c.items() if k != 'tracuumst_url'}
+        {k: v for k, v in c.items() if k not in ('tracuumst_url', 'dkkd_verified')}
         for c in verified_candidates[:5]
     ]
 
     if not public_candidates:
-        return {
+        empty_res = {
             'success': False,
             'auto_fill': False,
             'confidence': 'none',
             'match': None,
             'candidates': [],
             'gdt_verified': False,
+            'agent_read_used': False,
             'engine': ' + '.join(dict.fromkeys(engines_used)) or 'agent-read+gdt',
             'message': (
                 f'Không tìm thấy doanh nghiệp khớp với «{q_mst or q_name}» trên Tổng cục Thuế & các cổng uy tín. '
                 'Hãy kiểm tra lại tên chính xác trên GPKD hoặc nhập Mã số thuế 10 số để AI tra cứu.'
             ),
         }
+        if include_debug:
+            empty_res['debug'] = {'trace': trace}
+        return empty_res
 
     best = public_candidates[0]
     if best.get('gdt_verified') and 'gdt.gov.vn' not in engines_used:
         engines_used.insert(0, 'gdt.gov.vn')
+    if any(s.get('name') == 'dkkd.gov.vn' for s in (best.get('sources') or [])) and 'dkkd.gov.vn' not in engines_used:
+        engines_used.insert(1 if 'gdt.gov.vn' in engines_used else 0, 'dkkd.gov.vn')
 
     # Smart ambiguity detection: ignore secondary/NTNN MSTs of the EXACT SAME legal entity
     second_distinct_active = next(
@@ -1671,6 +2423,13 @@ def lookup_vietnam_company(
         'engine': ' + '.join(dict.fromkeys(engines_used)) or 'gdt.gov.vn',
         'message': msg,
     }
-    if use_cache:
+    if use_cache and not include_debug:
         _cache_set(cache_key, result)
+    if include_debug:
+        result['debug'] = {
+            'trace': trace,
+            'wiki_title': (wiki_info or {}).get('title', ''),
+            'wiki_legal_names': wiki_legal_names,
+            'wiki_executives': (wiki_info or {}).get('executives', []),
+        }
     return result

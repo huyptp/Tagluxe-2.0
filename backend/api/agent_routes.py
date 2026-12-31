@@ -351,5 +351,12 @@ def api_agent_company_lookup():
     company_name = str(data.get('customer_name') or data.get('company_name') or '').strip()[:200]
     tax_code = str(data.get('customer_tax_code') or data.get('tax_code') or '').strip()[:40]
     use_cache = bool(data.get('use_cache', True))
-    res = lookup_vietnam_company(company_name=company_name, tax_code=tax_code, allow_ai=True, use_cache=use_cache)
+    include_debug = bool(data.get('debug', False))
+    res = lookup_vietnam_company(
+        company_name=company_name,
+        tax_code=tax_code,
+        allow_ai=True,
+        use_cache=(False if include_debug else use_cache),
+        include_debug=include_debug,
+    )
     return _json_resp(res, 200)
