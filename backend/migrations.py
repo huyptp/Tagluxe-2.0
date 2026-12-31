@@ -392,6 +392,14 @@ def run_migrations(app, db):
                     ),
                 ]
             ),
+            (
+                "v015_add_order_accessories",
+                [
+                    ("customer_orders", "accessories_json", "ALTER TABLE customer_orders ADD COLUMN accessories_json TEXT DEFAULT '[]' NOT NULL"),
+                    ("customer_orders", "accessory_cost_unit", "ALTER TABLE customer_orders ADD COLUMN accessory_cost_unit INTEGER DEFAULT 0 NOT NULL"),
+                    ("customer_orders", "accessory_sell_unit", "ALTER TABLE customer_orders ADD COLUMN accessory_sell_unit INTEGER DEFAULT 0 NOT NULL"),
+                ]
+            ),
         ]
 
         for version, tasks in migrations:

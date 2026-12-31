@@ -40,6 +40,7 @@ from backend.admin.order_services import (
     lookup_supplier_tier_price,
     month_batches,
     recalculate_batch_costs,
+    resolve_order_accessories,
 )
 from backend.admin.workspace_services import CLOSED_STATUSES, local_today
 
@@ -1793,6 +1794,9 @@ def agent_convert_quote_to_order(quote_id: str, actor: str = 'agent:sales') -> d
     sell_unit = int(q.unit_price or 0) or (round(sell_total / qty) if qty > 0 else 0)
     vat_status = 'VAT 8%' if q.include_vat else ''
     spec = f'{q.specs or q.category} · {q.customer_name}'[:255]
+    acc_ids, acc_cost_u, acc_sell_u, _acc_names = resolve_order_accessories(
+        q.to_dict().get('accessories') or [], ptype
+    )
 
     order = CustomerOrder(
         id=generate_order_id(),
@@ -1811,6 +1815,9 @@ def agent_convert_quote_to_order(quote_id: str, actor: str = 'agent:sales') -> d
         cost_extra=0,
         cost_total=0,
         manual_cost_override=False,
+        accessories_json=json.dumps(acc_ids, ensure_ascii=False),
+        accessory_cost_unit=acc_cost_u,
+        accessory_sell_unit=acc_sell_u,
         vat_status=vat_status,
         order_status='Chờ duyệt mockup',
         supplier_paid=False,

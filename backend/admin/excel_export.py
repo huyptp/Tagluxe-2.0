@@ -2,7 +2,7 @@
 import io
 import zipfile
 from xml.sax.saxutils import escape as xml_escape
-from backend.admin.order_services import PRODUCT_TYPES, batch_label, product_type_label
+from backend.admin.order_services import PRODUCT_TYPES, batch_label, order_accessory_labels, product_type_label
 from backend.time_utils import vietnam_now
 
 
@@ -284,6 +284,13 @@ def generate_supplier_settlement_xlsx(orders, period_title: str, site_origin: st
     for idx, o in enumerate(active_orders, start=1):
         r = start_row + idx - 1
         st_txt, st_num, st_cur = _cluster_styles_for(o.batch_key)
+        acc_labels = order_accessory_labels(o, short=True)
+        note_parts = []
+        if acc_labels:
+            note_parts.append('PK: ' + ', '.join(acc_labels))
+        if o.notes:
+            note_parts.append(o.notes)
+        note_txt = ' · '.join(note_parts)
         s1_rows.append({
             'height': 24,
             'cells': [
@@ -291,7 +298,7 @@ def generate_supplier_settlement_xlsx(orders, period_title: str, site_origin: st
                 {'v': o.display_label, 's': st_txt},
                 {'v': product_type_label(o.product_type), 's': st_txt},
                 {'v': int(o.quantity or 0), 's': st_num},
-                {'v': o.notes or '', 's': st_txt},
+                {'v': note_txt, 's': st_txt},
                 {'v': int(o.cost_unit_price or 0), 's': st_cur},
                 {'f': f'D{r}*F{r}', 's': st_cur},
                 {'v': batch_week_tag(o.batch_key), 's': st_txt},
@@ -329,7 +336,7 @@ def generate_supplier_settlement_xlsx(orders, period_title: str, site_origin: st
     sheets = [{
         'name': 'Doi_soat_NCC',
         'rows': s1_rows,
-        'widths': [6, 30, 18, 11, 22, 14, 16, 12, 13, 16, 18, 12, 22, 32],
+        'widths': [6, 30, 18, 11, 26, 14, 16, 12, 13, 16, 18, 12, 22, 32],
         'freeze_row': 4,
         'merges': ['A1:N1', 'A2:N2'],
     }]
@@ -357,6 +364,9 @@ def generate_supplier_settlement_xlsx(orders, period_title: str, site_origin: st
             desc = product_type_label(o.product_type)
             if o.product_spec:
                 desc = f'{desc} · {o.product_spec}'
+            acc_labels = order_accessory_labels(o, short=True)
+            if acc_labels:
+                desc = f'{desc} · PK: {", ".join(acc_labels)}'
             s2_rows.append({
                 'height': 24,
                 'cells': [

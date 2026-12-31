@@ -11,7 +11,9 @@ SAVE_ENDPOINTS = {
     'admin_account_password', 'admin_reminders',
     'admin_order_create', 'admin_order_edit', 'admin_order_quick_update', 'admin_order_delete',
     'admin_batch_recalculate', 'admin_batch_apply_rate', 'admin_batch_mark_paid',
+    'admin_batch_autofill_sell_prices',
     'admin_supplier_tiers_update', 'admin_supplier_type_add', 'admin_supplier_type_delete',
+    'admin_supplier_accessories_update', 'admin_supplier_accessory_add', 'admin_supplier_accessory_delete',
     'admin_ai_company_quote_create', 'admin_ai_company_config',
 }
 

@@ -73,16 +73,18 @@
       <span class="badge">{{ 'Đang mở form' if open_new_order else 'Bấm để thêm đơn + mockup' }}</span>
     </summary>
 
-    <form id="addOrderForm" method="POST" action="{{ url_for('admin.admin_order_create') }}" enctype="multipart/form-data" class="order-composer-form" data-order-calc-form>
+    <form id="addOrderForm" method="POST" action="{{ url_for('admin.admin_order_create') }}" enctype="multipart/form-data" class="order-composer-form" data-order-calc-form data-auto-sell-form="1">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="customer_phone" value="{{ customer.phone }}">
       <input type="hidden" name="customer_name" value="{{ customer.customer_name }}">
       <input type="hidden" name="return_to" value="{{ url_for('admin.admin_customer_detail', phone=customer.phone, new_order='1') }}#addOrderSection">
+      <input type="hidden" name="allow_empty_sell" value="0">
       {% if prefill_order %}<input type="hidden" name="quote_id" value="{{ prefill_order.quote_id }}">{% endif %}
 
       <div class="form-group" style="margin-bottom:12px">
         <label>Chọn nhanh loại sản phẩm (tách riêng từng loại để tính giá nhập mỗi đợt)</label>
         {% set sel_pt = prefill_order.product_type if (prefill_order and prefill_order.product_type in product_types) else 'lanyard' %}
+        {% set prefill_acc_ids = prefill_order.accessory_ids if (prefill_order and prefill_order.accessory_ids) else [] %}
         <div class="sheet-type-btn-group" role="group" aria-label="Phân loại sản phẩm đơn hàng">
           {% for key, label in product_types.items() %}
           <button type="button" class="sheet-type-btn" data-type-choice="{{ key }}" style="--ptype-color: {{ product_type_colors.get(key, '#64748B') }}" aria-pressed="{{ 'true' if key == sel_pt else 'false' }}" onclick="const s=document.getElementById('orderProductType');if(s){s.value='{{ key }}';s.dispatchEvent(new Event('change',{bubbles:true}));}this.closest('.sheet-type-btn-group').querySelectorAll('.sheet-type-btn').forEach(b=>b.setAttribute('aria-pressed',String(b===this)));">
@@ -121,14 +123,35 @@
         </div>
       </div>
 
+      <div class="form-group order-acc-box" data-form-acc-section {% if sel_pt not in lanyard_types %}hidden{% endif %}>
+        <label>Phụ kiện kèm dây <small class="muted">(tự cộng giá phụ kiện xưởng vào Giá nhập &amp; giá phụ kiện web vào Giá bán)</small></label>
+        <div class="sheet-acc-chips" role="group" aria-label="Chọn phụ kiện kèm dây">
+          {% for acc in lanyard_accessories %}
+          <label class="sheet-acc-chip" title="{{ acc.name }} · Xưởng +{{ '{:,.0f}'.format(acc.supplier_price) }} đ · Web +{{ '{:,.0f}'.format(acc.web_price) }} đ">
+            <input type="checkbox"
+                   name="accessories[]"
+                   value="{{ acc.id }}"
+                   data-acc-cost="{{ acc.supplier_price }}"
+                   data-acc-sell="{{ acc.web_price }}"
+                   data-acc-short="{{ acc.short }}"
+                   {% if acc.id in prefill_acc_ids %}checked{% endif %}>
+            <span class="sheet-acc-chip-body">
+              <strong>{{ acc.short }}</strong>
+              <small>X +{{ '{:,.0f}'.format(acc.supplier_price) }} · W +{{ '{:,.0f}'.format(acc.web_price) }}</small>
+            </span>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+
       <div class="order-composer-grid">
         <div class="form-group">
           <label for="orderQty">Số lượng in <span class="required-mark">*</span></label>
           <input id="orderQty" name="quantity" type="number" min="1" step="1" required class="form-control" value="{{ prefill_order.quantity if prefill_order else 50 }}" data-calc-qty>
         </div>
         <div class="form-group">
-          <label for="orderSellUnit">Đơn giá bán khách (đ / cái)</label>
-          <input id="orderSellUnit" name="sell_unit_price" type="number" min="0" step="1" class="form-control" value="{{ prefill_order.sell_unit_price if prefill_order else '' }}" placeholder="VD: 20000" data-calc-sell-unit>
+          <label for="orderSellUnit">Đơn giá bán khách (đ) <small class="muted">(tự điền từ web)</small></label>
+          <input id="orderSellUnit" name="sell_unit_price" type="number" min="0" step="1" class="form-control" value="{{ prefill_order.sell_unit_price if prefill_order else '' }}" placeholder="Tự điền từ bảng giá web" data-calc-sell-unit data-auto-sell="{{ '0' if prefill_order else '1' }}" data-last-acc-sell="{{ prefill_order.accessory_sell_unit if prefill_order else 0 }}">
         </div>
         <div class="form-group">
           <label for="orderSellTotal">Tổng doanh thu bán (đ)</label>
@@ -148,11 +171,11 @@
         <div class="form-group">
           <label for="orderCostUnit">Đơn giá nhập tay (tùy chọn)</label>
           <input id="orderCostUnit" name="cost_unit_price" type="number" min="0" step="1" class="form-control" placeholder="Để trống = tự tính theo tổng SL cụm">
-          <small class="muted">Để trống để hệ thống tự áp bảng giá nhập theo tổng SL trong cụm tuần.</small>
+          <small class="muted">Để trống để hệ thống tự áp bảng giá nhập theo tổng SL trong cụm tuần (+ phụ kiện xưởng nếu có).</small>
         </div>
         <div class="form-group">
           <label for="orderCostExtra">Phụ phí xưởng (đ)</label>
-          <input id="orderCostExtra" name="cost_extra" type="number" min="0" step="1" class="form-control" value="0" placeholder="Phí khuôn / phụ kiện / ship xưởng">
+          <input id="orderCostExtra" name="cost_extra" type="number" min="0" step="1" class="form-control" value="0" placeholder="Phí khuôn / VAT / ship xưởng">
         </div>
         <div class="form-group" style="grid-column: span 2">
           <label for="orderMockupFile">Ảnh mockup để dò lại (JPG, PNG, WEBP)</label>
@@ -198,6 +221,7 @@
       </thead>
       <tbody>
         {% for o in orders %}
+        {% set o_acc_labels = order_accessory_labels(o, short=True) %}
         <tr>
           <td style="text-align:center">
             {% if o.mockup_url %}
@@ -214,6 +238,11 @@
             <strong>#{{ o.id }}</strong>
             <span class="muted"> · {{ o.order_date.strftime('%d/%m/%Y') if o.order_date else '—' }}</span>
             <div><strong>{{ product_type_label(o.product_type) }}</strong>{% if o.product_spec %} · {{ o.product_spec }}{% endif %}</div>
+            {% if o_acc_labels %}
+            <div class="order-acc-inline-list">
+              {% for lbl in o_acc_labels %}<span class="order-acc-pill">+ {{ lbl }}</span>{% endfor %}
+            </div>
+            {% endif %}
             {% if o.notes %}<div class="muted">{{ o.notes }}</div>{% endif %}
           </td>
           <td style="text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums">
@@ -221,7 +250,7 @@
           </td>
           <td style="text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums">
             <strong>{{ '{:,.0f}'.format(o.sell_total) }} đ</strong>
-            <div class="muted">{{ '{:,.0f}'.format(o.sell_unit_price) }} đ/cái</div>
+            <div class="muted">{{ '{:,.0f}'.format(o.sell_unit_price) }} đ/cái{% if o.accessory_sell_unit > 0 %} <span class="sheet-pk-inline is-sell">(gồm +{{ '{:,.0f}'.format(o.accessory_sell_unit) }}đ PK)</span>{% endif %}</div>
           </td>
           <td>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
@@ -237,7 +266,7 @@
             </div>
             <div style="margin-top:4px;font-variant-numeric:tabular-nums">
               <strong>{{ '{:,.0f}'.format(o.cost_total) }} đ</strong>
-              <span class="muted">({{ '{:,.0f}'.format(o.cost_unit_price) }} đ/cái{% if o.cost_extra %} + {{ '{:,.0f}'.format(o.cost_extra) }} đ phụ phí{% endif %})</span>
+              <span class="muted">({{ '{:,.0f}'.format(o.cost_unit_price) }} đ/cái{% if o.accessory_cost_unit > 0 %} · gồm +{{ '{:,.0f}'.format(o.accessory_cost_unit) }}đ PK{% endif %}{% if o.cost_extra %} + {{ '{:,.0f}'.format(o.cost_extra) }} đ phụ phí{% endif %})</span>
               {% if o.manual_cost_override %}<span class="badge badge-neutral" style="margin-left:4px">Giá tay</span>{% endif %}
             </div>
           </td>

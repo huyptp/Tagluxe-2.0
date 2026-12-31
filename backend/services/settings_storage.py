@@ -7,7 +7,7 @@ from backend.models import SiteSetting
 SETTINGS = {
     'demo_images', 'campaign_banner', 'notifications', 'payments',
     'followup_reminders', 'agent_company_config', '_hunter_discovery_state',
-    'supplier_product_types',
+    'supplier_product_types', 'supplier_accessory_costs',
 }
 
 

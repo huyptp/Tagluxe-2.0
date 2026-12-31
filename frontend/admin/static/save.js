@@ -69,8 +69,14 @@ async function refreshSupplierBatchPage({refreshDrawer = false} = {}) {
   if (refreshDrawer) {
     swapFragmentFromDoc(doc, '#costingToolsDrawer');
     swapFragmentFromDoc(doc, '#quickOrderTypeWrap');
+    swapFragmentFromDoc(doc, '#quickOrderAccWrap');
     const refreshedDrawer = document.getElementById('costingToolsDrawer');
     if (refreshedDrawer) refreshedDrawer.open = drawerWasOpen;
+    const qoForm = document.getElementById('quickOrderForm');
+    const qoSell = document.getElementById('qoSellUnit');
+    if (qoForm && qoSell && qoSell.dataset.autoSell !== '0') {
+      qoForm.dispatchEvent(new CustomEvent('order-calc:autofill', {detail: {forceReset: false}}));
+    }
   }
   window.initSupplierBatchUI?.(activeComboMode);
   window.lucide?.createIcons();
@@ -92,7 +98,7 @@ window.refreshAdminFragment = async (selector, url = location.pathname + locatio
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-  const savePath = /^\/admin\/(?:products\/(?:add|edit\/[^/]+|update-specs)|pricing\/update|accessories\/(?:add|edit\/[^/]+)|demo-images\/update|campaign-banner\/update|customers\/(?:new|[^/]+\/edit)|quotes\/(?:[^/]+|status\/[^/]+)|payments|staff(?:\/\d+)?|notifications(?:\/[^/]+)?|account\/password|reminders|orders\/(?:create|[^/]+\/(?:edit|quick-update|delete))|supplier-batches\/(?:recalculate|apply-rate|mark-paid)|supplier-tiers\/update|supplier-types\/(?:add|delete)|ai-company\/(?:quote-create|config))$/;
+  const savePath = /^\/admin\/(?:products\/(?:add|edit\/[^/]+|update-specs)|pricing\/update|accessories\/(?:add|edit\/[^/]+)|demo-images\/update|campaign-banner\/update|customers\/(?:new|[^/]+\/edit)|quotes\/(?:[^/]+|status\/[^/]+)|payments|staff(?:\/\d+)?|notifications(?:\/[^/]+)?|account\/password|reminders|orders\/(?:create|[^/]+\/(?:edit|quick-update|delete))|supplier-batches\/(?:recalculate|apply-rate|mark-paid|autofill-sell-prices)|supplier-tiers\/update|supplier-types\/(?:add|delete)|supplier-accessories\/(?:update|add|delete)|ai-company\/(?:quote-create|config))$/;
   document.addEventListener('submit', async event => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement) || event.defaultPrevented || form.method.toLowerCase() !== 'post') return;
@@ -200,6 +206,7 @@ document.addEventListener('DOMContentLoaded', () => {
             await refreshSupplierBatchPage();
             flashSavedRow(result.order_id);
             form.reset();
+            form.querySelectorAll('input[name="accessories[]"]').forEach(cb => { cb.checked = false; });
             clearFormMockupPreview(form);
             const dateEl = form.elements.namedItem('order_date');
             if (dateEl && preservedOrderDate) dateEl.value = preservedOrderDate;
@@ -211,6 +218,18 @@ document.addEventListener('DOMContentLoaded', () => {
             if (typeEl && preservedOrderType && [...typeEl.options].some(o => o.value === preservedOrderType)) {
               typeEl.value = preservedOrderType;
               typeEl.dataset.userPicked = '0';
+            }
+            const sellUnitEl = form.elements.namedItem('sell_unit_price');
+            if (sellUnitEl) {
+              sellUnitEl.dataset.autoSell = '1';
+              sellUnitEl.dataset.lastAccSell = '0';
+            }
+            const allowEmptyEl = form.elements.namedItem('allow_empty_sell');
+            if (allowEmptyEl) allowEmptyEl.value = '0';
+            if (typeEl) {
+              typeEl.dispatchEvent(new Event('change', {bubbles: true}));
+            } else {
+              form.dispatchEvent(new CustomEvent('order-calc:autofill'));
             }
             window.updateQuickOrderCostHint?.();
             if (afterSave === 'close') {
@@ -226,8 +245,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const doc = await fetchCleanAdminDocument(location.pathname);
             swapFragmentFromDoc(doc, '#customerOrderKpis');
             swapFragmentFromDoc(doc, '#customerOrdersWrap');
+            const freshTier = doc.getElementById('orderTierCalcData');
+            const curTier = document.getElementById('orderTierCalcData');
+            if (freshTier && curTier) curTier.textContent = freshTier.textContent;
             window.lucide?.createIcons();
             form.reset();
+            form.querySelectorAll('input[name="accessories[]"]').forEach(cb => { cb.checked = false; });
             clearFormMockupPreview(form);
             // Clear any quote-prefilled defaults so the composer is clean for the next order
             ['product_spec', 'sell_unit_price', 'sell_total', 'cost_unit_price', 'notes'].forEach(name => {
@@ -244,6 +267,18 @@ document.addEventListener('DOMContentLoaded', () => {
             if (batchEl && preservedOrderBatch !== null && [...batchEl.options].some(o => o.value === preservedOrderBatch)) {
               batchEl.value = preservedOrderBatch;
             }
+            const typeEl = form.elements.namedItem('product_type');
+            if (typeEl && preservedOrderType && [...typeEl.options].some(o => o.value === preservedOrderType)) {
+              typeEl.value = preservedOrderType;
+            }
+            const sellUnitEl = form.elements.namedItem('sell_unit_price');
+            if (sellUnitEl) {
+              sellUnitEl.dataset.autoSell = '1';
+              sellUnitEl.dataset.lastAccSell = '0';
+            }
+            const allowEmptyEl = form.elements.namedItem('allow_empty_sell');
+            if (allowEmptyEl) allowEmptyEl.value = '0';
+            form.dispatchEvent(new CustomEvent('order-calc:autofill'));
             const quoteHidden = form.querySelector('input[name="quote_id"]');
             if (quoteHidden) quoteHidden.remove();
             const detailsEl = document.getElementById('addOrderDetails');
@@ -280,13 +315,18 @@ document.addEventListener('DOMContentLoaded', () => {
             window.lucide?.createIcons();
             window.scrollTo(scrollPos);
           }
-        } else if (/^\/admin\/(?:supplier-batches\/(?:recalculate|apply-rate|mark-paid)|supplier-tiers\/update|supplier-types\/(?:add|delete))$/.test(url.pathname)) {
+        } else if (/^\/admin\/(?:supplier-batches\/(?:recalculate|apply-rate|mark-paid|autofill-sell-prices)|supplier-tiers\/update|supplier-types\/(?:add|delete)|supplier-accessories\/(?:update|add|delete))$/.test(url.pathname)) {
           if (document.getElementById('supplierSheetSection')) {
-            const needDrawer = url.pathname === '/admin/supplier-tiers/update' || url.pathname.startsWith('/admin/supplier-types/');
+            const needDrawer = url.pathname === '/admin/supplier-tiers/update'
+              || url.pathname.startsWith('/admin/supplier-types/')
+              || url.pathname.startsWith('/admin/supplier-accessories/');
             await refreshSupplierBatchPage({refreshDrawer: needDrawer});
             if (url.pathname === '/admin/supplier-types/add') {
               document.getElementById('addSupplierTypeForm')?.reset();
               nextFocus = document.getElementById('newTypeName');
+            } else if (url.pathname === '/admin/supplier-accessories/add') {
+              document.getElementById('addSupplierAccForm')?.reset();
+              nextFocus = document.getElementById('newAccName');
             }
           }
         } else if (/^\/admin\/orders\/[^/]+\/edit$/.test(url.pathname)) {
@@ -294,6 +334,30 @@ document.addEventListener('DOMContentLoaded', () => {
           const doc = await fetchCleanAdminDocument(location.pathname + location.search);
           swapFragmentFromDoc(doc, '#orderEditHeading');
           swapFragmentFromDoc(doc, '#orderEditMockupWrap');
+          const freshTier = doc.getElementById('orderTierCalcData');
+          const curTier = document.getElementById('orderTierCalcData');
+          if (freshTier && curTier) curTier.textContent = freshTier.textContent;
+          if (result.sell_unit_price !== undefined && form.elements.namedItem('sell_unit_price')) {
+            form.elements.namedItem('sell_unit_price').value = String(result.sell_unit_price);
+          }
+          if (result.sell_total !== undefined && form.elements.namedItem('sell_total')) {
+            form.elements.namedItem('sell_total').value = String(result.sell_total);
+          }
+          if (result.cost_unit_price !== undefined && form.elements.namedItem('cost_unit_price')) {
+            form.elements.namedItem('cost_unit_price').value = String(result.cost_unit_price);
+          }
+          const preview = form.querySelector('[data-order-profit-preview]');
+          if (preview) {
+            const qtyVal = form.elements.namedItem('quantity')?.value;
+            if (qtyVal) preview.dataset.editOrigQty = String(qtyVal);
+            if (result.product_type) preview.dataset.editOrigPtype = String(result.product_type);
+            if (result.batch_key) preview.dataset.editOrigBatch = String(result.batch_key);
+            if (result.cost_unit_price !== undefined) preview.dataset.editOrigCostUnit = String(result.cost_unit_price);
+            if (result.sell_unit_price !== undefined) preview.dataset.editOrigSellUnit = String(result.sell_unit_price);
+            if (result.sell_total !== undefined) preview.dataset.editOrigSellTotal = String(result.sell_total);
+            if (result.accessory_cost_unit !== undefined) preview.dataset.editOrigAccCost = String(result.accessory_cost_unit);
+            if (result.accessory_sell_unit !== undefined) preview.dataset.editOrigAccSell = String(result.accessory_sell_unit);
+          }
           clearFormMockupPreview(form);
           window.lucide?.createIcons();
           window.scrollTo(scrollPos);

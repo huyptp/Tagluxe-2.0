@@ -1,4 +1,5 @@
 """Customer Orders, Mockup Uploads, Weekly Supplier Cost Batches (1-8, 9-16, 17-24, 25-end) & Excel Export."""
+import json
 import os
 import uuid
 from datetime import date
@@ -17,32 +18,46 @@ from backend.admin.order_services import (
     ORDER_STATUSES,
     adjacent_batch_options,
     apply_manual_batch_rate,
+    autofill_missing_sell_prices,
     available_order_months,
     batch_date_range,
     batch_label,
     batch_summary_metrics,
     batch_week_tag,
     build_tier_calc_payload,
+    create_custom_lanyard_accessory,
     create_custom_supplier_category,
     default_batch_key,
+    delete_custom_lanyard_accessory,
     delete_custom_supplier_category,
     ensure_default_supplier_tiers,
     generate_order_id,
     get_custom_category_keys,
+    get_custom_category_sell_prices,
     get_grouped_supplier_tiers,
+    get_lanyard_accessory_catalog,
+    get_lanyard_product_types,
     get_product_type_colors,
     get_product_type_short,
     get_product_types,
     get_tier_categories,
+    get_web_sell_tiers_map,
     infer_product_type,
+    is_lanyard_product_type,
     latest_active_month_in_year,
     lookup_supplier_tier_price,
+    lookup_web_sell_unit_price,
     month_batches,
     monthly_supplier_dashboard_data,
+    order_accessory_labels,
     parse_batch_key,
     parse_year_month,
     product_type_label,
     recalculate_batch_costs,
+    recalculate_orders_using_accessories,
+    resolve_order_accessories,
+    update_custom_category_sell_price,
+    update_supplier_accessory_costs,
     yearly_archive_navigation,
 )
 from backend.admin.excel_export import generate_supplier_settlement_xlsx
@@ -206,6 +221,9 @@ def admin_supplier_batches():
     dashboard_data = monthly_supplier_dashboard_data(year, month)
     year_nav = yearly_archive_navigation(year, month)
     supplier_tiers_grouped = get_grouped_supplier_tiers()
+    lanyard_accessories = get_lanyard_accessory_catalog()
+    lanyard_types = get_lanyard_product_types()
+    custom_sell_prices = get_custom_category_sell_prices()
     tier_calc_payload = {
         'tiers': {
             cat: [
@@ -214,7 +232,11 @@ def admin_supplier_batches():
             ]
             for cat, rows in supplier_tiers_grouped.items()
         },
+        'web_sell_tiers': get_web_sell_tiers_map(),
+        'custom_sell_prices': custom_sell_prices,
         'tier_categories': list(tier_categories),
+        'lanyard_types': sorted(lanyard_types),
+        'accessories': lanyard_accessories,
         'colors': product_type_colors,
         'custom_matchers': [
             {
@@ -257,6 +279,10 @@ def admin_supplier_batches():
         product_type_label=product_type_label,
         tier_categories=tier_categories,
         custom_category_keys=custom_category_keys,
+        custom_sell_prices=custom_sell_prices,
+        lanyard_accessories=lanyard_accessories,
+        lanyard_types=lanyard_types,
+        order_accessory_labels=order_accessory_labels,
         order_statuses=ORDER_STATUSES,
         supplier_tiers=supplier_tiers_grouped,
         filters={'product_type': product_filter, 'paid': paid_filter, 'sell': sell_filter, 'q': search_q},
@@ -335,15 +361,40 @@ def admin_order_create():
     else:
         product_type = 'lanyard'
 
+    raw_accessories = request.form.getlist('accessories[]') or request.form.getlist('accessories')
+    acc_ids, acc_cost_u, acc_sell_u, acc_names = resolve_order_accessories(raw_accessories, product_type)
+
     quantity = _parse_int(request.form.get('quantity'), default=10, min_val=1, max_val=10_000_000)
-    sell_unit_price = _parse_int(request.form.get('sell_unit_price'), default=0, min_val=0)
+    raw_sell_unit = (request.form.get('sell_unit_price') or '').strip()
+    base_sell_unit = _parse_int(raw_sell_unit, default=0, min_val=0)
     raw_sell_total = (request.form.get('sell_total') or '').strip()
-    if raw_sell_total:
-        sell_total = _parse_int(raw_sell_total, default=quantity * sell_unit_price, min_val=0)
-        if sell_unit_price == 0 and quantity > 0 and sell_total > 0:
-            sell_unit_price = round(sell_total / quantity)
+    sell_excludes_acc = request.form.get('sell_price_excludes_acc') == '1'
+    allow_empty_sell = request.form.get('allow_empty_sell') == '1'
+
+    if raw_sell_unit != '':
+        if base_sell_unit > 0:
+            sell_unit_price = base_sell_unit + (acc_sell_u if sell_excludes_acc else 0)
+            if raw_sell_total:
+                sell_total = _parse_int(raw_sell_total, default=quantity * sell_unit_price, min_val=0)
+            else:
+                sell_total = quantity * sell_unit_price
+        else:
+            sell_unit_price = 0
+            sell_total = _parse_int(raw_sell_total, default=0, min_val=0) if raw_sell_total else 0
+    elif raw_sell_total != '':
+        sell_total = _parse_int(raw_sell_total, default=0, min_val=0)
+        sell_unit_price = round(sell_total / quantity) if quantity > 0 and sell_total > 0 else 0
+    elif not allow_empty_sell:
+        auto_web_base = lookup_web_sell_unit_price(product_type, quantity, product_spec)
+        if auto_web_base > 0:
+            sell_unit_price = auto_web_base + acc_sell_u
+            sell_total = quantity * sell_unit_price
+        else:
+            sell_unit_price = 0
+            sell_total = 0
     else:
-        sell_total = quantity * sell_unit_price
+        sell_unit_price = 0
+        sell_total = 0
 
     raw_cost_unit = (request.form.get('cost_unit_price') or '').strip()
     cost_extra = _parse_int(request.form.get('cost_extra'), default=0, min_val=0)
@@ -401,6 +452,9 @@ def admin_order_create():
             cost_extra=cost_extra,
             cost_total=cost_total,
             manual_cost_override=manual_cost,
+            accessories_json=json.dumps(acc_ids, ensure_ascii=False),
+            accessory_cost_unit=acc_cost_u,
+            accessory_sell_unit=acc_sell_u,
             vat_status=vat_status,
             order_status=order_status,
             supplier_paid=supplier_paid,
@@ -412,12 +466,13 @@ def admin_order_create():
         db.session.add(order)
         db.session.flush()
         recalculate_batch_costs(batch_key, include_manual=False)
+        acc_audit = f' + PK: {", ".join(acc_names)}' if acc_names else ''
         db.session.add(AuditLog(
             admin_user=session['admin_username'],
             action='create_order',
             target_type='order',
             target_id=order.id,
-            details=f'Tạo đơn {order.id} ({quantity} {product_type_label(product_type)}) · {batch_label(batch_key, short=True)}',
+            details=f'Tạo đơn {order.id} ({quantity} {product_type_label(product_type)}{acc_audit}) · {batch_label(batch_key, short=True)}',
             ip_address=request.remote_addr,
         ))
         db.session.commit()
@@ -430,6 +485,9 @@ def admin_order_create():
             'customer_phone': phone,
             'customer_name': name,
             'product_type': order.product_type,
+            'accessories': acc_ids,
+            'accessory_cost_unit': acc_cost_u,
+            'accessory_sell_unit': acc_sell_u,
             'sell_unit_price': int(order.sell_unit_price or 0),
             'sell_total': int(order.sell_total or 0),
             'cost_unit_price': int(order.cost_unit_price or 0),
@@ -440,14 +498,15 @@ def admin_order_create():
         if int(order.sell_total or 0) > 0:
             sign = '+' if order.profit >= 0 else ''
             profit_note = f' · Bán {int(order.sell_total):,} đ (Lãi {sign}{int(order.profit):,} đ)'
+        pk_note = f' + {len(acc_ids)} PK' if acc_ids else ''
         if int(order.cost_unit_price or 0) > 0:
             flash(
-                f'Đã ghi đơn #{order.id} ({ptype_short} · {quantity:,} SL · nhập {int(order.cost_unit_price):,} đ{profit_note}) vào {batch_label(batch_key, short=True)}.',
+                f'Đã ghi đơn #{order.id} ({ptype_short}{pk_note} · {quantity:,} SL · nhập {int(order.cost_unit_price):,} đ{profit_note}) vào {batch_label(batch_key, short=True)}.',
                 'success',
             )
         elif product_type not in tier_categories:
             flash(
-                f'Đã ghi đơn #{order.id} ({ptype_short} · {quantity:,} SL{profit_note}) vào {batch_label(batch_key, short=True)}. Nhóm này cần nhập đơn giá tay.',
+                f'Đã ghi đơn #{order.id} ({ptype_short}{pk_note} · {quantity:,} SL{profit_note}) vào {batch_label(batch_key, short=True)}. Nhóm này cần nhập đơn giá tay.',
                 'success',
             )
         else:
@@ -465,6 +524,8 @@ def admin_order_edit(order_id):
     order = db.get_or_404(CustomerOrder, order_id)
     product_types = get_product_types()
     tier_categories = get_tier_categories()
+    lanyard_accessories = get_lanyard_accessory_catalog()
+    lanyard_types = get_lanyard_product_types()
     parsed = parse_batch_key(order.batch_key)
     if parsed:
         y, m, _ = parsed
@@ -479,6 +540,13 @@ def admin_order_edit(order_id):
             abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
 
         old_batch = order.batch_key
+        old_qty = int(order.quantity or 0)
+        old_cost_unit = int(order.cost_unit_price or 0)
+        old_sell_unit = int(order.sell_unit_price or 0)
+        old_sell_total = int(order.sell_total or 0)
+        old_acc_cost = int(order.accessory_cost_unit or 0)
+        old_acc_sell = int(order.accessory_sell_unit or 0)
+
         raw_date = (request.form.get('order_date') or '').strip()
         try:
             order_dt = date.fromisoformat(raw_date) if raw_date else order.order_date
@@ -504,10 +572,27 @@ def admin_order_edit(order_id):
         if product_type not in product_types:
             product_type = order.product_type
 
+        acc_submitted = request.form.get('accessories_submitted') == '1' or ('accessories[]' in request.form)
+        if acc_submitted or not is_lanyard_product_type(product_type):
+            raw_accs = request.form.getlist('accessories[]') or request.form.getlist('accessories')
+            new_acc_ids, new_acc_cost, new_acc_sell, _acc_names = resolve_order_accessories(raw_accs, product_type)
+        else:
+            new_acc_ids = order.accessory_ids
+            new_acc_cost = old_acc_cost
+            new_acc_sell = old_acc_sell
+        delta_acc_cost = new_acc_cost - old_acc_cost
+        delta_acc_sell = new_acc_sell - old_acc_sell
+
         quantity = _parse_int(request.form.get('quantity'), default=order.quantity, min_val=1, max_val=10_000_000)
         sell_unit_price = _parse_int(request.form.get('sell_unit_price'), default=0, min_val=0)
         raw_sell_total = (request.form.get('sell_total') or '').strip()
-        if raw_sell_total:
+        if delta_acc_sell != 0 and sell_unit_price == old_sell_unit and old_sell_unit > 0:
+            sell_unit_price = max(0, old_sell_unit + delta_acc_sell)
+            if not raw_sell_total or _parse_int(raw_sell_total, default=0) == old_sell_total:
+                sell_total = max(0, (old_sell_total + quantity * delta_acc_sell) if quantity == old_qty else quantity * sell_unit_price)
+            else:
+                sell_total = _parse_int(raw_sell_total, default=quantity * sell_unit_price, min_val=0)
+        elif raw_sell_total:
             sell_total = _parse_int(raw_sell_total, default=quantity * sell_unit_price, min_val=0)
             if sell_unit_price == 0 and quantity > 0 and sell_total > 0:
                 sell_unit_price = round(sell_total / quantity)
@@ -519,16 +604,19 @@ def admin_order_edit(order_id):
         if cost_mode == 'auto':
             order.manual_cost_override = False
             if product_type not in tier_categories:
-                order.cost_unit_price = 0
+                order.cost_unit_price = new_acc_cost
         else:
             raw_cost = (request.form.get('cost_unit_price') or '').strip()
             if raw_cost:
-                order.cost_unit_price = _parse_int(raw_cost, default=order.cost_unit_price, min_val=0)
+                parsed_cost = _parse_int(raw_cost, default=old_cost_unit, min_val=0)
+                if delta_acc_cost != 0 and parsed_cost == old_cost_unit:
+                    parsed_cost = max(0, old_cost_unit + delta_acc_cost)
+                order.cost_unit_price = parsed_cost
                 order.manual_cost_override = True
             else:
                 order.manual_cost_override = False
                 if product_type not in tier_categories:
-                    order.cost_unit_price = 0
+                    order.cost_unit_price = new_acc_cost
 
         order_status = (request.form.get('order_status') or order.order_status).strip()
         if order_status not in ORDER_STATUSES:
@@ -550,6 +638,9 @@ def admin_order_edit(order_id):
             order.sell_unit_price = sell_unit_price
             order.sell_total = sell_total
             order.cost_extra = cost_extra
+            order.accessories_json = json.dumps(new_acc_ids, ensure_ascii=False)
+            order.accessory_cost_unit = new_acc_cost
+            order.accessory_sell_unit = new_acc_sell
             order.vat_status = (request.form.get('vat_status') or '').strip()[:60]
             order.cost_total = quantity * int(order.cost_unit_price or 0) + cost_extra
             order.order_status = order_status
@@ -581,6 +672,9 @@ def admin_order_edit(order_id):
                 'batch_key': new_batch,
                 'batch_label': batch_label(new_batch),
                 'product_type': order.product_type,
+                'accessories': new_acc_ids,
+                'accessory_cost_unit': new_acc_cost,
+                'accessory_sell_unit': new_acc_sell,
                 'sell_unit_price': int(order.sell_unit_price or 0),
                 'sell_total': int(order.sell_total or 0),
                 'cost_unit_price': int(order.cost_unit_price or 0),
@@ -600,6 +694,9 @@ def admin_order_edit(order_id):
         order=order,
         product_types=product_types,
         product_type_label=product_type_label,
+        lanyard_accessories=lanyard_accessories,
+        lanyard_types=lanyard_types,
+        order_accessory_labels=order_accessory_labels,
         order_statuses=ORDER_STATUSES,
         batch_options=batch_options,
         batch_label=batch_label,
@@ -624,6 +721,8 @@ def admin_order_quick_update(order_id):
     old_cost_unit = int(order.cost_unit_price or 0)
     old_sell_unit = int(order.sell_unit_price or 0)
     old_sell_total = int(order.sell_total or 0)
+    old_acc_cost = int(order.accessory_cost_unit or 0)
+    old_acc_sell = int(order.accessory_sell_unit or 0)
 
     try:
         if 'product_spec' in request.form:
@@ -639,7 +738,22 @@ def admin_order_quick_update(order_id):
             if new_qty != old_qty:
                 order.quantity = new_qty
 
-        # Per-customer selling price -> automatically recalculate order revenue (sell_total)
+        # Resolve lanyard accessories when submitted OR when switching away from a lanyard product type
+        acc_submitted = request.form.get('accessories_submitted') == '1' or ('accessories[]' in request.form)
+        if acc_submitted or not is_lanyard_product_type(order.product_type):
+            raw_accs = request.form.getlist('accessories[]') or request.form.getlist('accessories')
+            new_acc_ids, new_acc_cost, new_acc_sell, _acc_names = resolve_order_accessories(raw_accs, order.product_type)
+        else:
+            new_acc_ids = order.accessory_ids
+            new_acc_cost = old_acc_cost
+            new_acc_sell = old_acc_sell
+        delta_acc_cost = new_acc_cost - old_acc_cost
+        delta_acc_sell = new_acc_sell - old_acc_sell
+        order.accessories_json = json.dumps(new_acc_ids, ensure_ascii=False)
+        order.accessory_cost_unit = new_acc_cost
+        order.accessory_sell_unit = new_acc_sell
+
+        # Per-customer selling price -> automatically recalculate order revenue (sell_total) + accessory web delta
         sell_changed = False
         if 'sell_unit_price' in request.form:
             raw_su = request.form.get('sell_unit_price', '').strip()
@@ -655,12 +769,24 @@ def admin_order_quick_update(order_id):
                     order.sell_unit_price = new_su
                     order.sell_total = int(order.quantity or 0) * new_su
                     sell_changed = True
+                elif delta_acc_sell != 0 and old_sell_unit > 0:
+                    order.sell_unit_price = max(0, old_sell_unit + delta_acc_sell)
+                    if int(order.quantity or 0) == old_qty and old_sell_total != old_qty * old_sell_unit:
+                        order.sell_total = max(0, old_sell_total + int(order.quantity or 0) * delta_acc_sell)
+                    else:
+                        order.sell_total = int(order.quantity or 0) * order.sell_unit_price
+                    sell_changed = True
                 elif int(order.quantity or 0) != old_qty and (old_sell_total == old_qty * old_sell_unit or old_sell_total == 0):
                     order.sell_total = int(order.quantity or 0) * new_su
                     sell_changed = True
-        elif int(order.quantity or 0) != old_qty and old_sell_unit > 0 and old_sell_total == old_qty * old_sell_unit:
-            order.sell_total = int(order.quantity or 0) * old_sell_unit
-            sell_changed = True
+        else:
+            if delta_acc_sell != 0 and old_sell_unit > 0:
+                order.sell_unit_price = max(0, old_sell_unit + delta_acc_sell)
+                order.sell_total = max(0, old_sell_total + int(order.quantity or 0) * delta_acc_sell)
+                sell_changed = True
+            elif int(order.quantity or 0) != old_qty and old_sell_unit > 0 and old_sell_total == old_qty * old_sell_unit:
+                order.sell_total = int(order.quantity or 0) * old_sell_unit
+                sell_changed = True
 
         if 'sell_total' in request.form:
             raw_st = request.form.get('sell_total', '').strip()
@@ -693,6 +819,8 @@ def admin_order_quick_update(order_id):
                     order.cost_unit_price = new_cu
                     order.manual_cost_override = True
                     price_manually_changed = True
+                elif delta_acc_cost != 0 and order.manual_cost_override:
+                    order.cost_unit_price = max(0, old_cost_unit + delta_acc_cost)
 
         if 'vat_status' in request.form:
             order.vat_status = (request.form.get('vat_status') or '').strip()[:60]
@@ -719,7 +847,7 @@ def admin_order_quick_update(order_id):
             and not price_manually_changed
             and order.product_type not in tier_categories
         ):
-            order.cost_unit_price = 0
+            order.cost_unit_price = new_acc_cost
 
         order.cost_total = int(order.quantity or 0) * int(order.cost_unit_price or 0) + int(order.cost_extra or 0)
         order.updated_at = vietnam_now()
@@ -742,6 +870,9 @@ def admin_order_quick_update(order_id):
             'order_id': order.id,
             'batch_key': order.batch_key,
             'product_type': order.product_type,
+            'accessories': new_acc_ids,
+            'accessory_cost_unit': new_acc_cost,
+            'accessory_sell_unit': new_acc_sell,
             'sell_unit_price': int(order.sell_unit_price or 0),
             'sell_total': int(order.sell_total or 0),
             'cost_unit_price': int(order.cost_unit_price or 0),
@@ -758,8 +889,8 @@ def admin_order_quick_update(order_id):
             flash(f'Đã đổi đơn #{order.id} sang {ptype_short}{profit_note}. Nhóm này cần nhập đơn giá tay.', 'success')
         elif order.product_type != old_ptype:
             flash(f'Đã đổi đơn #{order.id} sang {ptype_short} ({int(order.cost_unit_price):,} đ/cái{profit_note}) và tính lại giá cụm.', 'success')
-        elif sell_changed and int(order.sell_total or 0) > 0:
-            flash(f'Đã lưu đơn #{order.id}{profit_note}.', 'success')
+        elif sell_changed or delta_acc_cost != 0 or delta_acc_sell != 0:
+            flash(f'Đã lưu đơn #{order.id} (nhập {int(order.cost_unit_price):,} đ/cái{profit_note}).', 'success')
         else:
             flash(f'Đã cập nhật đơn #{order.id}.', 'success')
     except SQLAlchemyError:
@@ -823,6 +954,53 @@ def admin_batch_recalculate():
     except SQLAlchemyError:
         db.session.rollback()
         flash('Chưa tính lại được giá nhập. Vui lòng thử lại.', 'error')
+    return redirect(return_to)
+
+
+@admin_bp.route('/supplier-batches/autofill-sell-prices', methods=['POST'])
+@login_required
+def admin_batch_autofill_sell_prices():
+    if not validate_csrf():
+        abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
+
+    return_to = _safe_admin_return(url_for('admin.admin_supplier_batches'))
+    batch_key = (request.form.get('batch_key') or '').strip()
+    ym = (request.form.get('month') or '').strip()
+
+    try:
+        if batch_key == 'all' or not batch_key:
+            y, m = parse_year_month(ym)
+            q = CustomerOrder.query.filter(
+                CustomerOrder.batch_key.like(f'{y:04d}-{m:02d}-C%'),
+                CustomerOrder.order_status != 'Đã hủy',
+            )
+            label = f'tháng {m:02d}/{y}'
+        elif parse_batch_key(batch_key):
+            q = CustomerOrder.query.filter_by(batch_key=batch_key).filter(
+                CustomerOrder.order_status != 'Đã hủy'
+            )
+            label = batch_label(batch_key, short=True)
+        else:
+            flash('Cụm tính giá không hợp lệ.', 'error')
+            return redirect(return_to)
+
+        orders = q.all()
+        updated = autofill_missing_sell_prices(orders)
+        record_audit(
+            'autofill_sell_prices',
+            'supplier_batch',
+            batch_key or ym,
+            f'Tự điền giá bán web cho {updated} đơn trống trong {label}',
+        )
+        db.session.commit()
+        g.admin_saved = {'updated_orders': updated}
+        if updated > 0:
+            flash(f'Đã tự điền giá bán theo bảng giá web (+ phụ kiện) cho {updated} đơn còn trống trong {label}.', 'success')
+        else:
+            flash(f'Không có đơn trống nào khớp bảng giá web trong {label} (các đơn đã có giá bán được giữ nguyên).', 'success')
+    except SQLAlchemyError:
+        db.session.rollback()
+        flash('Chưa tự điền được giá bán. Vui lòng thử lại.', 'error')
     return redirect(return_to)
 
 
@@ -935,6 +1113,10 @@ def admin_supplier_tiers_update():
         SupplierCostTier.query.filter_by(category=category).delete(synchronize_session=False)
         for qmin, qmax, uprice in rows:
             db.session.add(SupplierCostTier(category=category, min_qty=qmin, max_qty=qmax, unit_price=uprice))
+        if 'custom_sell_price' in request.form and category in get_custom_category_keys():
+            update_custom_category_sell_price(
+                category, _parse_int(request.form.get('custom_sell_price'), default=0, min_val=0)
+            )
         db.session.flush()
 
         affected_batches = [
@@ -995,6 +1177,7 @@ def admin_supplier_type_add():
     name = (request.form.get('name') or '').strip()
     short_label = (request.form.get('short_label') or '').strip()
     default_price = _parse_int(request.form.get('default_price'), default=0, min_val=0)
+    default_sell_price = _parse_int(request.form.get('default_sell_price'), default=0, min_val=0)
     color = (request.form.get('color') or '').strip()
 
     try:
@@ -1003,12 +1186,13 @@ def admin_supplier_type_add():
             short_label=short_label,
             default_price=default_price,
             color=color,
+            default_sell_price=default_sell_price,
         )
         record_audit(
             'add_supplier_product_type',
             'setting',
             f'supplier_type:{entry["key"]}',
-            f'Thêm loại sản phẩm xưởng "{entry["label"]}" ({entry["short"]}) · giá mặc định {default_price:,} đ',
+            f'Thêm loại sản phẩm xưởng "{entry["label"]}" ({entry["short"]}) · nhập {default_price:,} đ · bán {default_sell_price:,} đ',
         )
         db.session.commit()
         g.admin_saved = {
@@ -1017,10 +1201,12 @@ def admin_supplier_type_add():
             'short': entry['short'],
             'color': entry['color'],
             'default_price': default_price,
+            'default_sell_price': default_sell_price,
         }
         if default_price > 0:
+            sell_txt = f' · bán mặc định {default_sell_price:,} đ' if default_sell_price > 0 else ''
             flash(
-                f'Đã thêm "{entry["label"]}" ({default_price:,} đ/cái) vào bảng giá xưởng và đồng bộ vào nút phân loại khi nhập đơn.',
+                f'Đã thêm "{entry["label"]}" (nhập {default_price:,} đ{sell_txt}) vào bảng giá xưởng và đồng bộ vào nút phân loại khi nhập đơn.',
                 'success',
             )
         else:
@@ -1074,6 +1260,108 @@ def admin_supplier_type_delete():
     except SQLAlchemyError:
         db.session.rollback()
         flash('Không thể xóa loại sản phẩm này. Vui lòng thử lại.', 'error')
+    return redirect(return_to)
+
+
+@admin_bp.route('/supplier-accessories/update', methods=['POST'])
+@login_required
+def admin_supplier_accessories_update():
+    if not validate_csrf():
+        abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
+
+    return_to = _safe_admin_return(url_for('admin.admin_supplier_batches'))
+    cost_map = {}
+    custom_web_map = {}
+    for key, val in request.form.items():
+        if key.startswith('acc_cost_'):
+            aid = key[len('acc_cost_'):].strip()
+            if aid:
+                cost_map[aid] = _parse_int(val, default=0, min_val=0)
+        elif key.startswith('acc_web_'):
+            aid = key[len('acc_web_'):].strip()
+            if aid:
+                custom_web_map[aid] = _parse_int(val, default=0, min_val=0)
+
+    try:
+        cnt = update_supplier_accessory_costs(cost_map, custom_web_map)
+        recalced = recalculate_orders_using_accessories()
+        record_audit(
+            'update_supplier_accessories',
+            'setting',
+            'supplier_accessory_costs',
+            f'Cập nhật giá phụ kiện xưởng ({cnt} mục) · tự tính lại {recalced} đơn có phụ kiện',
+        )
+        db.session.commit()
+        g.admin_saved = {'updated_accessories': cnt, 'updated_orders': recalced}
+        flash(
+            f'Đã lưu bảng giá phụ kiện xưởng ({cnt} mục) và tự tính lại {recalced} đơn dây có phụ kiện.',
+            'success',
+        )
+    except SQLAlchemyError:
+        db.session.rollback()
+        flash('Không thể lưu giá phụ kiện xưởng. Vui lòng thử lại.', 'error')
+    return redirect(return_to)
+
+
+@admin_bp.route('/supplier-accessories/add', methods=['POST'])
+@login_required
+def admin_supplier_accessory_add():
+    if not validate_csrf():
+        abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
+
+    return_to = _safe_admin_return(url_for('admin.admin_supplier_batches'))
+    name = (request.form.get('name') or '').strip()
+    supplier_price = _parse_int(request.form.get('supplier_price'), default=0, min_val=0)
+    web_price = _parse_int(request.form.get('web_price'), default=0, min_val=0)
+
+    try:
+        entry = create_custom_lanyard_accessory(name=name, supplier_price=supplier_price, web_price=web_price)
+        record_audit(
+            'add_supplier_accessory',
+            'setting',
+            f'supplier_accessory:{entry["id"]}',
+            f'Thêm phụ kiện dây "{entry["name"]}" (Xưởng {supplier_price:,} đ · Web {web_price:,} đ)',
+        )
+        db.session.commit()
+        g.admin_saved = {'accessory_id': entry['id'], 'name': entry['name'], 'supplier_price': supplier_price, 'web_price': web_price}
+        flash(
+            f'Đã thêm phụ kiện "{entry["name"]}" (Xưởng +{supplier_price:,} đ · Web +{web_price:,} đ) vào bảng chọn khi nhập dây.',
+            'success',
+        )
+    except ValueError as exc:
+        db.session.rollback()
+        flash(str(exc), 'error')
+    except SQLAlchemyError:
+        db.session.rollback()
+        flash('Không thể thêm phụ kiện mới. Vui lòng thử lại.', 'error')
+    return redirect(return_to)
+
+
+@admin_bp.route('/supplier-accessories/delete', methods=['POST'])
+@login_required
+def admin_supplier_accessory_delete():
+    if not validate_csrf():
+        abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
+
+    return_to = _safe_admin_return(url_for('admin.admin_supplier_batches'))
+    acc_id = (request.form.get('accessory_id') or '').strip()
+    try:
+        removed = delete_custom_lanyard_accessory(acc_id)
+        record_audit(
+            'delete_supplier_accessory',
+            'setting',
+            f'supplier_accessory:{acc_id}',
+            f'Xóa phụ kiện dây tùy chỉnh "{removed["name"]}"',
+        )
+        db.session.commit()
+        g.admin_saved = {'deleted_accessory': acc_id}
+        flash(f'Đã xóa phụ kiện "{removed["name"]}" khỏi danh sách chọn mới.', 'success')
+    except ValueError as exc:
+        db.session.rollback()
+        flash(str(exc), 'error')
+    except SQLAlchemyError:
+        db.session.rollback()
+        flash('Không thể xóa phụ kiện này.', 'error')
     return redirect(return_to)
 
 

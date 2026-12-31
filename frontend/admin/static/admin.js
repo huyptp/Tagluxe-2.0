@@ -98,18 +98,46 @@ document.addEventListener('DOMContentLoaded',()=>{
  lbClose?.addEventListener('click', closeLightbox);
  document.addEventListener('keydown', e => { if (e.key === 'Escape' && lb && !lb.hidden) closeLightbox(); });
 
- // Live order selling total & gross profit calculator (qty × sell_unit -> sell_total & live profit preview)
+ // Live order selling total, web auto-fill & gross profit calculator
  document.querySelectorAll('[data-order-calc-form]').forEach(form => {
    const qty = form.querySelector('[data-calc-qty]');
    const unit = form.querySelector('[data-calc-sell-unit]');
    const total = form.querySelector('[data-calc-sell-total]');
    if (!qty || !unit || !total) return;
 
+   const isAutoSellForm = form.dataset.autoSellForm === '1';
    const previewEl = form.querySelector('[data-order-profit-preview]');
    const fmtInt = n => Math.round(Number(n || 0)).toLocaleString('en-US');
+   const stripVi = text => String(text || '').replace(/đ/g, 'd').replace(/Đ/g, 'D').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
    const readTierJson = () => {
      const el = document.getElementById('orderTierCalcData') || document.getElementById('supplierTierData');
      try { return el ? JSON.parse(el.textContent) : null; } catch { return null; }
+   };
+   const isLanyardType = (td, ptype) => {
+     if (!ptype) return false;
+     if (Array.isArray(td?.lanyard_types)) return td.lanyard_types.includes(ptype);
+     return ptype === 'lanyard' || ptype === 'lanyard_plain' || ptype.startsWith('lanyard');
+   };
+   const getAccState = td => {
+     const ptypeEl = form.elements.namedItem('product_type');
+     const ptype = ptypeEl?.value || 'lanyard';
+     const isLanyard = isLanyardType(td, ptype);
+     const accSection = form.querySelector('[data-form-acc-section]');
+     if (accSection) {
+       accSection.hidden = !isLanyard;
+       if (!isLanyard) {
+         accSection.querySelectorAll('input[name="accessories[]"]:checked').forEach(cb => { cb.checked = false; });
+       }
+     }
+     let costUnit = 0, sellUnit = 0, count = 0;
+     if (isLanyard) {
+       form.querySelectorAll('input[name="accessories[]"]:checked').forEach(cb => {
+         count += 1;
+         costUnit += Math.max(0, parseInt(cb.dataset.accCost || '0', 10) || 0);
+         sellUnit += Math.max(0, parseInt(cb.dataset.accSell || '0', 10) || 0);
+       });
+     }
+     return {isLanyard, costUnit, sellUnit, count};
    };
    const batchKeyFromDate = iso => {
      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '').trim());
@@ -117,17 +145,114 @@ document.addEventListener('DOMContentLoaded',()=>{
      const d = parseInt(m[3], 10);
      return `${m[1]}-${m[2]}-C${d <= 8 ? 1 : (d <= 16 ? 2 : (d <= 24 ? 3 : 4))}`;
    };
-   const lookupTier = (td, ptype, totalQty) => {
-     const list = td?.tiers?.[ptype];
-     if (!Array.isArray(list) || !list.length || totalQty <= 0) return 0;
-     for (const t of list) if (totalQty >= t.min_qty && totalQty <= t.max_qty) return Number(t.unit_price) || 0;
-     if (totalQty < list[0].min_qty) return Number(list[0].unit_price) || 0;
+   const lookupTierList = (list, q) => {
+     if (!Array.isArray(list) || !list.length || q <= 0) return 0;
+     for (const t of list) if (q >= t.min_qty && q <= t.max_qty) return Number(t.unit_price) || 0;
+     if (q < list[0].min_qty) return Number(list[0].unit_price) || 0;
      let matched = list[0];
-     for (const t of list) { if (t.min_qty <= totalQty) matched = t; else break; }
+     for (const t of list) { if (t.min_qty <= q) matched = t; else break; }
      return Number(matched.unit_price) || 0;
    };
+   const lookupTier = (td, ptype, totalQty) => lookupTierList(td?.tiers?.[ptype], totalQty);
+   const lookupWebSellUnitPrice = (td, ptype, qVal, spec) => {
+     const q = Math.max(1, parseInt(qVal || '0', 10) || 0);
+     const key = String(ptype || '').trim();
+     if (!td || !key) return 0;
+     const webTiers = td.web_sell_tiers || {};
+     const customSell = td.custom_sell_prices || {};
+     const specNorm = stripVi(String(spec || '').toLowerCase());
+
+     if (key === 'lanyard') {
+       const base = lookupTierList(webTiers.lanyard, q);
+       if (base <= 0) return 0;
+       let widthAdj = 0;
+       if (/(?:^|\D)(?:1[.,]5\s*cm|15\s*mm)(?:\b|$)/.test(specNorm)) widthAdj = -1000;
+       else if (/(?:^|\D)(?:2[.,]5\s*cm|25\s*mm)(?:\b|$)/.test(specNorm)) widthAdj = 2500;
+       return Math.max(0, base + widthAdj);
+     }
+     if (key === 'pvc') {
+       if (/9\s*[x×*]\s*12/.test(specNorm) && Array.isArray(webTiers.pvc_9x12) && webTiers.pvc_9x12.length) {
+         return lookupTierList(webTiers.pvc_9x12, q);
+       }
+       if (/7\s*[x×*]\s*11/.test(specNorm) && Array.isArray(webTiers.pvc_7x11) && webTiers.pvc_7x11.length) {
+         return lookupTierList(webTiers.pvc_7x11, q);
+       }
+       return lookupTierList(webTiers.pvc || webTiers['pvc_5.4x8.6'], q);
+     }
+     if (key === 'holder') {
+       if (specNorm.includes('silicon') && Array.isArray(webTiers.holder_silicone) && webTiers.holder_silicone.length) {
+         return lookupTierList(webTiers.holder_silicone, q);
+       }
+       if (['tron', 'khong in', 'ko in'].some(k => specNorm.includes(k)) && Array.isArray(webTiers.holder_plain) && webTiers.holder_plain.length) {
+         return lookupTierList(webTiers.holder_plain, q);
+       }
+       return lookupTierList(webTiers.holder, q);
+     }
+     if (key === 'holder_plain') {
+       if (Number(customSell[key] || 0) > 0) return Number(customSell[key]);
+       if (specNorm.includes('silicon') && Array.isArray(webTiers.holder_silicone) && webTiers.holder_silicone.length) {
+         return lookupTierList(webTiers.holder_silicone, q);
+       }
+       return lookupTierList(webTiers.holder_plain, q);
+     }
+     if (Number(customSell[key] || 0) > 0) return Number(customSell[key]);
+     if (Array.isArray(webTiers[key]) && webTiers[key].length) return lookupTierList(webTiers[key], q);
+
+     const customItem = (td.custom_matchers || []).find(m => m.key === key);
+     const lblNorm = stripVi(String(customItem?.label || '').toLowerCase());
+     if (lblNorm.includes('silicon') && Array.isArray(webTiers.holder_silicone) && webTiers.holder_silicone.length) {
+       return lookupTierList(webTiers.holder_silicone, q);
+     }
+     if (/9\s*[x×*]\s*12/.test(lblNorm) && Array.isArray(webTiers.pvc_9x12) && webTiers.pvc_9x12.length) {
+       return lookupTierList(webTiers.pvc_9x12, q);
+     }
+     if (/7\s*[x×*]\s*11/.test(lblNorm) && Array.isArray(webTiers.pvc_7x11) && webTiers.pvc_7x11.length) {
+       return lookupTierList(webTiers.pvc_7x11, q);
+     }
+     return 0;
+   };
+
+   const applyAutoSellPrice = (td, acc, {forceReset = false} = {}) => {
+     if (!isAutoSellForm) return;
+     const allowEmptyEl = form.elements.namedItem('allow_empty_sell');
+     if (forceReset) {
+       unit.dataset.autoSell = '1';
+       if (allowEmptyEl) allowEmptyEl.value = '0';
+     }
+     const ptypeEl = form.elements.namedItem('product_type');
+     const specEl = form.elements.namedItem('product_spec');
+     const ptype = ptypeEl?.value || 'lanyard';
+     const q = Math.max(0, parseInt(qty.value || '0', 10) || 0);
+     const webBase = lookupWebSellUnitPrice(td, ptype, q || 1, specEl?.value || '');
+     const accSell = acc?.sellUnit || 0;
+     const lastAcc = parseInt(unit.dataset.lastAccSell || '0', 10) || 0;
+
+     if (unit.dataset.autoSell !== '0') {
+       if (webBase > 0) {
+         const finalU = webBase + accSell;
+         unit.value = String(finalU);
+         total.value = q > 0 ? String(q * finalU) : '';
+         unit.classList.add('is-auto-filled');
+         if (allowEmptyEl) allowEmptyEl.value = '0';
+       } else {
+         unit.value = '';
+         total.value = '';
+         unit.classList.remove('is-auto-filled');
+       }
+     } else if (accSell !== lastAcc && String(unit.value || '').trim() !== '') {
+       const cur = Math.max(0, parseInt(unit.value, 10) || 0);
+       const newU = Math.max(0, cur + (accSell - lastAcc));
+       unit.value = String(newU);
+       total.value = q > 0 ? String(q * newU) : '';
+     }
+     unit.dataset.lastAccSell = String(accSell);
+   };
+
+   const isCreateExcludesAcc = () => form.elements.namedItem('sell_price_excludes_acc')?.value === '1';
 
    const renderProfitPreview = () => {
+     const td = readTierJson();
+     const acc = getAccState(td);
      if (!previewEl) return;
      const q = Math.max(0, parseInt(qty.value || '0', 10) || 0);
      const extraEl = form.elements.namedItem('cost_extra');
@@ -140,13 +265,25 @@ document.addEventListener('DOMContentLoaded',()=>{
      const extra = Math.max(0, parseInt(extraEl?.value || '0', 10) || 0);
      const rawCost = String(costUnitEl?.value || '').trim();
      const isAutoMode = costModeEl ? costModeEl.value === 'auto' : rawCost === '';
+     const origCostUnit = parseInt(previewEl.dataset.editOrigCostUnit || '0', 10) || 0;
+     const origAccCost = parseInt(previewEl.dataset.editOrigAccCost || '0', 10) || 0;
+     const origSellUnit = parseInt(previewEl.dataset.editOrigSellUnit || '0', 10) || 0;
+     const origAccSell = parseInt(previewEl.dataset.editOrigAccSell || '0', 10) || 0;
+     const deltaAccCost = acc.costUnit - origAccCost;
+     const deltaAccSell = acc.sellUnit - origAccSell;
+
      let estUnitCost = 0;
      let costLabel = 'Giá vốn (nhập + phí)';
 
      if (!isAutoMode && rawCost !== '') {
-       estUnitCost = Math.max(0, parseInt(rawCost, 10) || 0);
+       const parsedCost = Math.max(0, parseInt(rawCost, 10) || 0);
+       if (!isCreateExcludesAcc() && previewEl.dataset.editOrigCostUnit !== undefined && parsedCost === origCostUnit && deltaAccCost !== 0) {
+         estUnitCost = Math.max(0, origCostUnit + deltaAccCost);
+         costLabel = `Giá vốn (+PK: ~${fmtInt(estUnitCost)} đ/cái)`;
+       } else {
+         estUnitCost = parsedCost;
+       }
      } else {
-       const td = readTierJson();
        const ptype = ptypeEl?.value || 'lanyard';
        const rawBatch = String(batchEl?.value || '').trim();
        const bkey = (rawBatch && rawBatch !== 'auto') ? rawBatch : batchKeyFromDate(dateEl?.value || '');
@@ -157,14 +294,31 @@ document.addEventListener('DOMContentLoaded',()=>{
        const projectedQty = (origQty > 0 && bkey === origBatch && ptype === origPtype)
          ? Math.max(0, baseQty - origQty) + q
          : baseQty + q;
-       estUnitCost = lookupTier(td, ptype, projectedQty);
-       if (estUnitCost > 0) costLabel = `Giá vốn tự tính (~${fmtInt(estUnitCost)} đ/cái)`;
+       const baseTier = lookupTier(td, ptype, projectedQty);
+       estUnitCost = baseTier > 0 ? (baseTier + acc.costUnit) : acc.costUnit;
+       if (estUnitCost > 0) {
+         costLabel = acc.costUnit > 0
+           ? `Giá vốn tự tính (~${fmtInt(baseTier)} + ${fmtInt(acc.costUnit)} PK = ${fmtInt(estUnitCost)} đ/cái)`
+           : `Giá vốn tự tính (~${fmtInt(estUnitCost)} đ/cái)`;
+       }
      }
 
      const estCostTotal = q * estUnitCost + extra;
      const rawTotal = String(total.value || '').trim();
      const sellUnit = Math.max(0, parseInt(unit.value || '0', 10) || 0);
-     const sellTotal = rawTotal !== '' ? Math.max(0, parseInt(rawTotal, 10) || 0) : (q * sellUnit);
+     let sellTotal = 0;
+     if (rawTotal !== '') {
+       sellTotal = Math.max(0, parseInt(rawTotal, 10) || 0);
+     } else if (sellUnit > 0) {
+       const effSellUnit = isCreateExcludesAcc()
+         ? (sellUnit + acc.sellUnit)
+         : ((sellUnit === origSellUnit && origSellUnit > 0) ? Math.max(0, sellUnit + deltaAccSell) : sellUnit);
+       sellTotal = q * effSellUnit;
+     }
+
+     const pkChip = (acc.costUnit > 0 || acc.sellUnit > 0)
+       ? `<span>PK (${acc.count}): <strong>X +${fmtInt(acc.costUnit)} · W +${fmtInt(acc.sellUnit)} đ/cái</strong></span>`
+       : '';
 
      if (sellTotal > 0) {
        const profit = sellTotal - estCostTotal;
@@ -172,41 +326,153 @@ document.addEventListener('DOMContentLoaded',()=>{
        const tone = profit < 0 ? 'is-neg' : (margin < 25 ? 'is-warn' : 'is-pos');
        const sign = profit >= 0 ? '+' : '';
        previewEl.className = `order-profit-preview-bar ${tone}`;
-       previewEl.innerHTML = `<span>Doanh thu: <strong>${fmtInt(sellTotal)} đ</strong></span>`
+       previewEl.innerHTML = `${pkChip}<span>Doanh thu: <strong>${fmtInt(sellTotal)} đ</strong></span>`
          + `<span>${costLabel}: <strong>${fmtInt(estCostTotal)} đ</strong></span>`
          + `<span class="opp-profit">Lãi gộp dự kiến: <strong>${sign}${fmtInt(profit)} đ (${margin}%)</strong></span>`;
      } else {
        previewEl.className = 'order-profit-preview-bar is-empty';
-       previewEl.innerHTML = `<span>${costLabel}: <strong>${fmtInt(estCostTotal)} đ</strong></span>`
+       previewEl.innerHTML = `${pkChip}<span>${costLabel}: <strong>${fmtInt(estCostTotal)} đ</strong></span>`
          + `<span class="muted">Nhập <strong>Đơn giá bán</strong> hoặc <strong>Tổng doanh thu</strong> của khách để tự tính Lãi gộp</span>`;
      }
    };
 
    const syncTotal = () => {
+     const td = readTierJson();
+     const acc = getAccState(td);
      const q = parseInt(qty.value, 10) || 0;
      const rawU = String(unit.value || '').trim();
      const u = parseInt(rawU, 10) || 0;
-     if (rawU === '') total.value = '';
-     else if (q > 0 && u > 0) total.value = String(q * u);
+     if (rawU === '') {
+       total.value = '';
+     } else if (u === 0) {
+       total.value = '0';
+     } else if (q > 0 && u > 0) {
+       if (isCreateExcludesAcc()) {
+         total.value = String(q * (u + acc.sellUnit));
+       } else {
+         const origSellUnit = parseInt(previewEl?.dataset.editOrigSellUnit || '0', 10) || 0;
+         const origAccSell = parseInt(previewEl?.dataset.editOrigAccSell || '0', 10) || 0;
+         const deltaAccSell = acc.sellUnit - origAccSell;
+         const effU = (u === origSellUnit && origSellUnit > 0) ? Math.max(0, u + deltaAccSell) : u;
+         total.value = String(q * effU);
+       }
+     }
      renderProfitPreview();
      form.dispatchEvent(new CustomEvent('order-calc:sync', {bubbles: true}));
    };
-   qty.addEventListener('input', syncTotal);
-   unit.addEventListener('input', syncTotal);
+
+   const markFormSellManual = () => {
+     if (!isAutoSellForm) return;
+     unit.dataset.autoSell = '0';
+     unit.classList.remove('is-auto-filled');
+     const allowEmptyEl = form.elements.namedItem('allow_empty_sell');
+     if (allowEmptyEl) {
+       allowEmptyEl.value = (String(unit.value || '').trim() === '' && String(total.value || '').trim() === '') ? '1' : '0';
+     }
+   };
+
+   qty.addEventListener('input', () => {
+     if (isAutoSellForm && unit.dataset.autoSell !== '0') {
+       const td = readTierJson();
+       applyAutoSellPrice(td, getAccState(td));
+       renderProfitPreview();
+       form.dispatchEvent(new CustomEvent('order-calc:sync', {bubbles: true}));
+       return;
+     }
+     syncTotal();
+   });
+   unit.addEventListener('input', () => {
+     if (isAutoSellForm) {
+       unit.dataset.autoSell = '0';
+       unit.classList.remove('is-auto-filled');
+       const allowEmptyEl = form.elements.namedItem('allow_empty_sell');
+       if (allowEmptyEl) allowEmptyEl.value = String(unit.value || '').trim() === '' ? '1' : '0';
+     }
+     syncTotal();
+   });
+   unit.addEventListener('change', () => {
+     if (isAutoSellForm) {
+       unit.dataset.autoSell = '0';
+       unit.classList.remove('is-auto-filled');
+       const allowEmptyEl = form.elements.namedItem('allow_empty_sell');
+       if (allowEmptyEl) allowEmptyEl.value = String(unit.value || '').trim() === '' ? '1' : '0';
+     }
+     syncTotal();
+   });
    total.addEventListener('input', () => {
+     markFormSellManual();
+     renderProfitPreview();
+     form.dispatchEvent(new CustomEvent('order-calc:sync', {bubbles: true}));
+   });
+   total.addEventListener('change', () => {
+     markFormSellManual();
+     renderProfitPreview();
+     form.dispatchEvent(new CustomEvent('order-calc:sync', {bubbles: true}));
+   });
+   form.addEventListener('input', e => {
+     if (!isAutoSellForm || e.target?.name !== 'product_spec') return;
+     if (unit.dataset.autoSell === '0') return;
+     const td = readTierJson();
+     applyAutoSellPrice(td, getAccState(td));
+     renderProfitPreview();
+     form.dispatchEvent(new CustomEvent('order-calc:sync', {bubbles: true}));
+   });
+   form.addEventListener('change', e => {
+     const tgt = e.target;
+     if (tgt?.name === 'accessories[]') {
+       if (isAutoSellForm) {
+         const td = readTierJson();
+         applyAutoSellPrice(td, getAccState(td));
+         renderProfitPreview();
+         form.dispatchEvent(new CustomEvent('order-calc:sync', {bubbles: true}));
+       } else if (String(unit.value || '').trim() !== '') {
+         syncTotal();
+       } else {
+         renderProfitPreview();
+         form.dispatchEvent(new CustomEvent('order-calc:sync', {bubbles: true}));
+       }
+     } else if (tgt?.name === 'product_type') {
+       const td = readTierJson();
+       const acc = getAccState(td);
+       if (isAutoSellForm) {
+         applyAutoSellPrice(td, acc, {forceReset: true});
+         renderProfitPreview();
+         form.dispatchEvent(new CustomEvent('order-calc:sync', {bubbles: true}));
+       } else if (String(unit.value || '').trim() !== '') {
+         syncTotal();
+       } else {
+         renderProfitPreview();
+         form.dispatchEvent(new CustomEvent('order-calc:sync', {bubbles: true}));
+       }
+     }
+   });
+   form.addEventListener('order-calc:autofill', e => {
+     if (!isAutoSellForm) return;
+     const td = readTierJson();
+     const acc = getAccState(td);
+     const forceReset = e.detail?.forceReset !== false;
+     applyAutoSellPrice(td, acc, {forceReset});
      renderProfitPreview();
      form.dispatchEvent(new CustomEvent('order-calc:sync', {bubbles: true}));
    });
    if (previewEl) {
-     ['product_type', 'batch_key', 'order_date', 'cost_mode', 'cost_unit_price', 'cost_extra'].forEach(name => {
+     ['batch_key', 'order_date', 'cost_mode', 'cost_unit_price', 'cost_extra'].forEach(name => {
        const el = form.elements.namedItem(name);
        if (!el) return;
        el.addEventListener('input', renderProfitPreview);
        el.addEventListener('change', renderProfitPreview);
      });
      form.addEventListener('admin:save-success', () => setTimeout(renderProfitPreview, 30));
+   }
+   const initTd = readTierJson();
+   const initAcc = getAccState(initTd);
+   if (isAutoSellForm && unit.dataset.autoSell !== '0') {
+     applyAutoSellPrice(initTd, initAcc);
+   }
+   if (previewEl) {
      renderProfitPreview();
    }
+   form.dispatchEvent(new CustomEvent('order-calc:sync', {bubbles: true}));
  });
 
  // Instant local preview when attaching a mockup file

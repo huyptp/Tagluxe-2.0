@@ -48,6 +48,29 @@
       </div>
     </div>
 
+    <input type="hidden" name="accessories_submitted" value="1">
+    {% set edit_acc_ids = order.accessory_ids %}
+    <div class="form-group order-acc-box" data-form-acc-section {% if order.product_type not in lanyard_types %}hidden{% endif %}>
+      <label>Phụ kiện kèm dây <small class="muted">(tick hoặc bỏ tick sẽ tự cộng/trừ chênh lệch phụ phí xưởng vào Giá nhập &amp; phụ phí web vào Giá bán khi lưu)</small></label>
+      <div class="sheet-acc-chips" role="group" aria-label="Chọn phụ kiện kèm dây cho đơn hàng">
+        {% for acc in lanyard_accessories %}
+        <label class="sheet-acc-chip" title="{{ acc.name }} · Xưởng +{{ '{:,.0f}'.format(acc.supplier_price) }} đ · Web +{{ '{:,.0f}'.format(acc.web_price) }} đ">
+          <input type="checkbox"
+                 name="accessories[]"
+                 value="{{ acc.id }}"
+                 data-acc-cost="{{ acc.supplier_price }}"
+                 data-acc-sell="{{ acc.web_price }}"
+                 data-acc-short="{{ acc.short }}"
+                 {% if acc.id in edit_acc_ids %}checked{% endif %}>
+          <span class="sheet-acc-chip-body">
+            <strong>{{ acc.short }}</strong>
+            <small>X +{{ '{:,.0f}'.format(acc.supplier_price) }} · W +{{ '{:,.0f}'.format(acc.web_price) }}</small>
+          </span>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+
     <div class="order-composer-grid">
       <div class="form-group">
         <label for="editQty">Số lượng in <span class="required-mark">*</span></label>
@@ -56,6 +79,7 @@
       <div class="form-group">
         <label for="editSellUnit">Đơn giá bán (đ/cái)</label>
         <input id="editSellUnit" name="sell_unit_price" type="number" min="0" step="1" value="{{ order.sell_unit_price }}" class="form-control" data-calc-sell-unit>
+        {% if order.accessory_sell_unit > 0 %}<small class="muted">Đã gồm +{{ '{:,.0f}'.format(order.accessory_sell_unit) }} đ/cái phụ kiện web</small>{% endif %}
       </div>
       <div class="form-group">
         <label for="editSellTotal">Tổng giá bán (đ)</label>
@@ -82,6 +106,7 @@
       <div class="form-group">
         <label for="editCostUnit">Đơn giá nhập NCC (đ/cái)</label>
         <input id="editCostUnit" name="cost_unit_price" type="number" min="0" step="1" value="{{ order.cost_unit_price }}" class="form-control">
+        {% if order.accessory_cost_unit > 0 %}<small class="muted">Đã gồm +{{ '{:,.0f}'.format(order.accessory_cost_unit) }} đ/cái phụ kiện xưởng</small>{% endif %}
       </div>
       <div class="form-group">
         <label for="editVatStatus">Xuất VAT</label>
@@ -97,7 +122,17 @@
         <input id="editCostExtra" name="cost_extra" type="number" min="0" step="1" value="{{ order.cost_extra }}" class="form-control">
       </div>
     </div>
-    <div class="order-profit-preview-bar" data-order-profit-preview data-edit-orig-qty="{{ order.quantity }}" data-edit-orig-ptype="{{ order.product_type }}" data-edit-orig-batch="{{ order.batch_key }}" aria-live="polite"></div>
+    <div class="order-profit-preview-bar"
+         data-order-profit-preview
+         data-edit-orig-qty="{{ order.quantity }}"
+         data-edit-orig-ptype="{{ order.product_type }}"
+         data-edit-orig-batch="{{ order.batch_key }}"
+         data-edit-orig-cost-unit="{{ order.cost_unit_price }}"
+         data-edit-orig-sell-unit="{{ order.sell_unit_price }}"
+         data-edit-orig-sell-total="{{ order.sell_total }}"
+         data-edit-orig-acc-cost="{{ order.accessory_cost_unit }}"
+         data-edit-orig-acc-sell="{{ order.accessory_sell_unit }}"
+         aria-live="polite"></div>
     <div class="form-group" style="margin-bottom:14px">
       <label class="team-checkbox">
         <input type="checkbox" name="supplier_paid" value="1" {% if order.supplier_paid %}checked{% endif %}>

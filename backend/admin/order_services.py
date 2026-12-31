@@ -9,11 +9,20 @@ from flask import has_app_context
 from sqlalchemy import func, case
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from backend.database import db
-from backend.models import CustomerOrder, SiteSetting, SupplierCostTier
+from backend.models import Accessory, CustomerOrder, PriceTier, SiteSetting, SupplierCostTier
 from backend.admin.workspace_services import local_today
 from backend.time_utils import vietnam_now
 
 SUPPLIER_TYPES_SETTING_KEY = 'supplier_product_types'
+SUPPLIER_ACCESSORIES_SETTING_KEY = 'supplier_accessory_costs'
+DEFAULT_SUPPLIER_ACCESSORY_COSTS = {
+    'breakaway': 1000,
+    'quick_release': 1000,
+    'stopper': 1000,
+    'adjuster': 1000,
+    'black_hook': 1000,
+    'm_c_nh_a_1819e1': 0,
+}
 
 PRODUCT_TYPES = {
     'lanyard': 'Dây đeo thẻ',
@@ -173,7 +182,11 @@ def _load_supplier_types_setting(seed_if_missing: bool = True) -> dict:
             color = str(it.get('color') or '').strip()
             if not HEX_COLOR_RE.match(color):
                 color = CUSTOM_COLOR_PALETTE[idx % len(CUSTOM_COLOR_PALETTE)]
-            clean_items.append({'key': key, 'label': label, 'short': short, 'color': color})
+            try:
+                sell_price = max(0, int(it.get('sell_price') or 0))
+            except (TypeError, ValueError):
+                sell_price = 0
+            clean_items.append({'key': key, 'label': label, 'short': short, 'color': color, 'sell_price': sell_price})
     archived = data.get('archived') if isinstance(data.get('archived'), dict) else {}
     return {'custom_items': clean_items, 'archived': archived}
 
@@ -196,11 +209,39 @@ def get_supplier_product_catalog():
             'label': it['label'],
             'short': it['short'],
             'color': it['color'],
+            'sell_price': int(it.get('sell_price') or 0),
             'tiered': True,
             'builtin': False,
         })
     catalog.extend(dict(item) for item in BUILTIN_MANUAL_ITEMS)
     return catalog
+
+
+def get_custom_category_sell_prices() -> dict:
+    """Returns {category_key: default_sell_price} for custom categories that have a configured default retail price."""
+    cfg = _load_supplier_types_setting(seed_if_missing=True)
+    return {
+        it['key']: max(0, int(it.get('sell_price') or 0))
+        for it in cfg['custom_items']
+        if int(it.get('sell_price') or 0) > 0
+    }
+
+
+def update_custom_category_sell_price(category_key: str, sell_price: int) -> bool:
+    """Updates optional default retail sell_price for a custom category."""
+    key = (category_key or '').strip()
+    if not key or key in RESERVED_CATEGORY_KEYS:
+        return False
+    cfg = _load_supplier_types_setting(seed_if_missing=True)
+    changed = False
+    for it in cfg['custom_items']:
+        if it['key'] == key:
+            it['sell_price'] = max(0, int(sell_price or 0))
+            changed = True
+            break
+    if changed:
+        _save_supplier_types_setting(cfg)
+    return changed
 
 
 def get_product_types() -> dict:
@@ -239,7 +280,9 @@ def product_type_label(ptype: str, short: bool = False) -> str:
     return ptype or ('Khác' if short else 'Sản phẩm khác')
 
 
-def create_custom_supplier_category(name: str, short_label: str = '', default_price: int = 0, color: str = '') -> dict:
+def create_custom_supplier_category(
+    name: str, short_label: str = '', default_price: int = 0, color: str = '', default_sell_price: int = 0
+) -> dict:
     """Adds a new tiered supplier product category to SiteSetting and seeds its initial SupplierCostTier."""
     clean_name = re.sub(r'\s+', ' ', (name or '').strip())[:60]
     if len(clean_name) < 2:
@@ -263,7 +306,8 @@ def create_custom_supplier_category(name: str, short_label: str = '', default_pr
             CUSTOM_COLOR_PALETTE[len(cfg['custom_items']) % len(CUSTOM_COLOR_PALETTE)],
         )
 
-    entry = {'key': key, 'label': clean_name, 'short': clean_short, 'color': clean_color}
+    sell_val = max(0, int(default_sell_price or 0))
+    entry = {'key': key, 'label': clean_name, 'short': clean_short, 'color': clean_color, 'sell_price': sell_val}
     cfg['custom_items'].append(entry)
     cfg['archived'].pop(key, None)
     _save_supplier_types_setting(cfg)
@@ -294,6 +338,334 @@ def delete_custom_supplier_category(category_key: str) -> dict:
     _save_supplier_types_setting(cfg)
     SupplierCostTier.query.filter_by(category=key).delete(synchronize_session=False)
     return removed
+
+
+def is_lanyard_product_type(ptype: str, label: str = '') -> bool:
+    """Returns True if `ptype` represents a lanyard item that can carry lanyard accessories."""
+    key = (ptype or '').strip().lower()
+    if not key:
+        return False
+    if key in ('lanyard', 'lanyard_plain') or key.startswith('lanyard'):
+        return True
+    if key in ('pvc', 'holder', 'holder_plain', 'accessory', 'other', 'combo'):
+        return False
+    lbl = label or product_type_label(key)
+    norm = _strip_accents((lbl or '').lower())
+    return bool(re.search(r'\bday\b', norm)) or ('lanyard' in norm) or ('lanyard' in key)
+
+
+def get_lanyard_product_types() -> set:
+    return {
+        item['key']
+        for item in get_supplier_product_catalog()
+        if is_lanyard_product_type(item['key'], item['label'])
+    }
+
+
+def _short_accessory_name(name: str) -> str:
+    clean = re.sub(r'\s+', ' ', (name or '').strip())
+    short_map = {
+        'khoa an toan sau gay': 'Khóa an toàn',
+        'khoa phu thao roi nhanh': 'Khóa phụ',
+        'cuc that thu do dai day': 'Cục thắt dây',
+        'cuc that do dai day': 'Cục thắt dây',
+        'tang do tang giam do dai': 'Tăng đơ',
+        'moc kim loai den mo': 'Móc đen mờ',
+        'moc khoa mau den': 'Móc đen mờ',
+        'moc nhua': 'Móc nhựa',
+    }
+    norm = _strip_accents(clean.lower())
+    if norm in short_map:
+        return short_map[norm]
+    return clean[:20] + ('…' if len(clean) > 20 else '')
+
+
+def _load_supplier_accessories_setting() -> dict:
+    default_cfg = {'costs': dict(DEFAULT_SUPPLIER_ACCESSORY_COSTS), 'custom': [], 'archived': {}}
+    if not has_app_context():
+        return default_cfg
+    try:
+        row = db.session.get(SiteSetting, SUPPLIER_ACCESSORIES_SETTING_KEY)
+    except SQLAlchemyError:
+        return default_cfg
+    if row is None:
+        return default_cfg
+    try:
+        data = json.loads(row.value_json or '{}')
+    except Exception:
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    costs = {}
+    if isinstance(data.get('costs'), dict):
+        for k, v in data['costs'].items():
+            try:
+                costs[str(k).strip()] = max(0, int(v))
+            except (TypeError, ValueError):
+                pass
+    custom = []
+    seen = set()
+    if isinstance(data.get('custom'), list):
+        for it in data['custom']:
+            if not isinstance(it, dict):
+                continue
+            aid = str(it.get('id') or '').strip()[:40]
+            name = re.sub(r'\s+', ' ', str(it.get('name') or '').strip())[:80]
+            if not aid or not name or aid in seen or not re.match(r'^[a-z0-9_]+$', aid):
+                continue
+            seen.add(aid)
+            try:
+                sp = max(0, int(it.get('supplier_price') or 0))
+            except (TypeError, ValueError):
+                sp = 0
+            try:
+                wp = max(0, int(it.get('web_price') or 0))
+            except (TypeError, ValueError):
+                wp = 0
+            custom.append({'id': aid, 'name': name, 'supplier_price': sp, 'web_price': wp})
+    archived = data.get('archived') if isinstance(data.get('archived'), dict) else {}
+    return {'costs': costs, 'custom': custom, 'archived': archived}
+
+
+def _save_supplier_accessories_setting(data: dict) -> None:
+    row = db.session.get(SiteSetting, SUPPLIER_ACCESSORIES_SETTING_KEY)
+    if row is None:
+        row = SiteSetting(key=SUPPLIER_ACCESSORIES_SETTING_KEY)
+        db.session.add(row)
+    row.value_json = json.dumps(data, ensure_ascii=False)
+
+
+def get_lanyard_accessory_catalog() -> list:
+    """
+    Returns unified list of lanyard accessories merging:
+      1. Live web lanyard accessories from `accessories` table (category='lanyard_acc') + their configured factory cost
+      2. Optional custom lanyard accessories defined in SiteSetting('supplier_accessory_costs')
+    Each item: {'id', 'name', 'short', 'supplier_price', 'web_price', 'source': 'web'|'custom', 'visible': bool}
+    """
+    cfg = _load_supplier_accessories_setting()
+    costs_map = cfg['costs']
+    items = []
+    seen_ids = set()
+
+    if has_app_context():
+        try:
+            web_rows = Accessory.query.filter_by(category='lanyard_acc').order_by(
+                Accessory.sort_order.asc(), Accessory.id.asc()
+            ).all()
+        except SQLAlchemyError:
+            web_rows = []
+    else:
+        web_rows = []
+
+    for a in web_rows:
+        web_p = max(0, int(a.price or 0))
+        if a.id in costs_map:
+            sup_p = costs_map[a.id]
+        elif a.id in DEFAULT_SUPPLIER_ACCESSORY_COSTS:
+            sup_p = DEFAULT_SUPPLIER_ACCESSORY_COSTS[a.id]
+        else:
+            sup_p = 1000 if web_p > 0 else 0
+        seen_ids.add(a.id)
+        items.append({
+            'id': a.id,
+            'name': a.name,
+            'short': _short_accessory_name(a.name),
+            'supplier_price': int(sup_p),
+            'web_price': web_p,
+            'source': 'web',
+            'visible': bool(a.visible),
+        })
+
+    for it in cfg['custom']:
+        if it['id'] in seen_ids:
+            continue
+        seen_ids.add(it['id'])
+        sup_p = costs_map.get(it['id'], it['supplier_price'])
+        items.append({
+            'id': it['id'],
+            'name': it['name'],
+            'short': _short_accessory_name(it['name']),
+            'supplier_price': int(sup_p),
+            'web_price': int(it['web_price']),
+            'source': 'custom',
+            'visible': True,
+        })
+
+    return items
+
+
+def resolve_order_accessories(raw_items, product_type: str = 'lanyard'):
+    """
+    Resolves submitted accessory IDs or Vietnamese labels against the live catalog.
+    Returns (selected_ids: list[str], total_supplier_unit: int, total_web_unit: int, selected_names: list[str]).
+    Non-lanyard product types always return empty accessories and 0 surcharges.
+    """
+    if not is_lanyard_product_type(product_type):
+        return [], 0, 0, []
+    if not raw_items:
+        return [], 0, 0, []
+    if isinstance(raw_items, str):
+        raw_str = raw_items.strip()
+        if raw_str.startswith('['):
+            try:
+                parsed = json.loads(raw_str)
+                raw_list = parsed if isinstance(parsed, list) else []
+            except Exception:
+                raw_list = [x.strip() for x in raw_str.split(',') if x.strip()]
+        else:
+            raw_list = [x.strip() for x in raw_str.split(',') if x.strip()]
+    else:
+        raw_list = [str(x or '').strip() for x in raw_items if str(x or '').strip()]
+
+    if not raw_list:
+        return [], 0, 0, []
+
+    catalog = get_lanyard_accessory_catalog()
+    by_id = {it['id'].lower(): it for it in catalog}
+    by_name = {_strip_accents(it['name'].lower()): it for it in catalog}
+    by_short = {_strip_accents(it['short'].lower()): it for it in catalog}
+
+    selected_ids = []
+    selected_names = []
+    sup_total = 0
+    web_total = 0
+    seen = set()
+    for token in raw_list:
+        low = token.lower()
+        norm = _strip_accents(low)
+        matched = by_id.get(low) or by_name.get(norm) or by_short.get(norm)
+        if not matched or matched['id'] in seen:
+            continue
+        seen.add(matched['id'])
+        selected_ids.append(matched['id'])
+        selected_names.append(matched['name'])
+        sup_total += int(matched['supplier_price'])
+        web_total += int(matched['web_price'])
+
+    return selected_ids, sup_total, web_total, selected_names
+
+
+def order_accessory_labels(order_or_ids, short: bool = False) -> list:
+    """Returns readable Vietnamese labels for an order's selected accessories (including archived custom ones)."""
+    ids = order_or_ids.accessory_ids if hasattr(order_or_ids, 'accessory_ids') else (order_or_ids or [])
+    if not ids:
+        return []
+    catalog_map = {it['id']: it for it in get_lanyard_accessory_catalog()}
+    archived = _load_supplier_accessories_setting().get('archived', {})
+    labels = []
+    for aid in ids:
+        it = catalog_map.get(aid)
+        if it:
+            labels.append(it['short'] if short else it['name'])
+        elif aid in archived:
+            name = str(archived[aid])
+            labels.append(_short_accessory_name(name) if short else name)
+        else:
+            labels.append(aid)
+    return labels
+
+
+def update_supplier_accessory_costs(cost_map: dict, custom_web_map: dict = None) -> int:
+    """Updates factory unit costs (and custom accessory web prices) in SiteSetting."""
+    cfg = _load_supplier_accessories_setting()
+    web_map = custom_web_map or {}
+    updated = 0
+    for aid, val in (cost_map or {}).items():
+        clean_id = str(aid or '').strip()
+        if not clean_id:
+            continue
+        cfg['costs'][clean_id] = max(0, int(val or 0))
+        updated += 1
+    for it in cfg['custom']:
+        if it['id'] in cfg['costs']:
+            it['supplier_price'] = cfg['costs'][it['id']]
+        if it['id'] in web_map:
+            it['web_price'] = max(0, int(web_map[it['id']] or 0))
+    _save_supplier_accessories_setting(cfg)
+    return updated
+
+
+def create_custom_lanyard_accessory(name: str, supplier_price: int = 0, web_price: int = 0) -> dict:
+    """Adds a custom lanyard accessory (with both factory cost and web sell fee) to SiteSetting."""
+    clean_name = re.sub(r'\s+', ' ', (name or '').strip())[:80]
+    if len(clean_name) < 2:
+        raise ValueError('Vui lòng nhập tên phụ kiện từ 2 ký tự trở lên.')
+    catalog = get_lanyard_accessory_catalog()
+    norm_new = _strip_accents(clean_name.lower())
+    for item in catalog:
+        if _strip_accents(item['name'].lower()) == norm_new:
+            raise ValueError(f'Phụ kiện "{item["name"]}" đã tồn tại.')
+
+    existing_ids = {item['id'] for item in catalog}
+    base = re.sub(r'[^a-z0-9]+', '_', norm_new).strip('_')[:28] or 'pk_day'
+    if base[0].isdigit():
+        base = f'pk_{base}'
+    aid = base
+    n = 2
+    while aid in existing_ids:
+        aid = f'{base[:26]}_{n}'
+        n += 1
+
+    sp = max(0, int(supplier_price or 0))
+    wp = max(0, int(web_price or 0))
+    cfg = _load_supplier_accessories_setting()
+    entry = {'id': aid, 'name': clean_name, 'supplier_price': sp, 'web_price': wp}
+    cfg['custom'].append(entry)
+    cfg['costs'][aid] = sp
+    cfg['archived'].pop(aid, None)
+    _save_supplier_accessories_setting(cfg)
+    return {**entry, 'short': _short_accessory_name(clean_name), 'source': 'custom', 'visible': True}
+
+
+def delete_custom_lanyard_accessory(acc_id: str) -> dict:
+    """Deletes a custom lanyard accessory while archiving its name for historical orders."""
+    aid = (acc_id or '').strip()
+    cfg = _load_supplier_accessories_setting()
+    removed = None
+    remaining = []
+    for it in cfg['custom']:
+        if it['id'] == aid:
+            removed = it
+        else:
+            remaining.append(it)
+    if not removed:
+        raise ValueError('Chỉ có thể xóa phụ kiện tùy chỉnh (phụ kiện web quản lý tại Bảng giá & phụ kiện).')
+    cfg['custom'] = remaining
+    cfg['costs'].pop(aid, None)
+    cfg['archived'][aid] = removed['name']
+    _save_supplier_accessories_setting(cfg)
+    return removed
+
+
+def recalculate_orders_using_accessories() -> int:
+    """Refreshes accessory_cost_unit and total supplier cost for all active orders that carry lanyard accessories."""
+    catalog_map = {it['id']: it for it in get_lanyard_accessory_catalog()}
+    orders = CustomerOrder.query.filter(
+        CustomerOrder.order_status != 'Đã hủy',
+        CustomerOrder.accessories_json != '[]',
+        CustomerOrder.accessories_json != '',
+    ).all()
+    affected_batches = set()
+    updated = 0
+    for o in orders:
+        ids = o.accessory_ids
+        if not ids or not is_lanyard_product_type(o.product_type):
+            continue
+        new_acc_cost = sum(int(catalog_map[aid]['supplier_price']) for aid in ids if aid in catalog_map)
+        old_acc_cost = int(o.accessory_cost_unit or 0)
+        if new_acc_cost == old_acc_cost:
+            continue
+        o.accessory_cost_unit = new_acc_cost
+        updated += 1
+        if o.manual_cost_override:
+            o.cost_unit_price = max(0, int(o.cost_unit_price or 0) - old_acc_cost + new_acc_cost)
+            o.cost_total = max(0, int(o.quantity or 0)) * o.cost_unit_price + max(0, int(o.cost_extra or 0))
+        else:
+            affected_batches.add((o.batch_key, o.product_type))
+    db.session.flush()
+    for bkey, ptype in affected_batches:
+        recalculate_batch_costs(bkey, include_manual=False, only_category=ptype)
+    return updated
 
 
 def ensure_default_supplier_tiers():
@@ -508,8 +880,9 @@ def recalculate_batch_costs(batch_key: str, include_manual: bool = False, only_c
             continue
         if o.manual_cost_override and not include_manual:
             continue
-        o.cost_unit_price = info['tier_price']
-        o.cost_total = max(0, int(o.quantity or 0)) * info['tier_price'] + max(0, int(o.cost_extra or 0))
+        acc_cost = max(0, int(o.accessory_cost_unit or 0)) if is_lanyard_product_type(o.product_type) else 0
+        o.cost_unit_price = info['tier_price'] + acc_cost
+        o.cost_total = max(0, int(o.quantity or 0)) * o.cost_unit_price + max(0, int(o.cost_extra or 0))
         if include_manual:
             o.manual_cost_override = False
         info['updated'] += 1
@@ -527,7 +900,8 @@ def apply_manual_batch_rate(batch_key: str, product_type: str, unit_price: int, 
     for o in orders:
         if o.manual_cost_override and not include_manual:
             continue
-        o.cost_unit_price = max(0, int(unit_price))
+        acc_cost = max(0, int(o.accessory_cost_unit or 0)) if is_lanyard_product_type(o.product_type) else 0
+        o.cost_unit_price = max(0, int(unit_price)) + acc_cost
         o.cost_total = max(0, int(o.quantity or 0)) * o.cost_unit_price + max(0, int(o.cost_extra or 0))
         o.manual_cost_override = True
         updated += 1
@@ -648,8 +1022,128 @@ def get_grouped_supplier_tiers():
     return grouped
 
 
+def _lookup_tier_list_price(tiers: list, qty: int) -> int:
+    if not tiers or qty <= 0:
+        return 0
+    for t in tiers:
+        if t['min_qty'] <= qty <= t['max_qty']:
+            return int(t['unit_price'])
+    if qty < tiers[0]['min_qty']:
+        return int(tiers[0]['unit_price'])
+    matched = tiers[0]
+    for t in tiers:
+        if t['min_qty'] <= qty:
+            matched = t
+        else:
+            break
+    return int(matched['unit_price'])
+
+
+def get_web_sell_tiers_map() -> dict:
+    """Loads live customer-facing retail PriceTier rows from DB (/admin/accessories?tab=pricing)."""
+    if not has_app_context():
+        return {}
+    try:
+        rows = PriceTier.query.order_by(PriceTier.category.asc(), PriceTier.min_qty.asc()).all()
+    except SQLAlchemyError:
+        return {}
+    out = {}
+    for t in rows:
+        cat = (t.category or '').strip()
+        if not cat or cat == 'combo':
+            continue
+        out.setdefault(cat, []).append({
+            'min_qty': int(t.min_qty or 1),
+            'max_qty': int(t.max_qty or 9999999),
+            'unit_price': int(t.unit_price or 0),
+        })
+    return out
+
+
+def lookup_web_sell_unit_price(product_type: str, quantity: int, product_spec: str = '') -> int:
+    """
+    Looks up the customer retail unit price (excluding lanyard accessories) for ONE order
+    based on its own `quantity`, `product_type`, and optional size/width hints in `product_spec`,
+    using the live website PriceTier table + optional custom category default sell price.
+    """
+    qty = max(1, int(quantity or 0))
+    ptype = (product_type or '').strip()
+    if not ptype:
+        return 0
+    spec_norm = _strip_accents((product_spec or '').lower())
+    web_tiers = get_web_sell_tiers_map()
+    custom_sell = get_custom_category_sell_prices()
+
+    if ptype == 'lanyard':
+        base = _lookup_tier_list_price(web_tiers.get('lanyard', []), qty)
+        if base <= 0:
+            return 0
+        width_adj = 0
+        if re.search(r'(?:^|\D)(?:1[.,]5\s*cm|15\s*mm)(?:\b|$)', spec_norm):
+            width_adj = -1000
+        elif re.search(r'(?:^|\D)(?:2[.,]5\s*cm|25\s*mm)(?:\b|$)', spec_norm):
+            width_adj = 2500
+        return max(0, base + width_adj)
+
+    if ptype == 'pvc':
+        if re.search(r'9\s*[x×*]\s*12', spec_norm) and web_tiers.get('pvc_9x12'):
+            return _lookup_tier_list_price(web_tiers['pvc_9x12'], qty)
+        if re.search(r'7\s*[x×*]\s*11', spec_norm) and web_tiers.get('pvc_7x11'):
+            return _lookup_tier_list_price(web_tiers['pvc_7x11'], qty)
+        return _lookup_tier_list_price(web_tiers.get('pvc') or web_tiers.get('pvc_5.4x8.6') or [], qty)
+
+    if ptype == 'holder':
+        if 'silicon' in spec_norm and web_tiers.get('holder_silicone'):
+            return _lookup_tier_list_price(web_tiers['holder_silicone'], qty)
+        if any(k in spec_norm for k in ('tron', 'khong in', 'ko in')) and web_tiers.get('holder_plain'):
+            return _lookup_tier_list_price(web_tiers['holder_plain'], qty)
+        return _lookup_tier_list_price(web_tiers.get('holder', []), qty)
+
+    if ptype == 'holder_plain':
+        if custom_sell.get(ptype, 0) > 0:
+            return int(custom_sell[ptype])
+        if 'silicon' in spec_norm and web_tiers.get('holder_silicone'):
+            return _lookup_tier_list_price(web_tiers['holder_silicone'], qty)
+        return _lookup_tier_list_price(web_tiers.get('holder_plain', []), qty)
+
+    if custom_sell.get(ptype, 0) > 0:
+        return int(custom_sell[ptype])
+    if web_tiers.get(ptype):
+        return _lookup_tier_list_price(web_tiers[ptype], qty)
+
+    lbl_norm = _strip_accents(product_type_label(ptype).lower())
+    if 'silicon' in lbl_norm and web_tiers.get('holder_silicone'):
+        return _lookup_tier_list_price(web_tiers['holder_silicone'], qty)
+    if re.search(r'9\s*[x×*]\s*12', lbl_norm) and web_tiers.get('pvc_9x12'):
+        return _lookup_tier_list_price(web_tiers['pvc_9x12'], qty)
+    if re.search(r'7\s*[x×*]\s*11', lbl_norm) and web_tiers.get('pvc_7x11'):
+        return _lookup_tier_list_price(web_tiers['pvc_7x11'], qty)
+    return 0
+
+
+def autofill_missing_sell_prices(orders) -> int:
+    """Fills sell_unit_price & sell_total from web PriceTier (+ accessory web fee) ONLY for active unpriced orders."""
+    updated = 0
+    for o in orders:
+        if o.order_status == 'Đã hủy':
+            continue
+        if int(o.sell_unit_price or 0) > 0 or int(o.sell_total or 0) > 0:
+            continue
+        qty = max(0, int(o.quantity or 0))
+        if qty <= 0:
+            continue
+        base_web = lookup_web_sell_unit_price(o.product_type, qty, o.product_spec or '')
+        if base_web <= 0:
+            continue
+        acc_sell = max(0, int(o.accessory_sell_unit or 0)) if is_lanyard_product_type(o.product_type) else 0
+        o.sell_unit_price = base_web + acc_sell
+        o.sell_total = qty * o.sell_unit_price
+        updated += 1
+    return updated
+
+
 def build_tier_calc_payload(batch_keys=None):
-    """Builds JSON-serializable tier + per-cluster quantity map for live client-side cost & profit previews."""
+    """Builds JSON-serializable tier + per-cluster quantity + web sell price map for live client-side previews."""
     supplier_tiers_grouped = get_grouped_supplier_tiers()
     product_types = get_product_types()
     product_type_short = get_product_type_short()
@@ -679,7 +1173,11 @@ def build_tier_calc_payload(batch_keys=None):
             ]
             for cat, rows in supplier_tiers_grouped.items()
         },
+        'web_sell_tiers': get_web_sell_tiers_map(),
+        'custom_sell_prices': get_custom_category_sell_prices(),
         'tier_categories': list(tier_categories),
+        'lanyard_types': sorted(get_lanyard_product_types()),
+        'accessories': get_lanyard_accessory_catalog(),
         'colors': product_type_colors,
         'custom_matchers': [
             {

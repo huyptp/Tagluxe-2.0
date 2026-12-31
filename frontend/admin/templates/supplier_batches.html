@@ -490,6 +490,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="return_to" value="{{ request.full_path }}#supplierSheetSection">
     <input type="hidden" name="quick_supplier_row" value="1">
+    <input type="hidden" name="allow_empty_sell" value="0">
   </form>
 
   <datalist id="vatPresetList">
@@ -505,7 +506,7 @@
           <th style="min-width:175px">Tên gợi nhớ</th>
           <th style="width:110px">Loại SP</th>
           <th style="width:62px;text-align:center">Số lượng</th>
-          <th style="min-width:98px">Note</th>
+          <th style="min-width:128px">Note &amp; Phụ kiện</th>
           <th style="width:94px;text-align:right">Giá nhập</th>
           <th class="sheet-total-head" style="width:108px;text-align:right">Tổng nhập</th>
           <th class="sheet-sell-head" style="width:94px;text-align:right" title="Đơn giá bán riêng cho từng khách (đ/cái)">Giá bán</th>
@@ -548,6 +549,8 @@
 
         {% set row_profit = o.profit %}
         {% set row_margin = ((row_profit / o.sell_total) * 100) if o.sell_total > 0 else 0 %}
+        {% set row_acc_ids = o.accessory_ids %}
+        {% set row_acc_labels = order_accessory_labels(o, short=True) %}
         <tr {% if is_cluster_start %}id="cluster-{{ o.batch_key }}"{% endif %}
             class="sheet-row sheet-c{{ slot }} {% if is_cluster_start %}is-cluster-first{% endif %} {% if o.order_status == 'Đã hủy' %}is-cancelled-row{% endif %}"
             data-sheet-row="{{ o.id }}"
@@ -557,6 +560,8 @@
             data-orig-price="{{ o.cost_unit_price }}"
             data-orig-sell-unit="{{ o.sell_unit_price }}"
             data-orig-sell-total="{{ o.sell_total }}"
+            data-orig-acc-cost="{{ o.accessory_cost_unit }}"
+            data-orig-acc-sell="{{ o.accessory_sell_unit }}"
             data-manual-cost="{{ '1' if o.manual_cost_override else '0' }}"
             data-cancelled="{{ '1' if o.order_status == 'Đã hủy' else '0' }}">
           <!-- 1. Tên gợi nhớ + Mockup / Customer micro-links -->
@@ -593,9 +598,51 @@
             <input form="rowForm-{{ o.id }}" name="quantity" type="number" min="1" value="{{ o.quantity }}" class="sheet-cell-input sheet-num-input" data-sheet-qty aria-label="Số lượng">
           </td>
 
-          <!-- 4. Note -->
+          <!-- 4. Note & Phụ kiện kèm dây -->
           <td>
-            <input form="rowForm-{{ o.id }}" name="notes" value="{{ o.notes }}" class="sheet-cell-input" placeholder="—" aria-label="Ghi chú">
+            <div class="sheet-note-cell-stack">
+              <input form="rowForm-{{ o.id }}" name="notes" value="{{ o.notes }}" class="sheet-cell-input" placeholder="—" aria-label="Ghi chú">
+              <div class="sheet-row-acc-wrap" data-row-acc-wrap {% if o.product_type not in lanyard_types %}hidden{% endif %}>
+                <input form="rowForm-{{ o.id }}" type="hidden" name="accessories_submitted" value="1">
+                <button type="button"
+                        class="sheet-acc-trigger {% if row_acc_ids %}has-acc{% endif %}"
+                        popovertarget="accPop-{{ o.id }}"
+                        data-row-acc-trigger
+                        title="Chọn phụ kiện kèm dây — tự cộng giá phụ kiện xưởng vào Giá nhập và giá phụ kiện web vào Giá bán">
+                  <span data-row-acc-btn-label>{% if row_acc_ids %}PK ({{ row_acc_ids|length }}){% else %}+ PK{% endif %}</span>
+                </button>
+                <span class="sheet-row-acc-tags" data-row-acc-tags title="{{ row_acc_labels|join(', ') }}" {% if not row_acc_labels %}hidden{% endif %}>{{ row_acc_labels|join(', ') }}</span>
+                <div id="accPop-{{ o.id }}" popover="auto" class="sheet-acc-popover" data-row-acc-popover>
+                  <div class="sheet-acc-pop-head">
+                    <strong>Phụ kiện kèm dây</strong>
+                    <span class="muted">Xưởng / Web</span>
+                  </div>
+                  <div class="sheet-acc-pop-list">
+                    {% for acc in lanyard_accessories %}
+                    <label class="sheet-acc-pop-item" title="{{ acc.name }}">
+                      <input form="rowForm-{{ o.id }}"
+                             type="checkbox"
+                             name="accessories[]"
+                             value="{{ acc.id }}"
+                             data-acc-cost="{{ acc.supplier_price }}"
+                             data-acc-sell="{{ acc.web_price }}"
+                             data-acc-short="{{ acc.short }}"
+                             {% if acc.id in row_acc_ids %}checked{% endif %}>
+                      <span class="sheet-acc-pop-name">{{ acc.short }}</span>
+                      <span class="sheet-acc-pop-prices">
+                        <small class="is-cost" title="Giá phụ kiện xưởng">+{{ '{:,.0f}'.format(acc.supplier_price) }}đ</small>
+                        <small class="is-sell" title="Giá phụ kiện web">+{{ '{:,.0f}'.format(acc.web_price) }}đ</small>
+                      </span>
+                    </label>
+                    {% endfor %}
+                  </div>
+                  <div class="sheet-acc-pop-foot">
+                    <span class="muted">Chọn xong bấm ✓ để lưu</span>
+                    <button type="button" class="btn btn-secondary btn-sm" popovertarget="accPop-{{ o.id }}" popovertargetaction="hide">Xong</button>
+                  </div>
+                </div>
+              </div>
+            </div>
           </td>
 
           <!-- 5. Giá nhập (Đơn giá nhập xưởng) -->
@@ -604,6 +651,7 @@
               {% if o.manual_cost_override %}<span class="sheet-manual-badge" title="Đơn giá khóa tay — xóa trống ô Giá nhập rồi bấm ✓ để về tự tính theo tổng SL tuần">Tay</span>{% endif %}
               <input form="rowForm-{{ o.id }}" name="cost_unit_price" type="number" min="0" step="1" value="{{ o.cost_unit_price }}" class="sheet-cell-input sheet-num-input" data-sheet-price title="{{ 'Giá nhập sửa tay (xóa trống rồi lưu để về tự động theo tổng SL tuần)' if o.manual_cost_override else ('Nhóm này nhập đơn giá tay' if o.product_type not in tier_categories else 'Giá nhập tự động theo tổng SL tuần của ' ~ product_type_label(o.product_type)) }}" aria-label="Đơn giá nhập">
             </div>
+            <small class="sheet-pk-hint" data-sheet-pk-cost title="Đã cộng phụ phí phụ kiện xưởng" {% if o.accessory_cost_unit <= 0 %}hidden{% endif %}>+{{ '{:,.0f}'.format(o.accessory_cost_unit) }}đ PK</small>
           </td>
 
           <!-- 6. Tổng nhập (SL × Giá nhập) -->
@@ -615,6 +663,7 @@
           <!-- 7. Giá bán (tính riêng theo từng khách) -->
           <td class="num-col">
             <input form="rowForm-{{ o.id }}" name="sell_unit_price" type="number" min="0" step="1" value="{{ o.sell_unit_price if o.sell_unit_price > 0 else '' }}" class="sheet-cell-input sheet-num-input sheet-sell-input" placeholder="Giá bán" data-sheet-sell-price title="Đơn giá bán riêng cho khách {{ o.customer_name }} (đ/cái) — tự tính Doanh thu & Lãi gộp" aria-label="Đơn giá bán đơn {{ o.id }}">
+            <small class="sheet-pk-hint is-sell" data-sheet-pk-sell title="Đã cộng phụ phí phụ kiện web" {% if o.accessory_sell_unit <= 0 %}hidden{% endif %}>+{{ '{:,.0f}'.format(o.accessory_sell_unit) }}đ PK</small>
           </td>
 
           <!-- 8. Doanh thu / Lãi gộp tự động -->
@@ -685,7 +734,7 @@
         </tr>
         {% endfor %}
 
-        <!-- 1-TAP CATEGORY PICKER BAR + LIVE PER-CATEGORY WEEKLY PRICE FORMULA -->
+        <!-- 1-TAP CATEGORY PICKER BAR + LANYARD ACCESSORY PICKER + LIVE PER-CATEGORY WEEKLY PRICE FORMULA -->
         {% set default_new_type = filters.product_type if filters.product_type in product_types else 'lanyard' %}
         <tr class="sheet-quick-type-bar">
           <td colspan="12">
@@ -707,6 +756,29 @@
               </div>
               <span id="quickAddTierSummary" class="sheet-picker-live-rule" aria-live="polite"></span>
             </div>
+
+            <div id="quickAddAccBar" class="sheet-acc-bar" {% if default_new_type not in lanyard_types %}hidden{% endif %}>
+              <span class="sheet-picker-label">Phụ kiện kèm dây:</span>
+              <div class="sheet-acc-chips" id="quickAddAccChips" role="group" aria-label="Chọn phụ kiện kèm dây (tự cộng giá xưởng và giá web)">
+                {% for acc in lanyard_accessories %}
+                <label class="sheet-acc-chip" title="{{ acc.name }} · Giá nhập xưởng +{{ '{:,.0f}'.format(acc.supplier_price) }} đ/cái · Giá bán web +{{ '{:,.0f}'.format(acc.web_price) }} đ/cái">
+                  <input form="quickAddRowForm"
+                         type="checkbox"
+                         name="accessories[]"
+                         value="{{ acc.id }}"
+                         data-quick-acc-cb
+                         data-acc-cost="{{ acc.supplier_price }}"
+                         data-acc-sell="{{ acc.web_price }}"
+                         data-acc-short="{{ acc.short }}">
+                  <span class="sheet-acc-chip-body">
+                    <strong>{{ acc.short }}</strong>
+                    <small>X +{{ '{:,.0f}'.format(acc.supplier_price) }} · W +{{ '{:,.0f}'.format(acc.web_price) }}</small>
+                  </span>
+                </label>
+                {% endfor %}
+              </div>
+              <span id="quickAddAccSummary" class="sheet-acc-live-badge" aria-live="polite" hidden></span>
+            </div>
           </td>
         </tr>
 
@@ -726,21 +798,23 @@
             <input form="quickAddRowForm" name="quantity" type="number" min="1" value="20" required class="sheet-cell-input sheet-num-input" data-sheet-qty aria-label="Số lượng mới">
           </td>
           <td>
-            <input form="quickAddRowForm" name="notes" class="sheet-cell-input" placeholder="móc đt, khóa phụ…" aria-label="Ghi chú mới">
+            <input form="quickAddRowForm" name="notes" class="sheet-cell-input" placeholder="ghi chú thêm…" aria-label="Ghi chú mới">
           </td>
           <td class="num-col">
             <input form="quickAddRowForm" name="cost_unit_price" type="number" min="0" step="1" class="sheet-cell-input sheet-num-input" placeholder="Tự tính" data-sheet-price aria-label="Đơn giá nhập mới">
+            <small class="sheet-pk-hint" data-sheet-pk-cost hidden></small>
           </td>
           <td class="num-col sheet-total-col">
             <strong data-sheet-subtotal>Tự tính</strong>
             <small class="sheet-tier-hint" data-sheet-tier-hint></small>
           </td>
           <td class="num-col">
-            <input form="quickAddRowForm" name="sell_unit_price" type="number" min="0" step="1" class="sheet-cell-input sheet-num-input sheet-sell-input" placeholder="Giá bán" data-sheet-sell-price aria-label="Đơn giá bán khách mới">
+            <input form="quickAddRowForm" name="sell_unit_price" type="number" min="0" step="1" class="sheet-cell-input sheet-num-input sheet-sell-input" placeholder="Tự điền web" data-sheet-sell-price data-auto-sell="1" data-last-acc-sell="0" title="Tự điền theo bảng giá web (+ phụ kiện dây) — nhập số khác nếu khách này có giá riêng" aria-label="Đơn giá bán khách mới">
+            <small class="sheet-pk-hint is-sell" data-sheet-pk-sell hidden></small>
           </td>
           <td class="num-col sheet-rev-col">
             <strong class="sheet-rev-total" data-sheet-rev-total><span class="sheet-rev-empty">—</span></strong>
-            <small class="sheet-profit-tag is-empty" data-sheet-profit-tag>Nhập giá bán</small>
+            <small class="sheet-profit-tag is-empty" data-sheet-profit-tag>Tự tính</small>
           </td>
           <td class="center-col">
             {% set default_new_batch = selected_batch if selected_batch != 'all' else (default_batch if default_batch.startswith(year_month) else batch_tabs[0].key) %}
@@ -802,27 +876,38 @@
   <summary class="order-composer-summary" style="padding:2px 0">
     <span>
       <i data-lucide="sliders-horizontal" style="width:16px;height:16px;vertical-align:-3px;margin-right:6px" aria-hidden="true"></i>
-      <strong>Bảng giá nhập xưởng (thêm loại SP như Dây trơn · Vỏ trơn…) &amp; công cụ tính giá cụm tuần</strong>
+      <strong>Bảng giá nhập xưởng (loại SP &amp; phụ kiện kèm dây) &amp; công cụ tính giá cụm tuần</strong>
     </span>
     <span class="badge badge-neutral">Bấm mở / thu gọn</span>
   </summary>
 
   <div style="margin-top:16px">
+    <form id="autofillSellForm" method="POST" action="{{ url_for('admin.admin_batch_autofill_sell_prices') }}" style="display:none">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="batch_key" value="{{ selected_batch }}">
+      <input type="hidden" name="month" value="{{ year_month }}">
+      <input type="hidden" name="return_to" value="{{ request.full_path }}">
+    </form>
+
     <div class="batch-control-deck" style="margin-bottom:18px">
-      <!-- Tool 1: Auto recalc -->
+      <!-- Tool 1: Auto recalc & autofill web sell prices -->
       <form method="POST" action="{{ url_for('admin.admin_batch_recalculate') }}" class="batch-control-card">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="batch_key" value="{{ selected_batch }}">
         <input type="hidden" name="month" value="{{ year_month }}">
         <input type="hidden" name="return_to" value="{{ request.full_path }}">
-        <div class="batch-control-title">1. Tự động tính lại giá nhập theo tổng SL từng loại trong tuần</div>
+        <div class="batch-control-title">1. Tự động tính lại giá nhập tuần &amp; điền giá bán web</div>
         <div class="batch-control-row">
-          <label class="team-checkbox" style="font-size:12.5px">
-            <input type="checkbox" name="include_manual" value="1"> Tính lại cả đơn đã chỉnh tay
+          <label class="team-checkbox" style="font-size:12px">
+            <input type="checkbox" name="include_manual" value="1"> Tính lại cả đơn chỉnh tay
           </label>
           <button type="submit" class="btn btn-secondary btn-sm">
             <i data-lucide="refresh-cw" aria-hidden="true"></i>
             <span>Tính lại giá nhập</span>
+          </button>
+          <button type="submit" form="autofillSellForm" class="btn btn-secondary btn-sm" title="Tự điền giá bán từ bảng giá web (+ phụ kiện) cho các đơn đang trống giá bán; giữ nguyên các đơn đã có giá">
+            <i data-lucide="sparkles" aria-hidden="true"></i>
+            <span>Điền giá bán đơn trống</span>
           </button>
         </div>
       </form>
@@ -875,7 +960,7 @@
         <strong>+ Thêm loại sản phẩm vào bảng giá xưởng</strong>
         <span class="muted">Thêm xong sẽ hiện ngay bảng giá nhập riêng bên dưới và tự đồng bộ vào nút phân loại khi nhập đơn (VD: Vỏ silicon dẻo, Dây satin 1.5cm, Thẻ PVC 7×11…)</span>
       </div>
-      <div class="add-type-fields">
+      <div class="add-type-fields add-type-fields-6">
         <div class="add-type-field is-name">
           <label for="newTypeName">Tên loại sản phẩm <span class="required-mark">*</span></label>
           <input id="newTypeName" name="name" class="form-control" maxlength="60" required placeholder="VD: Vỏ silicon dẻo, Dây đeo trơn 1.5cm…">
@@ -887,6 +972,10 @@
         <div class="add-type-field is-price">
           <label for="newTypePrice">Giá nhập khởi điểm (đ)</label>
           <input id="newTypePrice" name="default_price" type="number" min="0" step="1" class="form-control" placeholder="VD: 5000">
+        </div>
+        <div class="add-type-field is-price">
+          <label for="newTypeSellPrice">Giá bán mặc định (đ)</label>
+          <input id="newTypeSellPrice" name="default_sell_price" type="number" min="0" step="1" class="form-control" placeholder="Tự điền khi tạo đơn">
         </div>
         <div class="add-type-field is-color">
           <label for="newTypeColor">Màu nhãn</label>
@@ -950,6 +1039,12 @@
             </tbody>
           </table>
         </div>
+        {% if cat in custom_category_keys %}
+        <div class="tier-custom-sell-row">
+          <label for="customSell-{{ cat }}">Giá bán tự điền mặc định (đ/cái):</label>
+          <input id="customSell-{{ cat }}" name="custom_sell_price" type="number" min="0" step="1" value="{{ custom_sell_prices.get(cat, '') }}" class="form-control" placeholder="{{ '7000 (theo web)' if cat == 'holder_plain' else 'VD: 12000' }}">
+        </div>
+        {% endif %}
         <div class="tier-card-footer">
           <label class="team-checkbox" style="font-size:11.5px;margin:0">
             <input type="checkbox" name="apply_to_manual" value="1">
@@ -959,6 +1054,115 @@
         </div>
       </form>
       {% endfor %}
+    </div>
+
+    <!-- LANYARD ACCESSORY SURCHARGE CONFIGURATOR (FACTORY COST & WEB SELL PRICE) -->
+    {% for acc in lanyard_accessories %}
+      {% if acc.source == 'custom' %}
+      <form id="delAccForm-{{ acc.id }}" method="POST" action="{{ url_for('admin.admin_supplier_accessory_delete') }}" style="display:none" onsubmit="return confirm('Xóa phụ kiện dây «{{ acc.name|e }}»? Các đơn đã ghi vẫn giữ nguyên số tiền đã lưu.');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="accessory_id" value="{{ acc.id }}">
+        <input type="hidden" name="return_to" value="{{ request.full_path }}">
+      </form>
+      {% endif %}
+    {% endfor %}
+
+    <div class="acc-cost-config-card">
+      <div class="acc-cost-head">
+        <div>
+          <h3>Bảng giá phụ kiện kèm dây (Giá nhập xưởng &amp; Giá bán web)</h3>
+          <p class="muted">Khi đơn dây đeo chọn phụ kiện, hệ thống tự cộng <strong>Giá nhập xưởng</strong> vào giá nhập NCC và cộng <strong>Giá bán web</strong> vào giá bán khách. Chênh lệch tự động cộng vào Lãi gộp.</p>
+        </div>
+        {% if admin_can('admin.admin_accessories') %}
+        <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin_accessories', tab='accessories') }}">Chỉnh giá bán web →</a>
+        {% endif %}
+      </div>
+
+      <form id="supplierAccessoriesForm" method="POST" action="{{ url_for('admin.admin_supplier_accessories_update') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="return_to" value="{{ request.full_path }}">
+        <div class="table-scroll">
+          <table class="tier-mini-table acc-cost-table">
+            <thead>
+              <tr>
+                <th>Phụ kiện kèm dây</th>
+                <th style="width:92px">Nguồn</th>
+                <th style="width:165px">Giá nhập xưởng (đ/cái)</th>
+                <th style="width:165px">Giá bán web (đ/cái)</th>
+                <th style="width:120px;text-align:right">Lãi/cái</th>
+                <th style="width:68px;text-align:right">Xóa</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for acc in lanyard_accessories %}
+              {% set acc_margin = (acc.web_price|int) - (acc.supplier_price|int) %}
+              <tr>
+                <td>
+                  <strong>{{ acc.name }}</strong>
+                  <div class="muted" style="font-size:11px">Nhãn nhanh: {{ acc.short }}</div>
+                </td>
+                <td>
+                  {% if acc.source == 'web' %}
+                  <span class="badge badge-neutral">Web</span>
+                  {% else %}
+                  <span class="badge" style="background:rgba(13,148,136,0.14);color:#0F766E">Tùy chỉnh</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <input name="acc_cost_{{ acc.id }}" type="number" min="0" step="1" value="{{ acc.supplier_price }}" class="form-control" required aria-label="Giá nhập xưởng {{ acc.name }}">
+                </td>
+                <td>
+                  {% if acc.source == 'custom' %}
+                  <input name="acc_web_{{ acc.id }}" type="number" min="0" step="1" value="{{ acc.web_price }}" class="form-control" required aria-label="Giá bán web {{ acc.name }}">
+                  {% else %}
+                  <span class="acc-web-readonly">{{ '{:,.0f}'.format(acc.web_price) }} đ</span>
+                  {% endif %}
+                </td>
+                <td style="text-align:right;font-variant-numeric:tabular-nums">
+                  <strong class="{{ 'order-profit-pos' if acc_margin >= 0 else 'order-profit-neg' }}">{{ '+' if acc_margin > 0 else '' }}{{ '{:,.0f}'.format(acc_margin) }} đ</strong>
+                </td>
+                <td style="text-align:right">
+                  {% if acc.source == 'custom' %}
+                  <button type="submit" form="delAccForm-{{ acc.id }}" class="btn btn-danger btn-sm">Xóa</button>
+                  {% else %}
+                  <span class="muted">—</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="tier-card-footer">
+          <span class="muted" style="font-size:12px">Lưu giá xưởng phụ kiện sẽ tự tính lại tiền nhập cho tất cả đơn dây đang gắn phụ kiện đó.</span>
+          <button type="submit" class="btn btn-primary btn-sm">Lưu giá phụ kiện &amp; tính lại đơn</button>
+        </div>
+      </form>
+
+      <form id="addSupplierAccForm" method="POST" action="{{ url_for('admin.admin_supplier_accessory_add') }}" class="add-acc-inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="return_to" value="{{ request.full_path }}">
+        <div class="add-acc-fields">
+          <div class="add-type-field">
+            <label for="newAccName">Thêm phụ kiện dây tùy chỉnh <span class="required-mark">*</span></label>
+            <input id="newAccName" name="name" class="form-control" maxlength="80" required placeholder="VD: Móc điện thoại, Khóa kẹp xoay…">
+          </div>
+          <div class="add-type-field">
+            <label for="newAccCost">Giá nhập xưởng (đ/cái)</label>
+            <input id="newAccCost" name="supplier_price" type="number" min="0" step="1" value="1000" class="form-control" required>
+          </div>
+          <div class="add-type-field">
+            <label for="newAccWeb">Giá bán khách / web (đ/cái)</label>
+            <input id="newAccWeb" name="web_price" type="number" min="0" step="1" value="2500" class="form-control" required>
+          </div>
+          <div class="add-type-submit">
+            <button type="submit" class="btn btn-secondary btn-sm">
+              <i data-lucide="plus" aria-hidden="true"></i>
+              <span>Thêm phụ kiện</span>
+            </button>
+          </div>
+        </div>
+      </form>
     </div>
   </div>
 </details>
@@ -970,9 +1174,10 @@
       <h3 id="quickOrderTitle"><i data-lucide="plus-circle" style="width:18px;height:18px" aria-hidden="true"></i> Ghi đơn hàng đầy đủ (Khách hàng + Mockup + Giá bán)</h3>
       <button type="button" class="modal-close-btn" onclick="closeQuickOrderModal()" aria-label="Đóng">×</button>
     </div>
-    <form id="quickOrderForm" method="POST" action="{{ url_for('admin.admin_order_create') }}" enctype="multipart/form-data" data-order-calc-form>
+    <form id="quickOrderForm" method="POST" action="{{ url_for('admin.admin_order_create') }}" enctype="multipart/form-data" data-order-calc-form data-auto-sell-form="1">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="return_to" value="{{ request.full_path }}#supplierSheetSection">
+      <input type="hidden" name="allow_empty_sell" value="0">
       <div class="modal-body">
         <div class="form-two-columns">
           <div class="form-group">
@@ -1019,6 +1224,26 @@
           </div>
         </div>
 
+        <div id="quickOrderAccWrap" class="form-group order-acc-box" data-form-acc-section>
+          <label>Phụ kiện kèm dây <small class="muted">(tự cộng giá nhập xưởng vào Giá nhập &amp; giá web vào Giá bán)</small></label>
+          <div class="sheet-acc-chips" id="qoAccChips" role="group" aria-label="Chọn phụ kiện kèm dây">
+            {% for acc in lanyard_accessories %}
+            <label class="sheet-acc-chip" title="{{ acc.name }} · Xưởng +{{ '{:,.0f}'.format(acc.supplier_price) }} đ · Web +{{ '{:,.0f}'.format(acc.web_price) }} đ">
+              <input type="checkbox"
+                     name="accessories[]"
+                     value="{{ acc.id }}"
+                     data-acc-cost="{{ acc.supplier_price }}"
+                     data-acc-sell="{{ acc.web_price }}"
+                     data-acc-short="{{ acc.short }}">
+              <span class="sheet-acc-chip-body">
+                <strong>{{ acc.short }}</strong>
+                <small>X +{{ '{:,.0f}'.format(acc.supplier_price) }} · W +{{ '{:,.0f}'.format(acc.web_price) }}</small>
+              </span>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+
         <div class="form-two-columns">
           <div class="form-group">
             <label for="qoDate">Ngày đơn hàng</label>
@@ -1041,8 +1266,8 @@
             <input id="qoQty" name="quantity" type="number" min="1" value="50" required class="form-control" data-calc-qty>
           </div>
           <div class="form-group">
-            <label for="qoSellUnit">Đơn giá bán khách (đ)</label>
-            <input id="qoSellUnit" name="sell_unit_price" type="number" min="0" step="1" class="form-control" placeholder="VD: 20000" data-calc-sell-unit>
+            <label for="qoSellUnit">Đơn giá bán khách (đ) <small class="muted">(tự điền web)</small></label>
+            <input id="qoSellUnit" name="sell_unit_price" type="number" min="0" step="1" class="form-control" placeholder="Tự điền bảng giá web" data-calc-sell-unit data-auto-sell="1" data-last-acc-sell="0">
           </div>
           <div class="form-group">
             <label for="qoSellTotal">Tổng doanh thu (đ)</label>
@@ -1100,6 +1325,11 @@ function openQuickOrderModal() {
   if (!m) return;
   m.classList.add('active');
   document.body.classList.add('accessory-dialog-open');
+  const qoForm = document.getElementById('quickOrderForm');
+  const qoSell = document.getElementById('qoSellUnit');
+  if (qoForm && qoSell && qoSell.dataset.autoSell !== '0' && !String(qoSell.value || '').trim()) {
+    qoForm.dispatchEvent(new CustomEvent('order-calc:autofill', {detail: {forceReset: false}}));
+  }
   window.updateQuickOrderCostHint?.();
   const firstInput = document.getElementById('qoPhone');
   if (firstInput) setTimeout(() => firstInput.focus({preventScroll: true}), 20);
@@ -1145,20 +1375,117 @@ function readSupplierTierData() {
 function stripViAccents(text) {
   return String(text || '').replace(/đ/g, 'd').replace(/Đ/g, 'D').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
-function lookupSupplierTierPrice(tierData, ptype, totalQty) {
-  if (!tierData || !tierData.tiers || totalQty <= 0) return 0;
-  const list = tierData.tiers[ptype];
-  if (!Array.isArray(list) || !list.length) return 0;
-  for (const t of list) {
-    if (totalQty >= t.min_qty && totalQty <= t.max_qty) return Number(t.unit_price) || 0;
+function isLanyardProductType(tierData, ptype) {
+  if (!ptype) return false;
+  if (Array.isArray(tierData?.lanyard_types)) return tierData.lanyard_types.includes(ptype);
+  return ptype === 'lanyard' || ptype === 'lanyard_plain' || ptype.startsWith('lanyard');
+}
+function sumCheckedAccessories(container) {
+  let costUnit = 0, sellUnit = 0, count = 0;
+  const shorts = [];
+  if (!container) return {costUnit, sellUnit, count, shorts};
+  container.querySelectorAll('input[name="accessories[]"]:checked').forEach(cb => {
+    count += 1;
+    costUnit += Math.max(0, parseInt(cb.dataset.accCost || '0', 10) || 0);
+    sellUnit += Math.max(0, parseInt(cb.dataset.accSell || '0', 10) || 0);
+    if (cb.dataset.accShort) shorts.push(cb.dataset.accShort);
+  });
+  return {costUnit, sellUnit, count, shorts};
+}
+function positionRowAccPopover(pop) {
+  const wrap = pop?.closest('[data-row-acc-wrap]');
+  const btn = wrap?.querySelector('[data-row-acc-trigger]');
+  if (!pop || !btn) return;
+  const rect = btn.getBoundingClientRect();
+  const popW = Math.min(286, window.innerWidth - 16);
+  const popH = Math.min(pop.offsetHeight || 260, window.innerHeight - 24);
+  let left = Math.max(8, Math.min(rect.left, window.innerWidth - popW - 8));
+  let top = rect.bottom + 6;
+  if (top + popH > window.innerHeight - 8 && rect.top - popH - 6 > 8) {
+    top = rect.top - popH - 6;
   }
-  if (totalQty < list[0].min_qty) return Number(list[0].unit_price) || 0;
+  pop.style.left = `${Math.round(left)}px`;
+  pop.style.top = `${Math.round(top)}px`;
+}
+if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
+  const poly = document.createElement('script');
+  poly.type = 'module';
+  poly.src = 'https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js';
+  document.head.appendChild(poly);
+}
+function lookupTierListPrice(list, qty) {
+  if (!Array.isArray(list) || !list.length || qty <= 0) return 0;
+  for (const t of list) {
+    if (qty >= t.min_qty && qty <= t.max_qty) return Number(t.unit_price) || 0;
+  }
+  if (qty < list[0].min_qty) return Number(list[0].unit_price) || 0;
   let matched = list[0];
   for (const t of list) {
-    if (t.min_qty <= totalQty) matched = t;
+    if (t.min_qty <= qty) matched = t;
     else break;
   }
   return Number(matched.unit_price) || 0;
+}
+function lookupSupplierTierPrice(tierData, ptype, totalQty) {
+  if (!tierData || !tierData.tiers || totalQty <= 0) return 0;
+  return lookupTierListPrice(tierData.tiers[ptype], totalQty);
+}
+function lookupWebSellUnitPrice(tierData, ptype, qty, spec) {
+  const q = Math.max(1, parseInt(qty || '0', 10) || 0);
+  const key = String(ptype || '').trim();
+  if (!tierData || !key) return 0;
+  const webTiers = tierData.web_sell_tiers || {};
+  const customSell = tierData.custom_sell_prices || {};
+  const specNorm = stripViAccents(String(spec || '').toLowerCase());
+
+  if (key === 'lanyard') {
+    const base = lookupTierListPrice(webTiers.lanyard, q);
+    if (base <= 0) return 0;
+    let widthAdj = 0;
+    if (/(?:^|\D)(?:1[.,]5\s*cm|15\s*mm)(?:\b|$)/.test(specNorm)) widthAdj = -1000;
+    else if (/(?:^|\D)(?:2[.,]5\s*cm|25\s*mm)(?:\b|$)/.test(specNorm)) widthAdj = 2500;
+    return Math.max(0, base + widthAdj);
+  }
+  if (key === 'pvc') {
+    if (/9\s*[x×*]\s*12/.test(specNorm) && Array.isArray(webTiers.pvc_9x12) && webTiers.pvc_9x12.length) {
+      return lookupTierListPrice(webTiers.pvc_9x12, q);
+    }
+    if (/7\s*[x×*]\s*11/.test(specNorm) && Array.isArray(webTiers.pvc_7x11) && webTiers.pvc_7x11.length) {
+      return lookupTierListPrice(webTiers.pvc_7x11, q);
+    }
+    return lookupTierListPrice(webTiers.pvc || webTiers['pvc_5.4x8.6'], q);
+  }
+  if (key === 'holder') {
+    if (specNorm.includes('silicon') && Array.isArray(webTiers.holder_silicone) && webTiers.holder_silicone.length) {
+      return lookupTierListPrice(webTiers.holder_silicone, q);
+    }
+    if (['tron', 'khong in', 'ko in'].some(k => specNorm.includes(k)) && Array.isArray(webTiers.holder_plain) && webTiers.holder_plain.length) {
+      return lookupTierListPrice(webTiers.holder_plain, q);
+    }
+    return lookupTierListPrice(webTiers.holder, q);
+  }
+  if (key === 'holder_plain') {
+    if (Number(customSell[key] || 0) > 0) return Number(customSell[key]);
+    if (specNorm.includes('silicon') && Array.isArray(webTiers.holder_silicone) && webTiers.holder_silicone.length) {
+      return lookupTierListPrice(webTiers.holder_silicone, q);
+    }
+    return lookupTierListPrice(webTiers.holder_plain, q);
+  }
+  if (Number(customSell[key] || 0) > 0) return Number(customSell[key]);
+  if (Array.isArray(webTiers[key]) && webTiers[key].length) return lookupTierListPrice(webTiers[key], q);
+
+  const customItem = (tierData.custom_matchers || []).find(m => m.key === key);
+  const lblNorm = stripViAccents(String(customItem?.label || '').toLowerCase());
+  if (lblNorm.includes('silicon') && Array.isArray(webTiers.holder_silicone) && webTiers.holder_silicone.length) {
+    return lookupTierListPrice(webTiers.holder_silicone, q);
+  }
+  if (/9\s*[x×*]\s*12/.test(lblNorm) && Array.isArray(webTiers.pvc_9x12) && webTiers.pvc_9x12.length) {
+    return lookupTierListPrice(webTiers.pvc_9x12, q);
+  }
+  if (/7\s*[x×*]\s*11/.test(lblNorm) && Array.isArray(webTiers.pvc_7x11) && webTiers.pvc_7x11.length) {
+    return lookupTierListPrice(webTiers.pvc_7x11, q);
+  }
+  return 0;
 }
 function batchKeyFromIsoDate(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((iso || '').trim());
@@ -1221,9 +1548,22 @@ window.updateQuickOrderCostHint = function updateQuickOrderCostHint() {
   const extraEl = document.getElementById('qoCostExtra');
   const sellUnitEl = document.getElementById('qoSellUnit');
   const sellTotalEl = document.getElementById('qoSellTotal');
+  const accWrap = document.getElementById('quickOrderAccWrap');
+  const accChips = document.getElementById('qoAccChips');
   if (!hintEl || !typeEl || !qtyEl || !costEl) return;
 
   const fmtInt = n => Math.round(Number(n || 0)).toLocaleString('en-US');
+  const tierData = readSupplierTierData();
+  const ptype = typeEl.value || 'lanyard';
+  const isLanyard = isLanyardProductType(tierData, ptype);
+  if (accWrap) {
+    accWrap.hidden = !isLanyard;
+    if (!isLanyard && accChips) {
+      accChips.querySelectorAll('input[name="accessories[]"]:checked').forEach(cb => { cb.checked = false; });
+    }
+  }
+  const acc = isLanyard ? sumCheckedAccessories(accChips) : {costUnit: 0, sellUnit: 0, count: 0, shorts: []};
+
   const q = Math.max(0, parseInt(qtyEl.value || '0', 10) || 0);
   const extra = Math.max(0, parseInt(extraEl?.value || '0', 10) || 0);
   const pRaw = (costEl.value || '').trim();
@@ -1234,8 +1574,6 @@ window.updateQuickOrderCostHint = function updateQuickOrderCostHint() {
     hintEl.classList.add('is-manual');
     hintEl.textContent = q > 0 ? `Giá tay: ${fmtInt(estUnitCost)} đ → ${fmtInt(q * estUnitCost)} đ` : `Giá tay: ${fmtInt(estUnitCost)} đ/cái`;
   } else {
-    const tierData = readSupplierTierData();
-    const ptype = typeEl.value || 'lanyard';
     const tierCats = tierData?.tier_categories || [];
     if (!tierCats.includes(ptype)) {
       hintEl.classList.add('is-manual');
@@ -1244,10 +1582,12 @@ window.updateQuickOrderCostHint = function updateQuickOrderCostHint() {
       const bkey = (batchEl?.value || '').trim() || batchKeyFromIsoDate(dateEl?.value || '');
       const existingQty = (bkey && tierData?.cluster_qtys?.[bkey]?.[ptype]) || 0;
       const projectedQty = existingQty + q;
-      estUnitCost = lookupSupplierTierPrice(tierData, ptype, projectedQty);
+      const baseTier = lookupSupplierTierPrice(tierData, ptype, projectedQty);
+      estUnitCost = baseTier > 0 ? (baseTier + acc.costUnit) : 0;
       hintEl.classList.remove('is-manual');
       if (estUnitCost > 0 && q > 0) {
-        hintEl.textContent = `Tự tính: ~${fmtInt(estUnitCost)} đ/cái (${fmtInt(projectedQty)} SL cụm → ~${fmtInt(q * estUnitCost)} đ)`;
+        const pkExpr = acc.costUnit > 0 ? ` (${fmtInt(baseTier)} + ${fmtInt(acc.costUnit)} PK)` : '';
+        hintEl.textContent = `Tự tính: ~${fmtInt(estUnitCost)} đ/cái${pkExpr} · ${fmtInt(projectedQty)} SL cụm → ~${fmtInt(q * estUnitCost)} đ`;
       } else {
         hintEl.textContent = 'Để trống để tự tính theo bậc SL cụm';
       }
@@ -1259,18 +1599,21 @@ window.updateQuickOrderCostHint = function updateQuickOrderCostHint() {
     const rawSellTotal = (sellTotalEl?.value || '').trim();
     const sellUnit = Math.max(0, parseInt(sellUnitEl?.value || '0', 10) || 0);
     const sellTotal = rawSellTotal !== '' ? Math.max(0, parseInt(rawSellTotal, 10) || 0) : (q * sellUnit);
+    const pkSummary = (acc.costUnit > 0 || acc.sellUnit > 0)
+      ? `<span>PK (${acc.count}): <strong>X +${fmtInt(acc.costUnit)} · W +${fmtInt(acc.sellUnit)} đ/cái</strong></span>`
+      : '';
     if (sellTotal > 0) {
       const profit = sellTotal - estCostTotal;
       const margin = Math.round((profit / sellTotal) * 1000) / 10;
       const tone = profit < 0 ? 'is-neg' : (margin < 25 ? 'is-warn' : 'is-pos');
       const sign = profit >= 0 ? '+' : '';
       profitEl.className = `order-profit-preview-bar ${tone}`;
-      profitEl.innerHTML = `<span>Doanh thu: <strong>${fmtInt(sellTotal)} đ</strong></span>`
+      profitEl.innerHTML = `${pkSummary}<span>Doanh thu: <strong>${fmtInt(sellTotal)} đ</strong></span>`
         + `<span>Giá vốn (nhập + phí): <strong>${fmtInt(estCostTotal)} đ</strong></span>`
         + `<span class="opp-profit">Lãi gộp dự kiến: <strong>${sign}${fmtInt(profit)} đ (${margin}%)</strong></span>`;
     } else {
       profitEl.className = 'order-profit-preview-bar is-empty';
-      profitEl.innerHTML = `<span>Giá vốn dự kiến: <strong>${fmtInt(estCostTotal)} đ</strong></span>`
+      profitEl.innerHTML = `${pkSummary}<span>Giá vốn dự kiến: <strong>${fmtInt(estCostTotal)} đ</strong></span>`
         + `<span class="muted">Nhập <strong>Đơn giá bán</strong> hoặc <strong>Tổng doanh thu</strong> của khách để tự tính Lãi gộp</span>`;
     }
   }
@@ -1435,7 +1778,7 @@ window.initSupplierBatchUI = function initSupplierBatchUI(preserveMode) {
       + `</svg>`;
   }
 
-  // 4. Live Spreadsheet Row Calculations + Product-Type Tier Preview + Automated Revenue/Profit + VAT 8%/10%
+  // 4. Live Spreadsheet Row Calculations + Product-Type Tier Preview + Lanyard Accessories + Revenue/Profit + VAT 8%/10%
   document.querySelectorAll('[data-sheet-row]').forEach(row => {
     if (row.dataset.sheetBound === '1') return;
     row.dataset.sheetBound = '1';
@@ -1447,12 +1790,26 @@ window.initSupplierBatchUI = function initSupplierBatchUI(preserveMode) {
     const priceEl = row.querySelector('[data-sheet-price]');
     const subEl = row.querySelector('[data-sheet-subtotal]');
     const hintEl = row.querySelector('[data-sheet-tier-hint]');
+    const pkCostHintEl = row.querySelector('[data-sheet-pk-cost]');
+    const pkSellHintEl = row.querySelector('[data-sheet-pk-sell]');
     const sellPriceEl = row.querySelector('[data-sheet-sell-price]');
     const revEl = row.querySelector('[data-sheet-rev-total]');
     const profitTagEl = row.querySelector('[data-sheet-profit-tag]');
     const vatEl = row.querySelector('[data-sheet-vat]');
     const extraEl = row.querySelector('[data-sheet-extra]');
     const saveBtn = row.querySelector('.sheet-act-btn.is-save');
+    const rowAccWrap = row.querySelector('[data-row-acc-wrap]');
+    const rowAccPop = row.querySelector('[data-row-acc-popover]');
+    const rowAccTrigger = row.querySelector('[data-row-acc-trigger]');
+    const rowAccBtnLabel = row.querySelector('[data-row-acc-btn-label]');
+    const rowAccTags = row.querySelector('[data-row-acc-tags]');
+
+    if (rowAccPop && rowAccPop.dataset.popBound !== '1') {
+      rowAccPop.dataset.popBound = '1';
+      rowAccPop.addEventListener('toggle', e => {
+        if (e.newState === 'open') positionRowAccPopover(rowAccPop);
+      });
+    }
 
     const syncSelectColor = () => {
       if (!typeEl) return;
@@ -1462,6 +1819,49 @@ window.initSupplierBatchUI = function initSupplierBatchUI(preserveMode) {
       typeEl.style.setProperty('--ptype-color', clr);
     };
 
+    const getRowAccessories = (tierData, ptype) => {
+      const isLanyard = isLanyardProductType(tierData, ptype);
+      if (isNewRow) {
+        const bar = document.getElementById('quickAddAccBar');
+        const chips = document.getElementById('quickAddAccChips');
+        const sumBadge = document.getElementById('quickAddAccSummary');
+        if (bar) bar.hidden = !isLanyard;
+        if (!isLanyard && chips) {
+          chips.querySelectorAll('input[name="accessories[]"]:checked').forEach(cb => { cb.checked = false; });
+        }
+        const acc = isLanyard ? sumCheckedAccessories(chips) : {costUnit: 0, sellUnit: 0, count: 0, shorts: []};
+        if (sumBadge) {
+          if (acc.count > 0) {
+            sumBadge.hidden = false;
+            sumBadge.textContent = `Đã chọn ${acc.count} PK: Xưởng +${fmtInt(acc.costUnit)}đ · Web +${fmtInt(acc.sellUnit)}đ/cái`;
+          } else {
+            sumBadge.hidden = true;
+            sumBadge.textContent = '';
+          }
+        }
+        return acc;
+      }
+
+      if (rowAccWrap) rowAccWrap.hidden = !isLanyard;
+      if (!isLanyard && rowAccPop) {
+        rowAccPop.querySelectorAll('input[name="accessories[]"]:checked').forEach(cb => { cb.checked = false; });
+      }
+      const acc = isLanyard ? sumCheckedAccessories(rowAccPop) : {costUnit: 0, sellUnit: 0, count: 0, shorts: []};
+      if (rowAccBtnLabel) rowAccBtnLabel.textContent = acc.count > 0 ? `PK (${acc.count})` : '+ PK';
+      if (rowAccTrigger) rowAccTrigger.classList.toggle('has-acc', acc.count > 0);
+      if (rowAccTags) {
+        if (acc.shorts.length) {
+          rowAccTags.hidden = false;
+          rowAccTags.textContent = acc.shorts.join(', ');
+          rowAccTags.title = acc.shorts.join(', ');
+        } else {
+          rowAccTags.hidden = true;
+          rowAccTags.textContent = '';
+        }
+      }
+      return acc;
+    };
+
     const computeEffectiveUnitPrice = () => {
       const tierData = readSupplierTierData();
       const tierCats = tierData?.tier_categories || [];
@@ -1469,39 +1869,53 @@ window.initSupplierBatchUI = function initSupplierBatchUI(preserveMode) {
       const bkey = batchEl?.value || row.dataset.origBatch || '';
       const q = Math.max(0, parseInt(qtyEl?.value || '0', 10) || 0);
       const pRaw = (priceEl?.value || '').trim();
+      const acc = getRowAccessories(tierData, ptype);
 
       if (isNewRow) {
         const existingQty = (bkey && tierData?.cluster_qtys?.[bkey]?.[ptype]) || 0;
-        if (pRaw !== '') return {mode: 'manual', unit: Math.max(0, parseInt(pRaw, 10) || 0), existingQty, projectedQty: existingQty + q, ptype, bkey};
-        if (!tierCats.includes(ptype)) return {mode: 'manual_required', unit: 0, existingQty, projectedQty: existingQty + q, ptype, bkey};
+        if (pRaw !== '') {
+          return {mode: 'manual', unit: Math.max(0, parseInt(pRaw, 10) || 0), baseTier: 0, existingQty, projectedQty: existingQty + q, ptype, bkey, acc};
+        }
+        if (!tierCats.includes(ptype)) {
+          return {mode: 'manual_required', unit: acc.costUnit, baseTier: 0, existingQty, projectedQty: existingQty + q, ptype, bkey, acc};
+        }
         const projectedQty = existingQty + q;
-        return {mode: 'auto', unit: lookupSupplierTierPrice(tierData, ptype, projectedQty), existingQty, projectedQty, ptype, bkey};
+        const baseTier = lookupSupplierTierPrice(tierData, ptype, projectedQty);
+        return {mode: 'auto', unit: baseTier > 0 ? (baseTier + acc.costUnit) : 0, baseTier, existingQty, projectedQty, ptype, bkey, acc};
       }
 
       const origPriceStr = String(row.dataset.origPrice ?? '');
+      const origPrice = Math.max(0, parseInt(origPriceStr || '0', 10) || 0);
       const origPtype = row.dataset.origPtype || 'lanyard';
       const origBatch = row.dataset.origBatch || '';
       const origQty = parseInt(row.dataset.origQty || '0', 10) || 0;
+      const origAccCost = Math.max(0, parseInt(row.dataset.origAccCost || '0', 10) || 0);
+      const deltaAccCost = acc.costUnit - origAccCost;
       const isOrigManual = row.dataset.manualCost === '1';
       const isCancelled = row.dataset.cancelled === '1';
 
-      if (pRaw !== '' && (isOrigManual || pRaw !== origPriceStr)) {
-        return {mode: 'manual', unit: Math.max(0, parseInt(pRaw, 10) || 0), projectedQty: q};
+      if (pRaw !== '' && pRaw !== origPriceStr) {
+        return {mode: 'manual', unit: Math.max(0, parseInt(pRaw, 10) || 0), baseTier: 0, projectedQty: q, acc};
+      }
+      if (pRaw !== '' && isOrigManual) {
+        const adj = Math.max(0, origPrice + deltaAccCost);
+        return {mode: deltaAccCost !== 0 ? 'manual_delta' : 'manual', unit: adj, baseTier: 0, projectedQty: q, acc};
       }
 
-      const willRecalc = (pRaw === '') || (ptype !== origPtype) || (bkey !== origBatch) || (q !== origQty);
+      const willRecalc = (pRaw === '') || (ptype !== origPtype) || (bkey !== origBatch) || (q !== origQty) || (deltaAccCost !== 0);
       if (!willRecalc) {
-        return {mode: 'unchanged', unit: Math.max(0, parseInt(origPriceStr || '0', 10) || 0), projectedQty: q};
+        return {mode: 'unchanged', unit: origPrice, baseTier: Math.max(0, origPrice - origAccCost), projectedQty: q, acc};
       }
 
       if (!tierCats.includes(ptype)) {
-        return {mode: 'manual_required', unit: 0, projectedQty: q};
+        return {mode: 'manual_required', unit: acc.costUnit, baseTier: 0, projectedQty: q, acc};
       }
       const baseQty = (bkey && tierData?.cluster_qtys?.[bkey]?.[ptype]) || 0;
       const projectedQty = (!isCancelled && bkey === origBatch && ptype === origPtype)
         ? Math.max(0, baseQty - origQty) + q
         : baseQty + q;
-      return {mode: 'auto_preview', unit: lookupSupplierTierPrice(tierData, ptype, projectedQty), projectedQty};
+      const baseTier = lookupSupplierTierPrice(tierData, ptype, projectedQty);
+      return {mode: 'auto_preview', unit: baseTier > 0 ? (baseTier + acc.costUnit) : 0, baseTier, projectedQty, acc};
     };
 
     const syncQuickTypeButtons = () => {
@@ -1511,19 +1925,85 @@ window.initSupplierBatchUI = function initSupplierBatchUI(preserveMode) {
       });
     };
 
-    const updateRevenueAndProfit = (q, unitCost) => {
+    const allowEmptyEl = isNewRow
+      ? document.querySelector('#quickAddRowForm input[name="allow_empty_sell"]')
+      : null;
+
+    const resetNewRowAutoSell = () => {
+      if (!isNewRow || !sellPriceEl) return;
+      sellPriceEl.dataset.autoSell = '1';
+      if (allowEmptyEl) allowEmptyEl.value = '0';
+    };
+
+    const syncNewRowAutoSellPrice = (tierData, ptype, q, acc) => {
+      if (!isNewRow || !sellPriceEl) return;
+      const webBase = lookupWebSellUnitPrice(tierData, ptype, q, specEl?.value || '');
+      const accSell = acc?.sellUnit || 0;
+      const lastAcc = parseInt(sellPriceEl.dataset.lastAccSell || '0', 10) || 0;
+      if (sellPriceEl.dataset.autoSell !== '0') {
+        if (webBase > 0) {
+          sellPriceEl.value = String(webBase + accSell);
+          sellPriceEl.placeholder = 'Tự điền web';
+          sellPriceEl.classList.add('is-auto-filled');
+          if (allowEmptyEl) allowEmptyEl.value = '0';
+        } else {
+          sellPriceEl.value = '';
+          sellPriceEl.placeholder = 'Nhập giá bán';
+          sellPriceEl.classList.remove('is-auto-filled');
+        }
+      } else {
+        const rawNow = (sellPriceEl.value || '').trim();
+        if (accSell !== lastAcc && rawNow !== '') {
+          const cur = Math.max(0, parseInt(rawNow, 10) || 0);
+          sellPriceEl.value = String(Math.max(0, cur + (accSell - lastAcc)));
+        }
+      }
+      sellPriceEl.dataset.lastAccSell = String(accSell);
+    };
+
+    const syncExistingSellPlaceholder = (tierData, ptype, q, acc) => {
+      if (isNewRow || !sellPriceEl) return;
+      if ((sellPriceEl.value || '').trim() !== '') return;
+      const webBase = lookupWebSellUnitPrice(tierData, ptype, q, specEl?.value || '');
+      const accSell = acc?.sellUnit || 0;
+      sellPriceEl.placeholder = webBase > 0 ? ('~' + fmtInt(webBase + accSell)) : 'Giá bán';
+    };
+
+    const updateRevenueAndProfit = (q, unitCost, acc) => {
       if (!revEl || !profitTagEl) return;
       const extra = Math.max(0, parseInt(extraEl?.value || '0', 10) || 0);
       const costTotal = q * (unitCost || 0) + extra;
       const rawSell = (sellPriceEl?.value || '').trim();
+      const accSell = acc?.sellUnit || 0;
       let sellTotal = 0;
+
+      if (pkSellHintEl) {
+        if (accSell > 0) {
+          pkSellHintEl.hidden = false;
+          pkSellHintEl.textContent = `+${fmtInt(accSell)}đ PK`;
+        } else {
+          pkSellHintEl.hidden = true;
+          pkSellHintEl.textContent = '';
+        }
+      }
 
       if (!isNewRow) {
         const origSellUnit = parseInt(row.dataset.origSellUnit || '0', 10) || 0;
         const origSellTotal = parseInt(row.dataset.origSellTotal || '0', 10) || 0;
         const origQty = parseInt(row.dataset.origQty || '0', 10) || 0;
+        const origAccSell = parseInt(row.dataset.origAccSell || '0', 10) || 0;
+        const deltaAccSell = accSell - origAccSell;
         const curSellUnit = rawSell === '' ? 0 : Math.max(0, parseInt(rawSell, 10) || 0);
-        if (curSellUnit === origSellUnit && q === origQty && origSellTotal > 0) {
+        if (rawSell === '') {
+          sellTotal = 0;
+        } else if (curSellUnit !== origSellUnit) {
+          sellTotal = curSellUnit > 0 ? q * curSellUnit : 0;
+        } else if (deltaAccSell !== 0 && origSellUnit > 0) {
+          const adjUnit = Math.max(0, origSellUnit + deltaAccSell);
+          sellTotal = (q === origQty && origSellTotal !== origQty * origSellUnit)
+            ? Math.max(0, origSellTotal + q * deltaAccSell)
+            : q * adjUnit;
+        } else if (q === origQty && origSellTotal > 0) {
           sellTotal = origSellTotal;
         } else {
           sellTotal = curSellUnit > 0 ? q * curSellUnit : 0;
@@ -1550,11 +2030,25 @@ window.initSupplierBatchUI = function initSupplierBatchUI(preserveMode) {
     const updateSubtotal = () => {
       if (!subEl || !qtyEl || !priceEl) return;
       syncSelectColor();
+      const tierData = readSupplierTierData();
+      const ptype = typeEl?.value || row.dataset.origPtype || 'lanyard';
       const q = Math.max(0, parseInt(qtyEl.value || '0', 10) || 0);
       const calc = computeEffectiveUnitPrice();
+      const acc = calc.acc || {costUnit: 0, sellUnit: 0, count: 0, shorts: []};
+
+      if (pkCostHintEl) {
+        if (acc.costUnit > 0) {
+          pkCostHintEl.hidden = false;
+          pkCostHintEl.textContent = `+${fmtInt(acc.costUnit)}đ PK`;
+        } else {
+          pkCostHintEl.hidden = true;
+          pkCostHintEl.textContent = '';
+        }
+      }
 
       if (isNewRow) {
         syncQuickTypeButtons();
+        syncNewRowAutoSellPrice(tierData, calc.ptype || ptype, q, acc);
         const summaryEl = document.getElementById('quickAddTierSummary');
         const typeText = typeEl?.selectedOptions?.[0]?.textContent?.trim() || calc.ptype;
         const weekText = batchEl?.selectedOptions?.[0]?.textContent?.trim() || '';
@@ -1577,13 +2071,20 @@ window.initSupplierBatchUI = function initSupplierBatchUI(preserveMode) {
         } else if (calc.unit > 0 && q > 0) {
           priceEl.placeholder = '~' + fmtInt(calc.unit);
           subEl.textContent = '~' + fmtInt(q * calc.unit) + ' đ';
-          if (hintEl) hintEl.textContent = `${fmtInt(calc.projectedQty)} SL · ${fmtInt(calc.unit)} đ`;
+          if (hintEl) {
+            hintEl.textContent = acc.costUnit > 0
+              ? `${fmtInt(calc.baseTier)} + ${fmtInt(acc.costUnit)} PK`
+              : `${fmtInt(calc.projectedQty)} SL · ${fmtInt(calc.unit)} đ`;
+          }
           if (summaryEl) {
             summaryEl.classList.remove('is-manual');
             const qtyExpr = calc.existingQty > 0
               ? `đang có ${fmtInt(calc.existingQty)} + ${fmtInt(q)} = ${fmtInt(calc.projectedQty)} SL`
               : `${fmtInt(q)} SL`;
-            summaryEl.textContent = `Đợt ${weekText} · ${typeText}: ${qtyExpr} → tra bảng ${typeText}: ${fmtInt(calc.unit)} đ/cái`;
+            const priceExpr = acc.costUnit > 0
+              ? `${fmtInt(calc.baseTier)} + ${fmtInt(acc.costUnit)} PK = ${fmtInt(calc.unit)} đ/cái`
+              : `${fmtInt(calc.unit)} đ/cái`;
+            summaryEl.textContent = `Đợt ${weekText} · ${typeText}: ${qtyExpr} → ${priceExpr}`;
           }
         } else {
           priceEl.placeholder = 'Tự tính';
@@ -1594,9 +2095,11 @@ window.initSupplierBatchUI = function initSupplierBatchUI(preserveMode) {
             summaryEl.textContent = '';
           }
         }
-        updateRevenueAndProfit(q, calc.unit);
+        updateRevenueAndProfit(q, calc.unit, acc);
         return;
       }
+
+      syncExistingSellPlaceholder(tierData, ptype, q, acc);
 
       if (calc.mode === 'unchanged') {
         subEl.textContent = fmtInt(q * calc.unit) + ' đ';
@@ -1604,17 +2107,24 @@ window.initSupplierBatchUI = function initSupplierBatchUI(preserveMode) {
       } else if (calc.mode === 'manual') {
         subEl.textContent = fmtInt(q * calc.unit) + ' đ';
         if (hintEl) hintEl.textContent = 'Giá tay';
+      } else if (calc.mode === 'manual_delta') {
+        subEl.textContent = '~' + fmtInt(q * calc.unit) + ' đ';
+        if (hintEl) hintEl.textContent = `Lưu → ${fmtInt(calc.unit)} đ (tay + PK)`;
       } else if (calc.mode === 'manual_required') {
         subEl.innerHTML = '<span class="sheet-tier-manual">Nhập giá tay</span>';
         if (hintEl) hintEl.textContent = 'Lưu → 0 đ nếu trống';
       } else if (calc.unit > 0) {
         subEl.textContent = '~' + fmtInt(q * calc.unit) + ' đ';
-        if (hintEl) hintEl.textContent = `Lưu → ${fmtInt(calc.unit)} đ (${fmtInt(calc.projectedQty)} SL)`;
+        if (hintEl) {
+          hintEl.textContent = acc.costUnit > 0
+            ? `Lưu → ${fmtInt(calc.baseTier)} + ${fmtInt(acc.costUnit)} PK`
+            : `Lưu → ${fmtInt(calc.unit)} đ (${fmtInt(calc.projectedQty)} SL)`;
+        }
       } else {
         subEl.textContent = 'Tự tính';
         if (hintEl) hintEl.textContent = '';
       }
-      updateRevenueAndProfit(q, calc.unit);
+      updateRevenueAndProfit(q, calc.unit, acc);
     };
 
     const markDirty = () => {
@@ -1631,8 +2141,17 @@ window.initSupplierBatchUI = function initSupplierBatchUI(preserveMode) {
           if (!val) return;
           typeEl.value = val;
           typeEl.dataset.userPicked = '1';
+          resetNewRowAutoSell();
           updateSubtotal();
           if (specEl && !specEl.value.trim()) specEl.focus({preventScroll: true});
+        });
+      });
+      document.querySelectorAll('[data-quick-acc-cb]').forEach(cb => {
+        if (cb.dataset.quickAccBound === '1') return;
+        cb.dataset.quickAccBound = '1';
+        cb.addEventListener('change', () => {
+          updateSubtotal();
+          markDirty();
         });
       });
     }
@@ -1643,19 +2162,30 @@ window.initSupplierBatchUI = function initSupplierBatchUI(preserveMode) {
         const guessed = guessProductTypeFromSpec(specEl.value, readSupplierTierData());
         if (guessed && guessed !== typeEl.value && [...typeEl.options].some(o => o.value === guessed)) {
           typeEl.value = guessed;
+          resetNewRowAutoSell();
           updateSubtotal();
         }
       });
     }
 
+    const markNewRowSellManual = () => {
+      if (!isNewRow || !sellPriceEl) return;
+      sellPriceEl.dataset.autoSell = '0';
+      sellPriceEl.classList.remove('is-auto-filled');
+      if (allowEmptyEl) allowEmptyEl.value = (sellPriceEl.value || '').trim() === '' ? '1' : '0';
+    };
+
     row.querySelectorAll('input, select').forEach(ctrl => {
       ctrl.addEventListener('input', () => {
+        if (ctrl === sellPriceEl && isNewRow) markNewRowSellManual();
         updateSubtotal();
         markDirty();
       });
       ctrl.addEventListener('change', e => {
-        if (ctrl === typeEl && isNewRow && e.isTrusted) {
-          typeEl.dataset.userPicked = '1';
+        if (ctrl === sellPriceEl && isNewRow) markNewRowSellManual();
+        if (ctrl === typeEl && isNewRow) {
+          if (e.isTrusted) typeEl.dataset.userPicked = '1';
+          resetNewRowAutoSell();
         }
         if (ctrl === vatEl && extraEl) {
           const vStr = (vatEl.value || '').trim().toLowerCase();
@@ -1673,13 +2203,21 @@ window.initSupplierBatchUI = function initSupplierBatchUI(preserveMode) {
       });
     });
 
-    if (isNewRow) updateSubtotal();
+    if (isNewRow) {
+      updateSubtotal();
+    } else if (sellPriceEl && (sellPriceEl.value || '').trim() === '') {
+      const td = readSupplierTierData();
+      const pt = typeEl?.value || row.dataset.origPtype || 'lanyard';
+      const q = Math.max(0, parseInt(qtyEl?.value || '0', 10) || 0);
+      syncExistingSellPlaceholder(td, pt, q, getRowAccessories(td, pt));
+    }
   });
 
-  // 5. Bind Quick-Order Modal 1-tap category buttons, live tier hint & live profit strip
+  // 5. Bind Quick-Order Modal 1-tap category buttons, accessory chips, live tier hint & live profit strip
   const qoForm = document.getElementById('quickOrderForm');
   const qoTypeWrap = document.getElementById('quickOrderTypeWrap');
   const qoTypeBtns = document.getElementById('qoTypeButtons');
+  const qoAccChips = document.getElementById('qoAccChips');
   const syncModalTypeButtons = () => {
     const qoType = document.getElementById('qoType');
     if (!qoType) return;
@@ -1699,7 +2237,7 @@ window.initSupplierBatchUI = function initSupplierBatchUI(preserveMode) {
           qoType.value = val;
           qoType.dataset.userPicked = '1';
           syncModalTypeButtons();
-          window.updateQuickOrderCostHint?.();
+          qoType.dispatchEvent(new Event('change', {bubbles: true}));
         });
       });
       qoType.addEventListener('change', e => {
@@ -1715,10 +2253,14 @@ window.initSupplierBatchUI = function initSupplierBatchUI(preserveMode) {
         if (guessed && guessed !== qoType.value && [...qoType.options].some(o => o.value === guessed)) {
           qoType.value = guessed;
           syncModalTypeButtons();
-          window.updateQuickOrderCostHint?.();
+          qoType.dispatchEvent(new Event('change', {bubbles: true}));
         }
       });
     }
+  }
+  if (qoAccChips && qoAccChips.dataset.accBound !== '1') {
+    qoAccChips.dataset.accBound = '1';
+    qoAccChips.addEventListener('change', () => window.updateQuickOrderCostHint?.());
   }
   if (qoForm && qoForm.dataset.tierBound !== '1') {
     qoForm.dataset.tierBound = '1';

@@ -483,6 +483,9 @@ class CustomerOrder(db.Model):
     cost_extra = db.Column(db.Integer, nullable=False, default=0)
     cost_total = db.Column(db.Integer, nullable=False, default=0)
     manual_cost_override = db.Column(db.Boolean, nullable=False, default=False)
+    accessories_json = db.Column(db.Text, nullable=False, default='[]')
+    accessory_cost_unit = db.Column(db.Integer, nullable=False, default=0)
+    accessory_sell_unit = db.Column(db.Integer, nullable=False, default=0)
     vat_status = db.Column(db.String(60), nullable=False, default='')
     order_status = db.Column(db.String(30), nullable=False, default='Đang sản xuất', index=True)
     supplier_paid = db.Column(db.Boolean, nullable=False, default=False, index=True)
@@ -490,6 +493,14 @@ class CustomerOrder(db.Model):
     created_at = db.Column(db.DateTime, nullable=False, default=vietnam_now)
     updated_at = db.Column(db.DateTime, nullable=False, default=vietnam_now)
     updated_by = db.Column(db.String(80), nullable=False, default='admin')
+
+    @property
+    def accessory_ids(self):
+        try:
+            vals = json.loads(self.accessories_json or '[]')
+            return [str(v) for v in vals if str(v).strip()] if isinstance(vals, list) else []
+        except Exception:
+            return []
 
     @property
     def cost_subtotal(self):

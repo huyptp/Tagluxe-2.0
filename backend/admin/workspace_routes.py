@@ -193,7 +193,9 @@ def admin_customer_detail(phone):
     from backend.admin.order_services import (
         ORDER_STATUSES, adjacent_batch_options,
         batch_label, batch_summary_metrics, build_tier_calc_payload, default_batch_key,
-        get_product_type_colors, get_product_types, infer_product_type, product_type_label,
+        get_lanyard_accessory_catalog, get_lanyard_product_types,
+        get_product_type_colors, get_product_types, infer_product_type,
+        order_accessory_labels, product_type_label, resolve_order_accessories,
     )
     query = Quote.query.filter_by(phone=phone)
     latest = query.order_by(Quote.created_at.desc(), Quote.id.desc()).first()
@@ -225,16 +227,21 @@ def admin_customer_detail(phone):
     if from_quote_id:
         src_q = db.session.get(Quote, from_quote_id)
         if src_q and src_q.phone == phone:
+            ptype = infer_product_type(src_q.category)
             spec_parts = [src_q.specs or '']
             accs = src_q.to_dict().get('accessories') or []
+            acc_ids, _acc_cost_u, acc_sell_u, _acc_names = resolve_order_accessories(accs, ptype)
             if accs:
                 spec_parts.append('Phụ kiện: ' + ', '.join(accs))
+            quote_unit = int(src_q.unit_price or 0)
             prefill_order = {
                 'quote_id': src_q.id,
-                'product_type': infer_product_type(src_q.category),
+                'product_type': ptype,
                 'product_spec': ' · '.join(p for p in spec_parts if p)[:255],
                 'quantity': src_q.quantity,
-                'sell_unit_price': src_q.unit_price,
+                'accessory_ids': acc_ids,
+                'accessory_sell_unit': acc_sell_u,
+                'sell_unit_price': quote_unit,
                 'sell_total': src_q.total_price,
                 'notes': src_q.notes or f'Chuyển từ báo giá #{src_q.id}',
             }
@@ -243,6 +250,8 @@ def admin_customer_detail(phone):
     order_metrics = batch_summary_metrics(orders)
     batch_options = adjacent_batch_options(today.year, today.month)
     tier_calc_payload = build_tier_calc_payload([b['key'] for b in batch_options])
+    lanyard_accessories = get_lanyard_accessory_catalog()
+    lanyard_types = get_lanyard_product_types()
     from backend.services.followup_reminders import last_delivery, STATE_LABELS
     return render_template(
         'admin/customer_detail.html',
@@ -256,6 +265,9 @@ def admin_customer_detail(phone):
         product_types=get_product_types(),
         product_type_colors=get_product_type_colors(),
         product_type_label=product_type_label,
+        lanyard_accessories=lanyard_accessories,
+        lanyard_types=lanyard_types,
+        order_accessory_labels=order_accessory_labels,
         order_statuses=ORDER_STATUSES,
         batch_options=batch_options,
         tier_calc_payload=tier_calc_payload,
