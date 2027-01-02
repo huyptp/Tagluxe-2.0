@@ -1549,14 +1549,6 @@
                         <div class="total-box-amount" id="ticketTotal">1.000.000 đ</div>
                     </div>
 
-                    <!-- Dynamic Volume Tier Savings Hint -->
-                    <div id="ticketUpsellWrap" style="display:none; margin-bottom:14px; flex-direction:column; gap:8px;">
-                        <div id="upsellNextTierCard" style="display:none; padding:10px 12px; border-radius:11px; background:#fffbeb; border:1px solid #fcd34d; font-size:0.8rem; color:#78350f; line-height:1.45;">
-                            <div id="upsellNextTierText" style="margin-bottom:6px; font-weight:600;"></div>
-                            <button type="button" id="upsellNextTierBtn" style="padding:5px 10px; border-radius:8px; border:1px solid #d97706; background:#ffffff; color:#92400e; font-size:0.76rem; font-weight:700; cursor:pointer;">Áp dụng mốc này →</button>
-                        </div>
-                    </div>
-
                     <!-- Benefits -->
                     <ul class="summary-benefits">
                         <li id="ticketPdfBenefit">
@@ -2335,30 +2327,6 @@
         if (totalEl) totalEl.textContent = totalText;
 
         updatePdfEligibilityUi(data);
-
-        // Render dynamic volume tier savings hint
-        const upWrap = document.getElementById('ticketUpsellWrap');
-        const ntCard = document.getElementById('upsellNextTierCard');
-        const ntText = document.getElementById('upsellNextTierText');
-        const ntBtn = document.getElementById('upsellNextTierBtn');
-        const hints = data.upsell_hints || {};
-        let anyHint = false;
-        if (ntCard && ntText && ntBtn) {
-            if (!data.is_custom_size && hints.next_tier && hints.next_tier.target_qty) {
-                const nt = hints.next_tier;
-                ntText.textContent = nt.label;
-                ntBtn.textContent = `Áp dụng mốc ${nt.target_qty} ${unitSuffix} →`;
-                ntBtn.onclick = function() {
-                    if (typeof window.tlxTrack === 'function') window.tlxTrack('upsell_click', { label: 'next_tier_' + nt.target_qty, value: nt.new_total_price });
-                    setQty(nt.target_qty, true, true);
-                };
-                ntCard.style.display = 'block';
-                anyHint = true;
-            } else {
-                ntCard.style.display = 'none';
-            }
-        }
-        if (upWrap) upWrap.style.display = anyHint ? 'flex' : 'none';
 
         if (!window._lgDockInteractionBound) {
             window._lgDockInteractionBound = true;
