@@ -1,0 +1,25 @@
+{% extends 'admin/base.html' %}
+{% block content %}
+<section class="auth-card">
+  <a class="admin-brand" href="/">
+    <img class="brand-logo" src="{{ url_for('admin.static', filename='tagluxe-logo.jpg') }}" alt="Logo TAGLUXE" width="46" height="46">
+    <span>
+      <strong>TAGLUXE</strong>
+      <small>Studio Admin</small>
+    </span>
+  </a>
+  <h1>Xác thực 2FA</h1>
+  <form method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="form-group">
+      <label for="otpCode">Mã 6 số hoặc mã khôi phục</label>
+      <input id="otpCode" name="otp_code" class="form-control" required autocomplete="one-time-code" autofocus maxlength="20" placeholder="123456">
+    </div>
+    <button class="btn btn-primary btn-block" type="submit">
+      <span>Xác nhận</span>
+      <span aria-hidden="true">→</span>
+    </button>
+  </form>
+  <a class="auth-back" href="{{ url_for('admin.admin_login') }}">← Quay lại đăng nhập</a>
+</section>
+{% endblock %}

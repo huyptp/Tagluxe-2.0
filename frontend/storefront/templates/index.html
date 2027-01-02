@@ -1,12 +1,12 @@
 {% extends 'base.html' %}
 
 {% block title %}{% if page_title %}{{ page_title }} | TagLuxe{% else %}TagLuxe - In Dây Đeo Thẻ Theo Yêu Cầu, Thẻ Nhựa PVC &amp; Vỏ Đựng Thẻ TP.HCM, Hà Nội{% endif %}{% endblock %}
-{% block meta_desc %}{% if page_description %}{{ page_description }}{% else %}Xưởng in dây đeo thẻ lụa satin theo yêu cầu, thẻ nhựa PVC 4 lớp &amp; vỏ đựng thẻ tại TP.HCM và Hà Nội. Nhận từ 10 dây, miễn phí demo 2D, tư vấn Zalo nhanh, Có VAT 8%.{% endif %}{% endblock %}
+{% block meta_desc %}{% if page_description %}{{ page_description }}{% else %}Xưởng in dây đeo thẻ lụa satin theo yêu cầu, thẻ nhựa PVC 4 lớp &amp; vỏ đựng thẻ tại TP.HCM và Hà Nội. Nhận từ 10 dây, miễn phí demo 2D, tư vấn Zalo nhanh, Có VAT 10%.{% endif %}{% endblock %}
 
 {% block canonical_path %}{{ page_path }}{% endblock %}
 {% block og_url %}{{ page_path }}{% endblock %}
 {% block og_title %}{{ page_title or 'TagLuxe — In Dây Đeo Thẻ Theo Yêu Cầu, Thẻ PVC & Vỏ Đựng Thẻ' }}{% endblock %}
-{% block og_desc %}{{ page_description or 'Dây đeo thẻ lụa satin, thẻ nhựa PVC 4 lớp & vỏ đựng thẻ in theo yêu cầu từ 10 dây. Có VAT 8%.' }}{% endblock %}
+{% block og_desc %}{{ page_description or 'Dây đeo thẻ lụa satin, thẻ nhựa PVC 4 lớp & vỏ đựng thẻ in theo yêu cầu từ 10 dây. Có VAT 10%.' }}{% endblock %}
 {% block preload_image %}
 {% if page_section == 'home' and hero_images %}
 <link rel="preload" as="image"

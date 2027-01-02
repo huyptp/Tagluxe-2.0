@@ -10,7 +10,7 @@ LASTMOD_DATE = '2026-12-25'
 HOME_FAQS = [
     {
         'q': 'Số lượng tối thiểu khi đặt in dây đeo thẻ tại TagLuxe là bao nhiêu?',
-        'a': 'TagLuxe nhận in dây đeo thẻ và thẻ nhựa PVC chỉ từ 10 cái/sợi, vỏ/bao đựng thẻ in UV từ 20 cái. Đơn hàng số lượng càng lớn đơn giá bậc xưởng càng giảm sâu (chỉ từ 12.000đ/dây cho đơn lớn).',
+        'a': 'TagLuxe nhận in dây đeo thẻ và thẻ nhựa PVC chỉ từ 10 cái/sợi, vỏ/bao đựng thẻ in UV từ 20 cái. Đơn hàng số lượng càng lớn đơn giá bậc xưởng càng giảm sâu (chỉ từ 11.000đ/dây cho đơn lớn).',
     },
     {
         'q': 'TagLuxe có hỗ trợ thiết kế demo 2D miễn phí trước khi in không?',
@@ -26,7 +26,7 @@ HOME_FAQS = [
     },
     {
         'q': 'TagLuxe có xuất hóa đơn đỏ VAT (GTGT) và gửi file báo giá PDF cho công ty không?',
-        'a': 'Có. TagLuxe hỗ trợ xuất hóa đơn điện tử VAT 8% hợp lệ cho doanh nghiệp, trường học và tổ chức. Với các đơn hàng cần xuất hóa đơn VAT từ 5.000.000 đ trở lên, bạn có thể tải trực tiếp file PDF báo giá chính thức ngay trên website; các đơn thường xưởng tư vấn và gửi Demo 2D trực tiếp qua Zalo 0343 019 097.',
+        'a': 'Có. TagLuxe hỗ trợ xuất hóa đơn điện tử VAT 10% hợp lệ cho doanh nghiệp, trường học và tổ chức. Với các đơn hàng cần xuất hóa đơn VAT từ 5.000.000 đ trở lên, bạn có thể tải trực tiếp file PDF báo giá chính thức ngay trên website; các đơn thường xưởng tư vấn và gửi Demo 2D trực tiếp qua Zalo 0343 019 097.',
     },
     {
         'q': 'Thẻ nhựa PVC và vỏ đựng thẻ có in theo thiết kế riêng không?',
@@ -38,11 +38,11 @@ LANDING_PAGES = [
     {
         'slug': 'in-day-deo-the-doanh-nghiep',
         'nav_label': 'Doanh nghiệp & Công ty',
-        'badge': 'GIẢI PHÁP DOANH NGHIỆP B2B · XUẤT VAT 8%',
+        'badge': 'GIẢI PHÁP DOANH NGHIỆP B2B · XUẤT VAT 10%',
         'title': 'In Dây Đeo Thẻ Nhân Viên Công Ty & Doanh Nghiệp (Có VAT) | TagLuxe',
-        'meta_desc': 'Xưởng in dây đeo thẻ nhân viên công ty lụa satin 2 mặt chuẩn màu thương hiệu. Nhận từ 10 dây, miễn phí demo 2D, tư vấn Zalo nhanh, xuất hóa đơn VAT 8%.',
+        'meta_desc': 'Xưởng in dây đeo thẻ nhân viên công ty lụa satin 2 mặt chuẩn màu thương hiệu. Nhận từ 10 dây, miễn phí demo 2D, tư vấn Zalo nhanh, xuất hóa đơn VAT 10%.',
         'h1': 'In Dây Đeo Thẻ Nhân Viên Doanh Nghiệp — Chuẩn Nhận Diện & Xuất Hóa Đơn VAT',
-        'subtitle': 'Giải pháp cho phòng Hành chính – Nhân sự (HR/Admin): dây lụa satin in logo sắc nét 2 mặt, phối khóa an toàn & vỏ đựng thẻ đồng bộ, hỗ trợ xuất hóa đơn VAT 8% và file PDF báo giá cho đơn VAT từ 5 triệu.',
+        'subtitle': 'Giải pháp cho phòng Hành chính – Nhân sự (HR/Admin): dây lụa satin in logo sắc nét 2 mặt, phối khóa an toàn & vỏ đựng thẻ đồng bộ, hỗ trợ xuất hóa đơn VAT 10% và file PDF báo giá cho đơn VAT từ 5 triệu.',
         'calc_cat': 'lanyard',
         'calc_qty': 100,
         'calc_width': '2.0',
@@ -50,7 +50,7 @@ LANDING_PAGES = [
         'pricing_title': 'Bảng giá xưởng in dây đeo thẻ nhân viên doanh nghiệp',
         'highlights': [
             ('Chuẩn màu Brand Guideline', 'In chuyển nhiệt độ phân giải cao, giữ đúng mã màu logo doanh nghiệp ở cả 2 mặt dây, không lem viền chữ nhỏ.'),
-            ('Hóa đơn VAT 8% & PDF cho đơn từ 5tr', 'Hỗ trợ đầy đủ hóa đơn điện tử VAT 8%; đơn có VAT từ 5.000.000 đ được tải file báo giá PDF chính thức ngay trên website để trình duyệt nội bộ.'),
+            ('Hóa đơn VAT 10% & PDF cho đơn từ 5tr', 'Hỗ trợ đầy đủ hóa đơn điện tử VAT 10%; đơn có VAT từ 5.000.000 đ được tải file báo giá PDF chính thức ngay trên website để trình duyệt nội bộ.'),
             ('Lưu file in tái bản cho nhân sự mới', 'TagLuxe lưu trữ file thiết kế chuẩn tại xưởng — khi công ty tuyển thêm nhân sự, chỉ cần đặt bổ sung từ 10 sợi với giá ưu đãi.'),
             ('Giao hàng tận văn phòng toàn quốc', 'Hai cơ sở sản xuất & hỗ trợ trực tiếp tại TP.HCM và Hà Nội, miễn phí giao nội thành TP.HCM cho đơn từ 100 dây.'),
         ],
@@ -121,7 +121,7 @@ LANDING_PAGES = [
         ],
         'faqs': [
             {'q': 'In 10 đến 20 dây đeo thẻ giá bao nhiêu 1 sợi?', 'a': 'Với số lượng 10–21 sợi bản chuẩn 2.0 cm, giá xưởng là 28.000đ/sợi (bản 1.5 cm chỉ 27.000đ/sợi), đã bao gồm in 2 mặt full màu và móc kim loại tiêu chuẩn.'},
-            {'q': 'Tôi cần in 40 dây, có cách nào tiết kiệm hơn không?', 'a': 'Ở mốc 46–70 dây đơn giá giảm mạnh từ 25.000đ xuống chỉ còn 20.000đ/sợi — tức là in 46 dây (920.000đ) thậm chí RẺ HƠN in 40 dây (1.000.000đ) và bạn có thêm 6 dây dự phòng!'},
+            {'q': 'Tôi cần in 40 dây, có cách nào tiết kiệm hơn không?', 'a': 'Ở mốc 46–70 dây đơn giá giảm xuống chỉ còn 20.000đ/sợi (so với 22.000đ ở mốc 32–45 dây) — chỉ thêm 40.000đ tổng tiền (920.000đ so với 880.000đ) là bạn có thêm hẳn 6 dây dự phòng!'},
         ],
     },
     {
@@ -140,7 +140,7 @@ LANDING_PAGES = [
         'highlights': [
             ('Màu sắc trẻ trung, in full họa tiết', 'Thỏa sức thiết kế nền gradient, mascot CLB, slogan năng động với công nghệ in chuyển nhiệt sắc nét 2 mặt.'),
             ('Khóa an toàn (Breakaway) cho học sinh', 'Tùy chọn khóa nhựa tự bung khi bị giật mạnh, đảm bảo an toàn tuyệt đối cho học sinh tiểu học & THCS.'),
-            ('Giá tốt cho đơn toàn trường 500–5.000+ dây', 'Chiết khấu bậc xưởng sâu xuống tới 12.000đ–15.000đ/dây cho đơn đầu năm học, kèm đầy đủ hóa đơn VAT 8%.'),
+            ('Giá tốt cho đơn toàn trường 500–5.000+ dây', 'Chiết khấu bậc xưởng sâu xuống tới 12.000đ–15.000đ/dây cho đơn đầu năm học, kèm đầy đủ hóa đơn VAT 10%.'),
             ('Nhận in nhanh cho CLB từ 10–30 thành viên', 'Các CLB, đội nhóm sự kiện sinh viên vẫn đặt in dễ dàng từ 10 dây với demo 2D miễn phí.'),
         ],
         'specs': [
@@ -149,7 +149,7 @@ LANDING_PAGES = [
         ],
         'faqs': [
             {'q': 'CLB sinh viên chưa biết thiết kế bằng AI/Photoshop có đặt in được không?', 'a': 'Hoàn toàn được. Bạn chỉ cần gửi logo CLB, bảng màu và dòng chữ mong muốn, designer của TagLuxe sẽ dựng mockup 2D miễn phí để ban chủ nhiệm duyệt.'},
-            {'q': 'Nhà trường đặt 1.000 dây đeo thẻ có xuất hóa đơn đỏ và gửi mẫu thực tế không?', 'a': 'Có. Với đơn số lượng lớn cho trường học (có VAT từ 5 triệu), TagLuxe cung cấp báo giá PDF chính thức, hóa đơn VAT 8% đầy đủ và hỗ trợ gửi mẫu chất liệu kiểm tra.'},
+            {'q': 'Nhà trường đặt 1.000 dây đeo thẻ có xuất hóa đơn đỏ và gửi mẫu thực tế không?', 'a': 'Có. Với đơn số lượng lớn cho trường học (có VAT từ 5 triệu), TagLuxe cung cấp báo giá PDF chính thức, hóa đơn VAT 10% đầy đủ và hỗ trợ gửi mẫu chất liệu kiểm tra.'},
         ],
     },
     {
@@ -186,7 +186,7 @@ LANDING_PAGES = [
         'nav_label': 'Bệnh viện & Y tế',
         'badge': 'BỆNH VIỆN · PHÒNG KHÁM · NHÀ THUỐC',
         'title': 'In Dây Đeo Thẻ Bệnh Viện, Phòng Khám Có Khóa An Toàn | TagLuxe',
-        'meta_desc': 'In dây đeo thẻ bác sĩ, điều dưỡng, nhân viên y tế kèm khóa an toàn Breakaway tự bung và yoyo rút thẻ. Dây satin dễ vệ sinh, in sắc nét, xuất hóa đơn VAT 8%.',
+        'meta_desc': 'In dây đeo thẻ bác sĩ, điều dưỡng, nhân viên y tế kèm khóa an toàn Breakaway tự bung và yoyo rút thẻ. Dây satin dễ vệ sinh, in sắc nét, xuất hóa đơn VAT 10%.',
         'h1': 'In Dây Đeo Thẻ Bệnh Viện, Phòng Khám & Hệ Thống Y Tế — Tích Hợp Khóa An Toàn',
         'subtitle': 'Thiết kế chuyên biệt cho môi trường bệnh viện và phòng khám: dây lụa mịn dễ vệ sinh, trang bị khóa an toàn sau gáy (Breakaway) tự bung chống siết cổ và phân màu nhận diện từng khoa phòng.',
         'calc_cat': 'lanyard',
@@ -198,7 +198,7 @@ LANDING_PAGES = [
             ('Khóa an toàn Breakaway chuẩn bệnh viện', 'Khóa nhựa sau cổ tự động bật mở khi có lực kéo mạnh, bảo vệ bác sĩ & điều dưỡng trong các tình huống cấp cứu.'),
             ('Bền màu khi vệ sinh sát khuẩn định kỳ', 'Mực chuyển nhiệt thấm sâu vào sợi lụa satin, không bong tróc chữ hay logo khi giặt sạch thường xuyên.'),
             ('Phân loại chức danh rõ ràng', 'Dễ dàng phối màu dây và viền thẻ theo Bác sĩ – Điều dưỡng – Kỹ thuật viên – Thực tập sinh.'),
-            ('Hóa đơn VAT & chứng từ đầy đủ', 'Hỗ trợ xuất hóa đơn điện tử VAT 8%, hợp đồng và file báo giá PDF chính thức cho đơn VAT từ 5 triệu.'),
+            ('Hóa đơn VAT & chứng từ đầy đủ', 'Hỗ trợ xuất hóa đơn điện tử VAT 10%, hợp đồng và file báo giá PDF chính thức cho đơn VAT từ 5 triệu.'),
         ],
         'specs': [
             'Dây bản 2.0 cm lụa satin + Khóa an toàn sau gáy (+2.500đ/dây) + Móc kim loại bền bỉ.',
@@ -206,7 +206,7 @@ LANDING_PAGES = [
         ],
         'faqs': [
             {'q': 'Bệnh viện cần đặt thêm khóa an toàn sau gáy cho toàn bộ dây có sẵn không?', 'a': 'Có sẵn tại xưởng. Bạn chỉ cần tick chọn phụ kiện "Khóa bảo hiểm (an toàn)" trong bảng tra giá, chi phí chỉ +2.500đ/dây.'},
-            {'q': 'TagLuxe có hỗ trợ hồ sơ báo giá và xuất VAT 8% cho phòng khám/bệnh viện không?', 'a': 'Có. TagLuxe xuất hóa đơn điện tử VAT 8% hợp lệ và cung cấp file PDF báo giá chính thức cho đơn có VAT từ 5.000.000 đ trở lên.'},
+            {'q': 'TagLuxe có hỗ trợ hồ sơ báo giá và xuất VAT 10% cho phòng khám/bệnh viện không?', 'a': 'Có. TagLuxe xuất hóa đơn điện tử VAT 10% hợp lệ và cung cấp file PDF báo giá chính thức cho đơn có VAT từ 5.000.000 đ trở lên.'},
         ],
     },
     {
@@ -214,7 +214,7 @@ LANDING_PAGES = [
         'nav_label': 'Thẻ nhựa PVC 4 lớp',
         'badge': 'THẺ NHỰA PVC CHUẨN ATM 0.76MM · CHỐNG NƯỚC 100%',
         'title': 'In Thẻ Nhựa PVC Nhân Viên, Thẻ Sinh Viên & Thẻ Sự Kiện Giá Xưởng | TagLuxe',
-        'meta_desc': 'Xưởng in thẻ nhựa PVC 4 lớp dày 0.76mm chuẩn ATM (5.4x8.6, 7x11, 9x12 cm) in full màu 2 mặt chống nước, nhận từ 10 thẻ, giá từ 6.000đ/thẻ, có VAT 8%.',
+        'meta_desc': 'Xưởng in thẻ nhựa PVC 4 lớp dày 0.76mm chuẩn ATM (5.4x8.6, 7x11, 9x12 cm) in full màu 2 mặt chống nước, nhận từ 10 thẻ, giá từ 6.000đ/thẻ, có VAT 10%.',
         'h1': 'In Thẻ Nhựa PVC 4 Lớp Chuẩn ATM — Sắc Nét 2 Mặt, Chống Nước 100%',
         'subtitle': 'Chuyên in thẻ nhân viên, thẻ ra vào, thẻ thành viên VIP, thẻ BTC/đại biểu sự kiện khổ 5.4×8.6 cm, 7×11 cm và 9×12 cm. Hỗ trợ in biến đổi họ tên, ảnh chân dung, mã QR từng thẻ và đục lỗ đeo dây.',
         'calc_cat': 'pvc',
@@ -226,7 +226,7 @@ LANDING_PAGES = [
             ('Nhựa PVC 4 lớp ép nhiệt chuẩn ISO 7810', 'Độ dày 0.76 mm chắc chắn như thẻ ATM ngân hàng, bo tròn 4 góc sắc nét, chống nước và không cong vênh.'),
             ('Hỗ trợ in biến dữ liệu tên & ảnh từng người', 'Chỉ cần gửi file Excel danh sách nhân sự + thư mục ảnh, xưởng tự ghép và in chính xác từng thẻ nhân viên/học viên.'),
             ('Đủ 3 kích thước + tùy chọn cán màng & đục lỗ', 'Có sẵn cỡ 5.4×8.6 cm (ATM), 7×11 cm và 9×12 cm; tùy chọn cán mờ/bóng/nhám và đục lỗ hạt xoài hoặc lỗ tròn.'),
-            ('Nhận in chỉ từ 10 thẻ — giá từ 6.000đ/thẻ', 'Linh hoạt cho cả team nhỏ, sự kiện lẫn doanh nghiệp đặt hàng nghìn thẻ, đầy đủ hóa đơn VAT 8%.'),
+            ('Nhận in chỉ từ 10 thẻ — giá từ 6.000đ/thẻ', 'Linh hoạt cho cả team nhỏ, sự kiện lẫn doanh nghiệp đặt hàng nghìn thẻ, đầy đủ hóa đơn VAT 10%.'),
         ],
         'specs': [
             'Kích thước: 5.4 × 8.6 cm (chuẩn ATM), 7 × 11 cm (khổ nhỡ sự kiện), 9 × 12 cm (khổ lớn hội nghị) hoặc ngoại size.',
@@ -234,7 +234,7 @@ LANDING_PAGES = [
             'Gia công lỗ: Không đục lỗ (lồng vào vỏ thẻ), đục lỗ tròn 5mm hoặc đục lỗ con nhộng (oval).',
         ],
         'faqs': [
-            {'q': 'In 100 thẻ nhựa PVC chuẩn ATM 5.4×8.6 cm tổng hết bao nhiêu?', 'a': 'Ở mốc 51–100 thẻ chuẩn ATM, đơn giá là 10.500đ/thẻ (tổng 1.050.000đ chưa VAT); lên mốc 101 thẻ đơn giá giảm ngay xuống còn 8.500đ/thẻ!'},
+            {'q': 'In 100 thẻ nhựa PVC chuẩn ATM 5.4×8.6 cm tổng hết bao nhiêu?', 'a': 'Ở mốc 51–100 thẻ chuẩn ATM, đơn giá là 12.000đ/thẻ (tổng 1.200.000đ chưa VAT); lên mốc 101 thẻ đơn giá giảm ngay xuống còn 9.000đ/thẻ!'},
             {'q': 'Thẻ PVC in 2 mặt khác nhau có mất thêm chi phí không?', 'a': 'Không. Giá niêm yết tại TagLuxe đã bao gồm in full màu 2 mặt chuẩn hệ màu CMYK.'},
         ],
     },
@@ -263,7 +263,7 @@ LANDING_PAGES = [
         ],
         'faqs': [
             {'q': 'Vỏ đựng thẻ ABS trơn và vỏ silicon có bán lẻ từ 20 cái không?', 'a': 'Có. Bạn có thể đặt vỏ đựng thẻ từ 20 cái (ABS trơn 7.000đ/cái, Silicon chuẩn ATM 3.000đ/cái) hoặc đặt kèm dây đeo thẻ để đồng bộ.'},
-            {'q': 'Vỏ đựng thẻ ABS in logo UV nhận từ bao nhiêu cái?', 'a': 'Xưởng nhận in UV logo theo yêu cầu trên vỏ đựng thẻ ABS chỉ từ 20 cái (35.000đ/cái) và giảm dần chỉ còn 20.000đ/cái với số lượng lớn.'},
+            {'q': 'Vỏ đựng thẻ ABS in logo UV nhận từ bao nhiêu cái?', 'a': 'Xưởng nhận in UV logo theo yêu cầu trên vỏ đựng thẻ ABS chỉ từ 20 cái (35.000đ/cái) và giảm dần chỉ còn 18.000đ/cái với số lượng lớn.'},
         ],
     },
     {
@@ -282,7 +282,7 @@ LANDING_PAGES = [
         'highlights': [
             ('Miễn phí giao nội thành TP.HCM (từ 100 dây)', 'Tiết kiệm thêm chi phí vận chuyển cho các doanh nghiệp, sự kiện tại Quận 1, 3, 4, 7, Bình Thạnh, Phú Nhuận, Tân Bình, Thủ Đức.'),
             ('Hỗ trợ đơn sự kiện gấp trong 24–48h', 'Xưởng vận hành trực tiếp giúp xử lý nhanh các sự kiện tại SECC Quận 7, Gem Center, White Palace, ĐH Quốc Gia TP.HCM.'),
-            ('Giá trực tiếp tại xưởng từ 12.000đ/dây', 'Tra giá công khai minh bạch trên website, hỗ trợ hóa đơn VAT 8% và file PDF báo giá cho đơn VAT từ 5 triệu.'),
+            ('Giá trực tiếp tại xưởng từ 12.000đ/dây', 'Tra giá công khai minh bạch trên website, hỗ trợ hóa đơn VAT 10% và file PDF báo giá cho đơn VAT từ 5 triệu.'),
             ('Tư vấn trực tiếp qua Zalo 0343 019 097', 'Lên demo 2D miễn phí ngay trong ngày, chỉnh sửa không giới hạn cho tới khi ưng ý.'),
         ],
         'specs': [
@@ -297,10 +297,10 @@ LANDING_PAGES = [
     {
         'slug': 'in-day-deo-the-ha-noi',
         'nav_label': 'Xưởng in Hà Nội',
-        'badge': 'CƠ SỞ HÀ NỘI · THANH XUÂN · HỖ TRỢ VAT 8%',
-        'title': 'In Dây Đeo Thẻ Hà Nội Giá Xưởng — Giao Nhanh, Có VAT 8% | TagLuxe',
-        'meta_desc': 'Xưởng in dây đeo thẻ tại Hà Nội (51 Ngõ 1 Ngụy Như Kon Tum, Thanh Xuân). In dây satin 2 mặt, thẻ nhựa PVC, vỏ đựng thẻ, nhận từ 10 dây, xuất hóa đơn VAT 8%.',
-        'h1': 'Xưởng In Dây Đeo Thẻ Tại Hà Nội — Giao Nhanh Nội Thành & Xuất Hóa Đơn VAT 8%',
+        'badge': 'CƠ SỞ HÀ NỘI · THANH XUÂN · HỖ TRỢ VAT 10%',
+        'title': 'In Dây Đeo Thẻ Hà Nội Giá Xưởng — Giao Nhanh, Có VAT 10% | TagLuxe',
+        'meta_desc': 'Xưởng in dây đeo thẻ tại Hà Nội (51 Ngõ 1 Ngụy Như Kon Tum, Thanh Xuân). In dây satin 2 mặt, thẻ nhựa PVC, vỏ đựng thẻ, nhận từ 10 dây, xuất hóa đơn VAT 10%.',
+        'h1': 'Xưởng In Dây Đeo Thẻ Tại Hà Nội — Giao Nhanh Nội Thành & Xuất Hóa Đơn VAT 10%',
         'subtitle': 'Cơ sở tại Số 51 Ngõ 1 Ngụy Như Kon Tum, Phường Thanh Xuân, Hà Nội — phục vụ doanh nghiệp, cơ quan, trường đại học và sự kiện khu vực Hà Nội & miền Bắc.',
         'calc_cat': 'lanyard',
         'calc_qty': 100,
@@ -309,7 +309,7 @@ LANDING_PAGES = [
         'pricing_title': 'Bảng giá xưởng in dây đeo thẻ tại Hà Nội',
         'highlights': [
             ('Địa chỉ văn phòng & xưởng rõ ràng tại Thanh Xuân', 'Thuận tiện giao nhận nhanh tại Thanh Xuân, Cầu Giấy, Đống Đa, Hoàn Kiếm, Hai Bà Trưng, Nam Từ Liêm, Mỹ Đình.'),
-            ('Hóa đơn VAT 8% & chứng từ doanh nghiệp', 'Hỗ trợ đầy đủ hóa đơn điện tử VAT 8%, hợp đồng và xuất file PDF báo giá chính thức cho đơn VAT từ 5 triệu.'),
+            ('Hóa đơn VAT 10% & chứng từ doanh nghiệp', 'Hỗ trợ đầy đủ hóa đơn điện tử VAT 10%, hợp đồng và xuất file PDF báo giá chính thức cho đơn VAT từ 5 triệu.'),
             ('Đầy đủ dây satin, thẻ nhựa PVC & vỏ đựng thẻ', 'Sản xuất đồng bộ tại cùng một xưởng, đảm bảo khớp màu nhận diện và giao hàng đúng hẹn.'),
             ('Giao nhanh các tỉnh miền Bắc', 'Gửi nhà xe/chuyển phát nhanh 1–2 ngày đi Hải Phòng, Bắc Ninh, Quảng Ninh, Vĩnh Phúc, Thái Nguyên, Hưng Yên.'),
         ],
@@ -456,7 +456,7 @@ GUIDES = [
             {
                 'h2': '1. Phân loại 3 dòng vỏ đựng thẻ bán chạy nhất',
                 'bullets': [
-                    'Vỏ đựng thẻ ABS in UV theo yêu cầu (20.000đ–35.000đ): Vỏ cứng trượt nắp cao cấp, in trực tiếp logo/họa tiết thương hiệu lên vỏ, bảo vệ chip RFID/NFC cực tốt — lý tưởng cho doanh nghiệp lớn & fandom.',
+                    'Vỏ đựng thẻ ABS in UV theo yêu cầu (18.000đ–35.000đ): Vỏ cứng trượt nắp cao cấp, in trực tiếp logo/họa tiết thương hiệu lên vỏ, bảo vệ chip RFID/NFC cực tốt — lý tưởng cho doanh nghiệp lớn & fandom.',
                     'Vỏ đựng thẻ ABS trơn (7.000đ/cái): Cứng cáp, sang trọng, nhiều màu sẵn kho, tối ưu chi phí cho công ty vừa và nhỏ.',
                     'Vỏ đựng thẻ Silicon trong suốt có zip chống nước (3.000đ–7.000đ): Nhẹ, chống mưa bụi, có đủ 3 cỡ 5.4×8.6 / 7×11 / 9×12 cm — lựa chọn số 1 cho hội nghị và sự kiện ngoài trời.',
                 ],

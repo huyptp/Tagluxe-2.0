@@ -145,7 +145,24 @@ def admin_notification_edit(recipient_id):
 @login_required
 def admin_account_password():
     if g.admin_identity['owner']:
-        return render_template('admin/account_password.html',owner=True)
+        from backend.admin.access import ADMIN_SESSION_MAX_AGE_SECONDS, ADMIN_SESSION_IDLE_SECONDS
+        from backend.admin.totp import get_owner_totp_status, build_otpauth_uri, totp_qr_svg
+        totp_status = get_owner_totp_status()
+        pending_secret = session.get('_pending_owner_totp_secret', '')
+        pending_qr_svg = ''
+        if pending_secret and not totp_status['enabled']:
+            pending_qr_svg = totp_qr_svg(build_otpauth_uri(pending_secret, ADMIN_USERNAME))
+        recovery_codes_once = session.pop('_new_2fa_recovery_codes', None)
+        return render_template(
+            'admin/account_password.html',
+            owner=True,
+            totp_status=totp_status,
+            pending_secret=pending_secret if not totp_status['enabled'] else '',
+            pending_qr_svg=pending_qr_svg,
+            recovery_codes_once=recovery_codes_once,
+            session_max_hours=ADMIN_SESSION_MAX_AGE_SECONDS // 3600,
+            session_idle_hours=ADMIN_SESSION_IDLE_SECONDS // 3600,
+        )
     if request.method=='POST':
         require_form_token()
         user=g.admin_identity['user']
@@ -161,6 +178,76 @@ def admin_account_password():
             return redirect(url_for('admin.admin_account_password'))
         except ValueError as error:flash(str(error),'error')
     return render_template('admin/account_password.html',owner=False)
+
+
+@admin_bp.route('/account/2fa/setup', methods=['POST'])
+@login_required
+def admin_owner_2fa_setup():
+    require_form_token()
+    from backend.admin.totp import generate_totp_secret, get_owner_totp_status
+    if get_owner_totp_status()['enabled']:
+        flash('2FA đã được bật.', 'error')
+        return redirect(url_for('admin.admin_account_password'))
+    session['_pending_owner_totp_secret'] = generate_totp_secret()
+    return redirect(url_for('admin.admin_account_password'))
+
+
+@admin_bp.route('/account/2fa/enable', methods=['POST'])
+@login_required
+def admin_owner_2fa_enable():
+    require_form_token()
+    from backend.admin.totp import enable_owner_totp
+    pending_secret = session.get('_pending_owner_totp_secret', '')
+    if not pending_secret:
+        flash('Vui lòng bấm Thiết lập 2FA trước.', 'error')
+        return redirect(url_for('admin.admin_account_password'))
+    code = (request.form.get('otp_code') or '').strip()
+    ok, recovery_codes, err = enable_owner_totp(pending_secret, code)
+    if not ok:
+        flash(err, 'error')
+        return redirect(url_for('admin.admin_account_password'))
+    session.pop('_pending_owner_totp_secret', None)
+    session['_new_2fa_recovery_codes'] = recovery_codes
+    record_audit('enable_owner_2fa', 'admin_security', ADMIN_USERNAME, 'Bật xác thực 2 lớp (TOTP) cho chủ shop')
+    flash('Đã bật 2FA. Lưu 8 mã khôi phục bên dưới ngay (chỉ hiện một lần).', 'success')
+    return redirect(url_for('admin.admin_account_password'))
+
+
+@admin_bp.route('/account/2fa/disable', methods=['POST'])
+@login_required
+def admin_owner_2fa_disable():
+    require_form_token()
+    from backend.admin.routes import verify_admin_credentials
+    from backend.admin.totp import disable_owner_totp, get_owner_totp_status, verify_owner_2fa
+    st = get_owner_totp_status()
+    if st['source'] == 'env':
+        flash('2FA đang khóa bằng biến môi trường ADMIN_OWNER_TOTP_SECRET trên Render.', 'error')
+        return redirect(url_for('admin.admin_account_password'))
+    password = request.form.get('current_password') or ''
+    code = (request.form.get('otp_code') or '').strip()
+    if not verify_admin_credentials(ADMIN_USERNAME, password):
+        flash('Mật khẩu chủ shop chưa đúng.', 'error')
+        return redirect(url_for('admin.admin_account_password'))
+    ok, _ = verify_owner_2fa(code)
+    if not ok:
+        flash('Mã 2FA hoặc mã khôi phục chưa đúng.', 'error')
+        return redirect(url_for('admin.admin_account_password'))
+    disable_owner_totp()
+    session.pop('_pending_owner_totp_secret', None)
+    record_audit('disable_owner_2fa', 'admin_security', ADMIN_USERNAME, 'Tắt xác thực 2 lớp (TOTP) chủ shop')
+    flash('Đã tắt 2FA cho tài khoản chủ shop.', 'success')
+    return redirect(url_for('admin.admin_account_password'))
+
+
+@admin_bp.route('/account/revoke-sessions', methods=['POST'])
+@login_required
+def admin_owner_revoke_sessions():
+    require_form_token()
+    from backend.admin.access import revoke_owner_sessions
+    revoke_owner_sessions()
+    record_audit('revoke_owner_sessions', 'admin_security', ADMIN_USERNAME, 'Đăng xuất tất cả thiết bị khác')
+    flash('Đã đăng xuất tất cả phiên chủ shop trên các thiết bị khác.', 'success')
+    return redirect(url_for('admin.admin_account_password'))
 
 
 @admin_bp.errorhandler(403)

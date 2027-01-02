@@ -11,6 +11,8 @@ from backend.config import DATA_FILE, BASE_DIR, site_origin, GOOGLE_SHEET_WEBHOO
 
 import sys
 
+DEFAULT_VAT_RATE = 10
+
 def load_data():
     if 'app' in sys.modules and hasattr(sys.modules['app'], 'load_data') and sys.modules['app'].load_data != load_data:
         return sys.modules['app'].load_data()
@@ -583,24 +585,43 @@ def normalize_pvc_size(size):
         return 'pvc_5.4x8.6', '5.4x8.6cm', '5.4x8.6cm (Bằng thẻ ngân hàng)'
 
 def get_pvc_pricing_matrix():
-    """Trả về bảng giá đầy đủ phục vụ hiển thị API và bảng giá"""
+    """Trả về bảng giá đầy đủ phục vụ hiển thị API và bảng giá (đọc trực tiếp từ DB)."""
+    try:
+        tables = get_public_pricing_tables()
+        p54 = tables.get('pvc_5.4x8.6') or []
+        p711 = tables.get('pvc_7x11') or []
+        p912 = tables.get('pvc_9x12') or []
+        if p54:
+            def _tier_lbl(r):
+                return f"{r['min_qty']}+" if (r['max_qty'] is None or r['max_qty'] >= 999999) else f"{r['min_qty']}-{r['max_qty']}"
+            return {
+                'tiers': [_tier_lbl(r) for r in p54],
+                'sizes': [
+                    {'id': '5.4x8.6', 'name': '5,4x8,6cm (Bằng thẻ ngân hàng)', 'prices': [r['unit_price'] for r in p54]},
+                    {'id': '7x11', 'name': '7x11cm', 'prices': [r['unit_price'] for r in p711] if p711 else [25000, 21000, 17000, 15000, 14000, 13000, 12000]},
+                    {'id': '9x12', 'name': '9x12cm', 'prices': [r['unit_price'] for r in p912] if p912 else [30000, 25000, 20000, 18000, 17000, 15000, 13000]},
+                    {'id': 'custom', 'name': 'Ngoại size', 'note': 'Trao đổi thêm qua Zalo'},
+                ],
+            }
+    except Exception:
+        pass
     return {
-        'tiers': ['10-20', '21-50', '51-100', '101-200', '201-500', '501-1000', '1001-3000'],
+        'tiers': ['10-29', '30-50', '51-100', '101-200', '201-500', '501-1000', '1001+'],
         'sizes': [
             {
                 'id': '5.4x8.6',
                 'name': '5,4x8,6cm (Bằng thẻ ngân hàng)',
-                'prices': [16500, 13500, 10500, 8500, 8000, 7000, 6000]
+                'prices': [20000, 17000, 12000, 9000, 8000, 7000, 6000]
             },
             {
                 'id': '7x11',
                 'name': '7x11cm',
-                'prices': [21500, 16500, 15500, 14500, 14000, 13000, 12000]
+                'prices': [25000, 21000, 17000, 15000, 14000, 13000, 12000]
             },
             {
                 'id': '9x12',
                 'name': '9x12cm',
-                'prices': [23500, 20500, 18500, 17500, 17000, 15000, 13000]
+                'prices': [30000, 25000, 20000, 18000, 17000, 15000, 13000]
             },
             {
                 'id': 'custom',
@@ -729,10 +750,34 @@ HOLDER_SILICONE_PRICE = 3000
 HOLDER_PLAIN_PRICE = 7000
 
 def get_holder_pricing_matrix():
-    """Trả về bảng giá đầy đủ phục vụ hiển thị API và bảng giá Vỏ đựng thẻ"""
+    """Trả về bảng giá đầy đủ phục vụ hiển thị API và bảng giá Vỏ đựng thẻ (đọc trực tiếp từ DB)."""
+    tiers_list = [
+        {'range': '20-50', 'price': 35000},
+        {'range': '51-100', 'price': 30000},
+        {'range': '101-200', 'price': 26000},
+        {'range': '201-400', 'price': 22000},
+        {'range': '401-500', 'price': 20000},
+        {'range': '501-1000', 'price': 20000},
+        {'range': '1001+', 'price': 18000},
+    ]
+    try:
+        tables = get_public_pricing_tables()
+        h_rows = tables.get('holder') or []
+        if h_rows:
+            tiers_list = [
+                {
+                    'range': f"{r['min_qty']}+" if (r['max_qty'] is None or r['max_qty'] >= 999999) else f"{r['min_qty']}-{r['max_qty']}",
+                    'price': r['unit_price'],
+                }
+                for r in h_rows
+            ]
+    except Exception:
+        pass
+    low_p = min(t['price'] for t in tiers_list) if tiers_list else 18000
+    high_p = max(t['price'] for t in tiers_list) if tiers_list else 35000
     return {
-        'tiers': ['20-50', '51-100', '101-200', '201-400', '401-500', '501-1000', '1001-3000'],
-        'prices': [35000, 30000, 28000, 26000, 25000, 23000, 20000],
+        'tiers': [t['range'] for t in tiers_list],
+        'prices': [t['price'] for t in tiers_list],
         'silicone_price': HOLDER_SILICONE_PRICE,
         'plain_price': HOLDER_PLAIN_PRICE,
         'options': [
@@ -751,20 +796,12 @@ def get_holder_pricing_matrix():
             {
                 'id': 'custom',
                 'name': 'Vỏ nhựa ABS in theo thiết kế',
-                'tiers': [
-                    {'range': '20-50', 'price': 35000},
-                    {'range': '51-100', 'price': 30000},
-                    {'range': '101-200', 'price': 28000},
-                    {'range': '201-400', 'price': 26000},
-                    {'range': '401-500', 'price': 25000},
-                    {'range': '501-1000', 'price': 23000},
-                    {'range': '1001-3000', 'price': 20000},
-                ],
+                'tiers': tiers_list,
                 'note': 'In UV màu sắc nét theo yêu cầu riêng (đã gồm in ấn)'
             }
         ],
         'orientations': 'Vỏ đứng dọc và vỏ nằm ngang đồng giá.',
-        'note': 'Vỏ silicon dẻo 3.000 đ/cái. Vỏ ABS trơn 7.000 đ/cái. Vỏ ABS in theo thiết kế từ 20k - 35k theo số lượng. Vỏ đứng và vỏ ngang đồng giá.'
+        'note': f"Vỏ silicon dẻo 3.000 đ/cái. Vỏ ABS trơn 7.000 đ/cái. Vỏ ABS in theo thiết kế từ {low_p // 1000}k - {high_p // 1000}k theo số lượng. Vỏ đứng và vỏ ngang đồng giá."
     }
 
 def calculate_holder_price(quantity, orientation='vertical', holder_type=None, printed_logo=None, size='5.4x8.6'):
@@ -900,10 +937,10 @@ def calculate_product_price(category='lanyard', quantity=10, **kwargs):
     subtotal = result.get('total_price', 0)
     result['subtotal'] = subtotal
     result['include_vat'] = include_vat
-    result['vat_rate'] = 8 if include_vat else 0
+    result['vat_rate'] = DEFAULT_VAT_RATE if include_vat else 0
 
     if include_vat:
-        vat_amount = int(round(subtotal * 0.08))
+        vat_amount = int(round(subtotal * (DEFAULT_VAT_RATE / 100.0)))
         result['vat_amount'] = vat_amount
         result['total_price'] = subtotal + vat_amount
     else:
@@ -1015,8 +1052,9 @@ def get_public_pricing_tables():
 
     tables['bounds'] = {
         'lanyard': _bounds(tables['lanyard']),
-        'pvc': _bounds(tables['pvc_5.4x8.6'] + tables['pvc_7x11'] + tables['pvc_9x12']),
-        'holder': _bounds(tables['holder'], extra_low=3000),
+        'pvc': _bounds(tables['pvc_5.4x8.6']),
+        'pvc_all': _bounds(tables['pvc_5.4x8.6'] + tables['pvc_7x11'] + tables['pvc_9x12']),
+        'holder': _bounds(tables['holder']),
     }
     return tables
 
@@ -1124,7 +1162,7 @@ def add_quote(customer_name, phone, quantity, width='2.0', accessories=None, not
     raw_notes = (notes or '').strip()
     formatted_notes = raw_notes
     if include_vat:
-        vat_tag = f"[VAT 8%: +{vat_amount:,} đ]".replace(',', '.')
+        vat_tag = f"[VAT {DEFAULT_VAT_RATE}%: +{vat_amount:,} đ]".replace(',', '.')
         formatted_notes = f"{raw_notes} {vat_tag}".strip() if raw_notes else vat_tag
 
     punched_hole_val = pricing.get('punched_hole', kwargs.get('punched_hole', 'none'))
@@ -1144,7 +1182,7 @@ def add_quote(customer_name, phone, quantity, width='2.0', accessories=None, not
         'unit_price': pricing['unit_price'],
         'subtotal': subtotal,
         'include_vat': include_vat,
-        'vat_rate': 8 if include_vat else 0,
+        'vat_rate': DEFAULT_VAT_RATE if include_vat else 0,
         'vat_amount': vat_amount,
         'total_price': pricing['total_price'],
         'notes': formatted_notes,
@@ -1265,7 +1303,7 @@ def create_quote_with_idempotency(clean_data, idemp_key, request_id, content_has
         raw_notes = (clean_data.get('notes') or '').strip()
         formatted_notes = raw_notes
         if include_vat:
-            vat_tag = f"[VAT 8%: +{vat_amount:,} đ]".replace(',', '.')
+            vat_tag = f"[VAT {DEFAULT_VAT_RATE}%: +{vat_amount:,} đ]".replace(',', '.')
             formatted_notes = f"{raw_notes} {vat_tag}".strip() if raw_notes else vat_tag
 
         punched_hole_val = pricing.get('punched_hole', clean_data.get('punched_hole', 'none'))

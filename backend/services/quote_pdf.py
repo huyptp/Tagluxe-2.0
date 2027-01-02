@@ -178,7 +178,7 @@ def generate_quote_pdf_bytes(spec: dict) -> tuple[bytes, str]:
             "description": ["Chất liệu: Lụa satin", "Gia công: 1 móc kim loại", "In: 2 mặt"]
           }
       - include_vat (bool, default True)
-      - vat_rate (int/float, default 8)
+      - vat_rate (int/float, default 10)
       - discount_pct (int/float, default 0) or discount_amount (int, default 0)
       - validity_days (int, default 60)
       - lead_time (str)
@@ -212,9 +212,9 @@ def generate_quote_pdf_bytes(spec: dict) -> tuple[bytes, str]:
 
     include_vat = bool(spec.get('include_vat', True))
     try:
-        vat_rate = float(spec.get('vat_rate', 8) if spec.get('vat_rate') is not None else 8)
+        vat_rate = float(spec.get('vat_rate', 10) if spec.get('vat_rate') is not None else 10)
     except (TypeError, ValueError):
-        vat_rate = 8.0
+        vat_rate = 10.0
     vat_rate_label = f'{int(vat_rate)}' if vat_rate.is_integer() else f'{vat_rate:g}'
 
     qdate = _parse_quote_date(spec.get('quote_date'))
@@ -490,13 +490,23 @@ def generate_quote_pdf_from_model(quote, customer_profile=None, overrides: dict 
     recipient = ov.get('recipient') or quote_company or profile_company or quote.customer_name
     qty = max(1, int(quote.quantity or 1))
     include_vat = bool(ov.get('include_vat', quote.include_vat))
+    q_dict = quote.to_dict()
+    inferred_rate = int(q_dict.get('vat_rate') or 10) if include_vat else 0
+    vat_rate = ov.get('vat_rate')
+    if vat_rate is None:
+        vat_rate = inferred_rate if include_vat else 0
     total_stored = int(quote.total_price or 0)
     unit_stored = int(quote.unit_price or 0)
-    if include_vat and unit_stored > 0 and abs(round(unit_stored * qty * 1.08) - total_stored) <= qty:
+    vat_stored = int(getattr(quote, 'vat_amount', 0) or 0)
+    vat_factor = 1.0 + ((float(vat_rate) or 10.0) / 100.0)
+    if include_vat and vat_stored > 0 and total_stored > vat_stored:
+        line_total = total_stored - vat_stored
+        unit_price = unit_stored if (unit_stored > 0 and abs(unit_stored * qty - line_total) <= qty) else int(round(line_total / qty))
+    elif include_vat and unit_stored > 0 and abs(round(unit_stored * qty * vat_factor) - total_stored) <= qty:
         line_total = unit_stored * qty
         unit_price = unit_stored
     elif include_vat and total_stored > 0:
-        line_total = int(round(total_stored / 1.08))
+        line_total = int(round(total_stored / vat_factor))
         unit_price = int(round(line_total / qty))
     else:
         line_total = total_stored or (unit_stored * qty)
@@ -508,7 +518,6 @@ def generate_quote_pdf_from_model(quote, customer_profile=None, overrides: dict 
         notes=quote.notes or '',
     )
     if not ov.get('description'):
-        q_dict = quote.to_dict()
         accs = q_dict.get('accessories') or []
         if accs:
             desc = list(desc) + [f'Phụ kiện đi kèm: {", ".join(str(a) for a in accs)}']
@@ -526,7 +535,7 @@ def generate_quote_pdf_from_model(quote, customer_profile=None, overrides: dict 
         'quote_code': quote.id,
         'quote_date': ov.get('quote_date') or (quote.created_at.date() if quote.created_at else _today_vn()),
         'include_vat': include_vat,
-        'vat_rate': ov.get('vat_rate', 8),
+        'vat_rate': vat_rate if include_vat else 0,
         'lead_time': ov.get('lead_time') or DEFAULT_ISSUER['lead_time'],
         'validity_days': ov.get('validity_days', 60),
         'items': [{

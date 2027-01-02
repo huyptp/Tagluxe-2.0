@@ -96,6 +96,13 @@ class Quote(db.Model):
         vat_amt = getattr(self, 'vat_amount', 0) or 0
         has_vat = bool(getattr(self, 'include_vat', False))
         subtotal = (self.total_price - vat_amt) if has_vat else self.total_price
+        inferred_vat_rate = 0
+        if has_vat:
+            if vat_amt > 0 and subtotal > 0:
+                est_pct = (vat_amt * 100.0) / subtotal
+                inferred_vat_rate = int(round(est_pct)) if abs(est_pct - round(est_pct)) <= 0.6 else 10
+            else:
+                inferred_vat_rate = 10
 
         return {
             'id': self.id,
@@ -120,7 +127,7 @@ class Quote(db.Model):
             'unit_price': self.unit_price,
             'subtotal': subtotal,
             'include_vat': has_vat,
-            'vat_rate': 8 if has_vat else 0,
+            'vat_rate': inferred_vat_rate,
             'vat_amount': vat_amt,
             'total_price': self.total_price,
             'notes': self.notes or '',

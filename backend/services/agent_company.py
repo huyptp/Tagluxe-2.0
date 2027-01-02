@@ -305,45 +305,218 @@ def save_company_config(data: dict) -> dict:
     return get_company_config()
 
 
+import hashlib as _hashlib
+
+AGENT_TOKENS_V2_KEY = '_agent_company_tokens_v2'
+AGENT_TOKEN_SCOPES = ('read', 'sales', 'ops', 'outreach')
+AGENT_SCOPE_LABELS = {
+    'read': 'Đọc dữ liệu & PDF',
+    'sales': 'Sale & báo giá',
+    'ops': 'Vận hành & đơn xưởng',
+    'outreach': 'Săn khách & email',
+}
+_SCOPED_ENV_MAP = (
+    ('TAGLUXE_AGENT_TOKEN_READ', ('read',)),
+    ('TAGLUXE_AGENT_TOKEN_SALES', ('read', 'sales')),
+    ('TAGLUXE_AGENT_TOKEN_OPS', ('read', 'ops')),
+    ('TAGLUXE_AGENT_TOKEN_OUTREACH', ('read', 'outreach')),
+)
+
+
+def _hash_agent_token(raw_token: str) -> str:
+    return _hashlib.sha256((raw_token or '').encode('utf-8')).hexdigest()
+
+
+def _mask_token_preview(raw_token: str) -> str:
+    tok = (raw_token or '').strip()
+    if len(tok) <= 12:
+        return '****'
+    return f'{tok[:10]}…{tok[-4:]}'
+
+
+def _normalize_scopes(scopes) -> list[str]:
+    if isinstance(scopes, str):
+        scopes = [s.strip().lower() for s in scopes.split(',') if s.strip()]
+    clean = [s for s in (scopes or []) if s in AGENT_TOKEN_SCOPES]
+    return list(dict.fromkeys(clean)) or ['read']
+
+
+def _save_tokens_v2(entries: list[dict]) -> None:
+    payload = json.dumps(entries, ensure_ascii=False)
+    row = db.session.get(SiteSetting, AGENT_TOKENS_V2_KEY)
+    if row is None:
+        db.session.add(SiteSetting(key=AGENT_TOKENS_V2_KEY, value_json=payload))
+    else:
+        row.value_json = payload
+    db.session.commit()
+
+
+def _load_hashed_tokens_v2() -> list[dict]:
+    """Loads hashed DB tokens and transparently migrates/wipes any legacy plaintext DB token."""
+    entries = []
+    row_v2 = db.session.get(SiteSetting, AGENT_TOKENS_V2_KEY)
+    if row_v2 and (row_v2.value_json or '').strip():
+        try:
+            parsed = json.loads(row_v2.value_json)
+            if isinstance(parsed, list):
+                entries = [e for e in parsed if isinstance(e, dict) and e.get('sha256')]
+        except Exception:
+            entries = []
+
+    legacy_row = db.session.get(SiteSetting, AGENT_TOKEN_KEY)
+    legacy_raw = (legacy_row.value_json or '').strip() if legacy_row else ''
+    if legacy_raw:
+        legacy_hash = _hash_agent_token(legacy_raw)
+        if not any(e.get('sha256') == legacy_hash for e in entries):
+            entries.append({
+                'id': 'legacy-' + secrets.token_hex(4),
+                'label': 'Token cũ (đã băm SHA-256)',
+                'prefix': _mask_token_preview(legacy_raw),
+                'sha256': legacy_hash,
+                'scopes': list(AGENT_TOKEN_SCOPES),
+                'created_at': vietnam_now().strftime('%d/%m/%Y %H:%M'),
+                'last_used_at': '',
+            })
+        try:
+            db.session.delete(legacy_row)
+            _save_tokens_v2(entries)
+        except Exception:
+            db.session.rollback()
+    return entries
+
+
+def create_scoped_agent_token(label: str, scopes) -> tuple[str, dict]:
+    """Creates a scoped bearer token; stores ONLY its SHA-256 digest in DB and returns plaintext ONCE."""
+    entries = _load_hashed_tokens_v2()
+    if len(entries) >= 20:
+        raise ValueError('Tối đa 20 API token. Hãy thu hồi token cũ trước khi tạo mới.')
+    clean_label = (label or 'Agent Token').strip()[:80] or 'Agent Token'
+    clean_scopes = _normalize_scopes(scopes)
+    raw = 'tlx_ag_' + secrets.token_urlsafe(36)
+    meta = {
+        'id': secrets.token_hex(6),
+        'label': clean_label,
+        'prefix': _mask_token_preview(raw),
+        'sha256': _hash_agent_token(raw),
+        'scopes': clean_scopes,
+        'created_at': vietnam_now().strftime('%d/%m/%Y %H:%M'),
+        'last_used_at': '',
+    }
+    entries.insert(0, meta)
+    _save_tokens_v2(entries)
+    return raw, {k: v for k, v in meta.items() if k != 'sha256'}
+
+
+def revoke_agent_token(token_id: str) -> bool:
+    entries = _load_hashed_tokens_v2()
+    kept = [e for e in entries if e.get('id') != token_id]
+    if len(kept) == len(entries):
+        return False
+    _save_tokens_v2(kept)
+    return True
+
+
+def list_agent_tokens_safe() -> dict:
+    """Returns masked metadata for env & DB tokens — NEVER returns raw secrets or hashes."""
+    env_tokens = []
+    main_env = (os.environ.get('TAGLUXE_AGENT_TOKEN') or '').strip()
+    if main_env:
+        env_scopes = _normalize_scopes(os.environ.get('TAGLUXE_AGENT_TOKEN_SCOPES') or list(AGENT_TOKEN_SCOPES))
+        env_tokens.append({
+            'env_var': 'TAGLUXE_AGENT_TOKEN',
+            'prefix': _mask_token_preview(main_env),
+            'scopes': env_scopes,
+        })
+    for var_name, scopes in _SCOPED_ENV_MAP:
+        val = (os.environ.get(var_name) or '').strip()
+        if val:
+            env_tokens.append({
+                'env_var': var_name,
+                'prefix': _mask_token_preview(val),
+                'scopes': list(scopes),
+            })
+    db_tokens = [
+        {
+            'id': e.get('id', ''),
+            'label': e.get('label', 'Agent Token'),
+            'prefix': e.get('prefix', 'tlx_ag_…'),
+            'scopes': list(e.get('scopes') or []),
+            'created_at': e.get('created_at', ''),
+            'last_used_at': e.get('last_used_at', ''),
+        }
+        for e in _load_hashed_tokens_v2()
+    ]
+    return {'env_tokens': env_tokens, 'db_tokens': db_tokens}
+
+
 def get_or_create_agent_token() -> str:
-    env_tok = (os.environ.get('TAGLUXE_AGENT_TOKEN') or '').strip()
-    if env_tok:
-        return env_tok
-    row = db.session.get(SiteSetting, AGENT_TOKEN_KEY)
-    if row and (row.value_json or '').strip():
-        return row.value_json.strip()
-    token = 'tlx_ag_' + secrets.token_urlsafe(36)
-    row = SiteSetting(key=AGENT_TOKEN_KEY, value_json=token)
-    db.session.add(row)
-    try:
-        db.session.commit()
-    except IntegrityError:
-        db.session.rollback()
-        row = db.session.get(SiteSetting, AGENT_TOKEN_KEY)
-        return row.value_json.strip() if row else token
-    return token
+    """Deprecated plaintext accessor kept only as masked summary; never returns raw DB secret."""
+    info = list_agent_tokens_safe()
+    if info['env_tokens']:
+        return info['env_tokens'][0]['prefix']
+    if info['db_tokens']:
+        return info['db_tokens'][0]['prefix']
+    return ''
 
 
 def rotate_agent_token() -> str:
-    token = 'tlx_ag_' + secrets.token_urlsafe(36)
-    row = db.session.get(SiteSetting, AGENT_TOKEN_KEY)
-    if row is None:
-        row = SiteSetting(key=AGENT_TOKEN_KEY, value_json=token)
-        db.session.add(row)
-    else:
-        row.value_json = token
-    db.session.commit()
-    return token
+    """Revokes all DB-stored agent tokens and mints a fresh hashed token (returned ONCE)."""
+    _save_tokens_v2([])
+    legacy_row = db.session.get(SiteSetting, AGENT_TOKEN_KEY)
+    if legacy_row is not None:
+        db.session.delete(legacy_row)
+        db.session.commit()
+    raw, _meta = create_scoped_agent_token('Master Token (xoay vòng)', list(AGENT_TOKEN_SCOPES))
+    return raw
 
 
-def verify_agent_token(auth_header: str) -> bool:
+def authorize_agent_request(auth_header: str, required_scope: str | None = None) -> tuple[bool, bool, dict]:
+    """Validates Bearer token via constant-time hash comparison and checks scope.
+    Returns (authenticated, scope_allowed, metadata).
+    """
     if not auth_header or len(auth_header) > 512 or not auth_header.startswith('Bearer '):
-        return False
+        return False, False, {}
     supplied = auth_header[7:].strip()
-    expected = get_or_create_agent_token()
-    if not expected or not supplied:
-        return False
-    return secrets.compare_digest(supplied.encode('utf-8'), expected.encode('utf-8'))
+    if not supplied:
+        return False, False, {}
+    supplied_hash = _hash_agent_token(supplied)
+
+    # 1. Scoped environment tokens
+    for var_name, scopes in _SCOPED_ENV_MAP:
+        env_val = (os.environ.get(var_name) or '').strip()
+        if env_val and secrets.compare_digest(supplied_hash, _hash_agent_token(env_val)):
+            allowed = (required_scope is None) or (required_scope in scopes)
+            return True, allowed, {'source': var_name, 'scopes': list(scopes)}
+
+    # 2. Primary environment token (optionally scope-restricted via TAGLUXE_AGENT_TOKEN_SCOPES)
+    main_env = (os.environ.get('TAGLUXE_AGENT_TOKEN') or '').strip()
+    if main_env and secrets.compare_digest(supplied_hash, _hash_agent_token(main_env)):
+        env_scopes = _normalize_scopes(os.environ.get('TAGLUXE_AGENT_TOKEN_SCOPES') or list(AGENT_TOKEN_SCOPES))
+        allowed = (required_scope is None) or (required_scope in env_scopes)
+        return True, allowed, {'source': 'TAGLUXE_AGENT_TOKEN', 'scopes': env_scopes}
+
+    # 3. SHA-256 hashed DB tokens
+    entries = _load_hashed_tokens_v2()
+    for entry in entries:
+        stored_hash = str(entry.get('sha256') or '')
+        if stored_hash and secrets.compare_digest(supplied_hash, stored_hash):
+            tok_scopes = list(entry.get('scopes') or [])
+            allowed = (required_scope is None) or (required_scope in tok_scopes)
+            now_hour = vietnam_now().strftime('%d/%m/%Y %H:00')
+            if allowed and entry.get('last_used_at') != now_hour:
+                entry['last_used_at'] = now_hour
+                try:
+                    _save_tokens_v2(entries)
+                except Exception:
+                    db.session.rollback()
+            return True, allowed, {'source': f"db:{entry.get('id', '')}", 'scopes': tok_scopes}
+
+    return False, False, {}
+
+
+def verify_agent_token(auth_header: str, required_scope: str | None = None) -> bool:
+    authed, allowed, _ = authorize_agent_request(auth_header, required_scope=required_scope)
+    return authed and allowed
 
 
 def _build_gemini_payload(
@@ -646,7 +819,8 @@ def build_sales_scripts(customer_name: str, quote_id: str, pricing: dict, upsell
     unit_p = int(pricing.get('unit_price', 0))
     total_p = int(pricing.get('total_price', 0))
     specs = pricing.get('specs') or pricing.get('width') or ''
-    vat_note = f' (đã gồm VAT 8%: {_fmt_vnd(pricing.get("vat_amount", 0))})' if pricing.get('include_vat') else ' (chưa gồm VAT)'
+    vat_rate = int(pricing.get('vat_rate') or 10)
+    vat_note = f' (đã gồm VAT {vat_rate}%: {_fmt_vnd(pricing.get("vat_amount", 0))})' if pricing.get('include_vat') else ' (chưa gồm VAT)'
 
     upsell_lines = []
     for u in upsells:
@@ -1792,10 +1966,11 @@ def agent_convert_quote_to_order(quote_id: str, actor: str = 'agent:sales') -> d
     qty = max(1, int(q.quantity or 10))
     sell_total = int(q.total_price or 0)
     sell_unit = int(q.unit_price or 0) or (round(sell_total / qty) if qty > 0 else 0)
-    vat_status = 'VAT 8%' if q.include_vat else ''
+    q_dict = q.to_dict()
+    vat_status = f"VAT {q_dict.get('vat_rate') or 10}%" if q.include_vat else ''
     spec = f'{q.specs or q.category} · {q.customer_name}'[:255]
     acc_ids, acc_cost_u, acc_sell_u, _acc_names = resolve_order_accessories(
-        q.to_dict().get('accessories') or [], ptype
+        q_dict.get('accessories') or [], ptype
     )
 
     order = CustomerOrder(
@@ -2070,7 +2245,7 @@ def build_outreach_email(prospect: dict, cfg: dict = None, site_origin: str = 'h
 
     body = (
         f'{greeting}\n\n'
-        f'TAGLUXE là xưởng in trực tiếp dây đeo thẻ lụa satin, thẻ nhựa PVC và vỏ đựng thẻ theo yêu cầu (nhận từ 10 cái, có xuất hóa đơn VAT 8%).\n\n'
+        f'TAGLUXE là xưởng in trực tiếp dây đeo thẻ lụa satin, thẻ nhựa PVC và vỏ đựng thẻ theo yêu cầu (nhận từ 10 cái, có xuất hóa đơn VAT 10%).\n\n'
         f'Em xin gửi mức giá xưởng tham khảo cho hạng mục {prod_short}:\n'
         f'• Mốc {qty} cái: {_fmt_vnd(unit_price)}/cái (tạm tính {_fmt_vnd(total_price)} chưa VAT)\n\n'
         f'Em có gửi kèm một vài ảnh sản phẩm thực tế tại xưởng để Anh/Chị tham khảo chất lượng in. '

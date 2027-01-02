@@ -1395,7 +1395,7 @@
                         <h3>Thông Tin Tư Vấn &amp; Đặt In</h3>
                     </div>
 
-                    <!-- Tùy chọn Xuất Hóa Đơn VAT 8% -->
+                    <!-- Tùy chọn Xuất Hóa Đơn VAT 10% -->
                     <div style="margin-bottom: 20px;">
                         <div class="addon-toggle-card" id="vatToggleCard" onclick="toggleVatOption()" style="display: flex; align-items: center; justify-content: space-between; padding: 13px 16px; border: 1.5px solid #cbd5e1; border-radius: 9px; cursor: pointer; background: #ffffff;">
                             <div style="display: flex; align-items: center; gap: 12px;">
@@ -1404,8 +1404,7 @@
                                 </div>
                                 <div>
                                     <div style="font-weight: 700; color: #0f172a; font-size: 0.94rem; display: flex; align-items: center; gap: 8px;">
-                                        Xuất hóa đơn GTGT / VAT (8%)
-                                        <span style="background: #e0f2fe; color: #0369a1; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px;">Nghị định 8%</span>
+                                        Xuất hóa đơn GTGT / VAT (10%)
                                     </div>
                                     <div style="font-size: 0.78rem; color: #64748b; margin-top: 2px;">
                                         Hỗ trợ xuất hóa đơn điện tử hợp lệ (xuất file PDF báo giá chính thức cho đơn VAT từ 5.000.000 đ)
@@ -1413,7 +1412,7 @@
                                 </div>
                             </div>
                             <div id="vatDiffTag" style="font-weight: 700; font-size: 0.88rem; color: #0369a1; white-space: nowrap;">
-                                +8%
+                                +10%
                             </div>
                         </div>
                     </div>
@@ -1545,8 +1544,8 @@
                             <span class="s-val" id="ticketSubtotal">1.000.000 đ</span>
                         </div>
                         <div class="summary-row" id="ticketVatRow" style="display:none;">
-                            <span class="s-label">Thuế VAT (8%):</span>
-                            <span class="s-val" id="ticketVat" style="color: #0369a1; font-weight: 700;">+80.000 đ</span>
+                            <span class="s-label">Thuế VAT (10%):</span>
+                            <span class="s-val" id="ticketVat" style="color: #0369a1; font-weight: 700;">+100.000 đ</span>
                         </div>
                     </div>
 
@@ -2328,14 +2327,14 @@
                 vatRow.style.display = 'flex';
                 if (vatEl) vatEl.textContent = `+${formatVND(data.vat_amount)}`;
             }
-            if (totalLbl) totalLbl.textContent = 'Tổng dự toán (đã gồm 8% VAT)';
+            if (totalLbl) totalLbl.textContent = 'Tổng dự toán (đã gồm 10% VAT)';
             if (vatDiff) vatDiff.textContent = `+${formatVND(data.vat_amount)}`;
         } else {
             if (subtotalRow) subtotalRow.style.display = 'none';
             if (vatRow) vatRow.style.display = 'none';
             if (totalLbl) totalLbl.textContent = 'Tổng chi phí tạm tính (chưa VAT)';
-            const approxVat = Math.round((data.total_price || 0) * 0.08);
-            if (vatDiff) vatDiff.textContent = `+8% (~${formatVND(approxVat)})`;
+            const approxVat = Math.round((data.total_price || 0) * 0.10);
+            if (vatDiff) vatDiff.textContent = `+10% (~${formatVND(approxVat)})`;
         }
 
         const totalEl = document.getElementById('ticketTotal');
@@ -2962,7 +2961,8 @@
                     ? escapeHtml(Array.isArray(q.accessories) ? q.accessories.join(', ') : q.accessories)
                     : '';
 
-                const vatLine = q.include_vat ? `<div style="color:#0369a1;"><strong>Thuế GTGT:</strong> Đã gồm 8% VAT (+${formatVND(q.vat_amount)})</div>` : '';
+                const vatRateVal = q.vat_rate || 10;
+                const vatLine = q.include_vat ? `<div style="color:#0369a1;"><strong>Thuế GTGT:</strong> Đã gồm ${vatRateVal}% VAT (+${formatVND(q.vat_amount)})</div>` : '';
                 const summaryHtml = `
                     <div><strong>Danh mục:</strong> ${safeCategory}</div>
                     <div><strong>Khách hàng:</strong> ${safeName} - ${safePhone}</div>
@@ -2976,7 +2976,7 @@
                 document.getElementById('modalSummaryBox').innerHTML = summaryHtml;
 
                 const accText = q.accessories && q.accessories.length ? `\n- Tùy chọn: ${Array.isArray(q.accessories) ? q.accessories.join(', ') : q.accessories}` : '';
-                const vatZalo = q.include_vat ? `\n- Hóa đơn: Xuất VAT 8% (+${formatVND(q.vat_amount)})\n- Tổng thanh toán (gồm VAT): ${formatVND(q.total_price)}` : `\n- Tạm tính: ${formatVND(q.total_price)} (Chưa VAT)`;
+                const vatZalo = q.include_vat ? `\n- Hóa đơn: Xuất VAT ${vatRateVal}% (+${formatVND(q.vat_amount)})\n- Tổng thanh toán (gồm VAT): ${formatVND(q.total_price)}` : `\n- Tạm tính: ${formatVND(q.total_price)} (Chưa VAT)`;
                 const zaloMsg = encodeURIComponent(
                     `Chào TagLuxe, mình vừa gửi yêu cầu tư vấn & in ấn #${quoteId} trên website:\n` +
                     `- Danh mục: ${q.category}\n` +

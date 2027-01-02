@@ -138,8 +138,10 @@ def verify_admin_credentials(username, password):
 @admin_bp.route('/login', methods=['GET', 'POST'])
 @rate_limit(limit=5, window_sec=60, error_message='Bạn đã nhập sai quá nhiều lần. Vui lòng chờ 1 phút trước khi thử lại.', is_json=False, methods=('POST',), redirect_endpoint='admin.admin_login')
 def admin_login():
+    import time as _time
     from flask import g
     from backend.admin.access import staff_credentials, start_admin_session, load_identity, landing_endpoint
+    from backend.admin.totp import is_owner_totp_enabled
     if request.method == 'GET' and getattr(g, 'admin_identity', None):
         return redirect(url_for(landing_endpoint()))
     if request.method == 'POST':
@@ -150,6 +152,14 @@ def admin_login():
         password = request.form.get('password') or ''
         owner = verify_admin_credentials(username, password)
         staff = None if owner else staff_credentials(username, password)
+        if owner and is_owner_totp_enabled():
+            session.clear()
+            session['_pending_2fa_owner'] = True
+            session['_pending_2fa_user'] = username
+            session['_pending_2fa_exp'] = int(_time.time()) + 300
+            session['_admin_csrf_token'] = secrets.token_hex(24)
+            limiter.reset_key(f"admin.admin_login:{get_client_ip()}")
+            return redirect(url_for('admin.admin_login_2fa'))
         if owner or staff:
             start_admin_session(staff)
             load_identity()
@@ -167,6 +177,43 @@ def admin_login():
             record_audit('failed_login', 'admin_session', username, 'Đăng nhập thất bại')
             flash('Sai tên đăng nhập hoặc mật khẩu', 'error')
     return render_template('admin/login.html')
+
+
+@admin_bp.route('/login/2fa', methods=['GET', 'POST'])
+@rate_limit(limit=5, window_sec=60, error_message='Bạn đã nhập sai mã quá nhiều lần. Vui lòng chờ 1 phút.', is_json=False, methods=('POST',), redirect_endpoint='admin.admin_login_2fa')
+def admin_login_2fa():
+    import time as _time
+    from flask import g
+    from backend.admin.access import start_admin_session, load_identity, landing_endpoint
+    from backend.admin.totp import verify_owner_2fa
+    if getattr(g, 'admin_identity', None):
+        return redirect(url_for(landing_endpoint()))
+    exp = session.get('_pending_2fa_exp')
+    if not session.get('_pending_2fa_owner') or not isinstance(exp, int) or exp < int(_time.time()):
+        session.clear()
+        flash('Phiên xác thực 2FA đã hết hạn. Vui lòng đăng nhập lại.', 'error')
+        return redirect(url_for('admin.admin_login'))
+    if request.method == 'POST':
+        if not validate_csrf():
+            flash('Phiên xác thực đã hết hạn. Vui lòng thử lại.', 'error')
+            return redirect(url_for('admin.admin_login_2fa'))
+        code = (request.form.get('otp_code') or '').strip()
+        username = session.get('_pending_2fa_user') or ADMIN_USERNAME
+        ok, method = verify_owner_2fa(code)
+        if ok:
+            start_admin_session(None)
+            load_identity()
+            limiter.reset_key(f"admin.admin_login_2fa:{get_client_ip()}")
+            record_audit('login_2fa', 'admin_session', username, f'Đăng nhập 2FA thành công ({method})')
+            from backend.config import GOOGLE_SHEET_WEBHOOK_URL
+            from backend.models import Quote
+            if (GOOGLE_SHEET_WEBHOOK_URL and os.environ.get('GOOGLE_SHEET_RESTORE_ON_LOGIN', 'true').lower() == 'true'
+                    and Quote.query.first() is None):
+                restore_quotes_from_sheets()
+            return redirect(url_for(landing_endpoint()))
+        record_audit('failed_login_2fa', 'admin_session', username, 'Sai mã 2FA')
+        flash('Mã 2FA hoặc mã khôi phục chưa đúng.', 'error')
+    return render_template('admin/login_2fa.html')
 
 @admin_bp.route('/logout', methods=['POST'])
 @login_required

@@ -615,7 +615,7 @@
           <textarea id="aqNotes" name="item_description" rows="2" class="form-control" placeholder="Chất liệu: Lụa satin&#10;Gia công: 1 móc kim loại&#10;In: 2 mặt"></textarea>
         </div>
         <div class="form-group ai-quote-flags">
-          <label class="team-checkbox"><input type="checkbox" name="include_vat" value="1" checked> Xuất VAT 8%</label>
+          <label class="team-checkbox"><input type="checkbox" name="include_vat" value="1" checked> Xuất VAT 10%</label>
           <label class="team-checkbox"><input type="checkbox" name="force_execute" value="1"> Bỏ qua ngưỡng duyệt (Chủ shop)</label>
         </div>
       </div>
@@ -861,34 +861,80 @@
     </div>
 
     <div class="ai-token-box">
-      <div class="muted" style="font-size:11.5px;font-weight:700;margin-bottom:6px">TAGLUXE_AGENT_TOKEN (Header: <code>Authorization: Bearer …</code>)</div>
-      <div class="ai-token-row">
-        <input id="agentTokenField" type="password" value="{{ agent_token }}" readonly class="form-control">
-        <button type="button" class="btn btn-secondary btn-sm" onclick="toggleTokenMask()">Hiện</button>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="copyTextEl('agentTokenField')">Chép</button>
+      {% if new_token_once %}
+      <div style="margin-bottom:12px;padding:10px 12px;border-radius:10px;background:#fef3c7;border:1px solid #f59e0b;color:#78350f">
+        <div style="font-size:12px;font-weight:700;margin-bottom:6px">Token mới (chỉ hiện 1 lần — sao chép ngay):</div>
+        <div class="ai-token-row">
+          <input id="agentTokenField" type="text" value="{{ new_token_once }}" readonly class="form-control">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="copyTextEl('agentTokenField')">Chép</button>
+        </div>
       </div>
-      <div class="ai-token-meta">
-        <span>Endpoint briefing: <code>{{ site_origin_url }}/api/agent/briefing</code></span>
+      {% endif %}
+
+      {% if env_tokens %}
+      <div style="margin-bottom:10px">
+        <div class="muted" style="font-size:11.5px;font-weight:700;margin-bottom:4px">Token qua Render ENV (đã ẩn giá trị gốc)</div>
+        {% for et in env_tokens %}
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:8px;background:rgba(15,23,42,0.04);margin-bottom:4px;font-size:12.5px">
+          <span><code>{{ et.env_var }}</code> · <code>{{ et.prefix }}</code></span>
+          <span class="badge badge-neutral">{{ et.scopes|join(' · ') }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <div style="margin-bottom:10px">
+        <div class="muted" style="font-size:11.5px;font-weight:700;margin-bottom:4px">Token phân quyền (chỉ lưu hash SHA-256 trong DB)</div>
+        {% if db_tokens %}
+          {% for tk in db_tokens %}
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:8px;background:rgba(15,23,42,0.04);margin-bottom:5px;font-size:12.5px">
+            <div>
+              <strong>{{ tk.label }}</strong> · <code>{{ tk.prefix }}</code>
+              <span class="badge badge-neutral" style="margin-left:4px">{{ tk.scopes|join(' · ') }}</span>
+              {% if tk.last_used_at %}<span class="muted" style="font-size:11px;margin-left:6px">Dùng gần nhất: {{ tk.last_used_at }}</span>{% endif %}
+            </div>
+            <form method="POST" action="{{ url_for('admin.admin_ai_company_revoke_token', token_id=tk.id) }}" style="margin:0" onsubmit="return confirm('Thu hồi token này ngay lập tức?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" class="btn-link-subtle" style="color:#b91c1c">Thu hồi</button>
+            </form>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="muted" style="font-size:12px">Chưa có token DB nào.</div>
+        {% endif %}
+      </div>
+
+      <form method="POST" action="{{ url_for('admin.admin_ai_company_create_token') }}" style="padding-top:8px;border-top:1px solid rgba(15,23,42,0.08)">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px">
+          <input name="label" class="form-control" style="flex:1;min-width:160px" maxlength="80" placeholder="Tên token (VD: Antigravity Read-Only)" required>
+          <button type="submit" class="btn btn-secondary btn-sm">+ Tạo token</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px">
+          {% for sk, slabel in agent_scope_labels.items() %}
+          <label class="team-checkbox"><input type="checkbox" name="scopes" value="{{ sk }}" {% if sk == 'read' %}checked{% endif %}> {{ sk }} ({{ slabel }})</label>
+          {% endfor %}
+        </div>
+      </form>
+
+      <div class="ai-token-meta" style="margin-top:8px">
+        <span>Endpoint: <code>{{ site_origin_url }}/api/agent/briefing</code></span>
         {% if not token_from_env %}
-        <form method="POST" action="{{ url_for('admin.admin_ai_company_rotate_token') }}" style="margin:0" onsubmit="return confirm('Tạo token mới sẽ vô hiệu hóa token cũ ngay lập tức. Tiếp tục?');">
+        <form method="POST" action="{{ url_for('admin.admin_ai_company_rotate_token') }}" style="margin:0" onsubmit="return confirm('Thu hồi toàn bộ token DB cũ và tạo 1 token mới?');">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <button type="submit" class="btn-link-subtle">Xoay vòng token</button>
+          <button type="submit" class="btn-link-subtle">Xoay vòng toàn bộ token DB</button>
         </form>
         {% endif %}
       </div>
     </div>
 
     <div class="ai-endpoint-list">
-      <div><strong>Các quyền API đã mở cho Antigravity Agent:</strong></div>
+      <div><strong>Phân quyền API (Scope):</strong></div>
       <ul>
-        <li><code>GET /api/agent/briefing</code> — Quét doanh thu, lead nóng, săn khách MXH, CSKH &amp; cảnh báo lãi</li>
-        <li><code>GET/POST /api/agent/hunter/prospects</code> — Nhập lead từ Agent Reach, lọc trùng CRM &amp; lấy hàng chờ Gmail</li>
-        <li><code>POST /api/agent/hunter/prospects/&lt;id&gt;/sent</code> — Ghi nhận đã gửi email chào hàng (kèm Gmail ID)</li>
-        <li><code>POST /api/agent/quote/create</code> — Tạo báo giá thật + gợi ý mốc giá + kịch bản chốt</li>
-        <li><code>POST /api/agent/quote/pdf</code> — Xuất file PDF báo giá đúng mẫu Công ty Đức Anh</li>
-        <li><code>POST /api/agent/sales/run</code> — Chạy sprint Sale &amp; CSKH theo ngưỡng an toàn</li>
-        <li><code>POST /api/agent/order/convert</code> — Chuyển báo giá đã chốt thành đơn cụm tuần</li>
-        <li><code>POST /api/agent/ops/reconcile</code> — Đối soát cụm tuần &amp; biên lãi xưởng</li>
+        <li><code>read</code> — Briefing, tính giá, xuất PDF, tra MST, xem danh sách prospect</li>
+        <li><code>sales</code> — Tạo/cập nhật báo giá, chạy sprint Sale &amp; CSKH</li>
+        <li><code>ops</code> — Chuyển báo giá thành đơn cụm tuần, đối soát NCC</li>
+        <li><code>outreach</code> — Nạp prospect, gửi/đánh dấu email chào hàng (tôn trọng cổng duyệt chủ shop)</li>
       </ul>
     </div>
   </section>

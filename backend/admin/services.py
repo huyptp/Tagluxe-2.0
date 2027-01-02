@@ -297,7 +297,7 @@ def generate_quotes_csv_bytes(status=None, search=None, items=None):
         'Phụ Kiện Kèm Theo',
         'Số Lượng',
         'Đơn Giá (VNĐ)',
-        'VAT 8%',
+        'VAT',
         'Tiền VAT (VNĐ)',
         'Tổng Thành Tiền (VNĐ)',
         'Trạng Thái Xử Lý',
@@ -320,6 +320,7 @@ def generate_quotes_csv_bytes(status=None, search=None, items=None):
         else:
             hole_str = 'Không'
 
+        q_vat_rate = q.get('vat_rate') or 10
         writer.writerow([safe_csv_cell(value) for value in [
             q.get('id', ''),
             q.get('created_at', ''),
@@ -331,7 +332,7 @@ def generate_quotes_csv_bytes(status=None, search=None, items=None):
             accs_str,
             q.get('quantity', 0),
             q.get('unit_price', 0),
-            'Có (8%)' if q.get('include_vat') else 'Không',
+            f'Có ({q_vat_rate}%)' if q.get('include_vat') else 'Không',
             q.get('vat_amount', 0),
             q.get('total_price', 0),
             q.get('status', ''),

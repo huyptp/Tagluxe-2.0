@@ -282,8 +282,8 @@
               <label for="docIncludeVat">Tính thuế VAT</label>
             </div>
             <select id="docVatRate" name="vat_rate" class="form-control" aria-label="Thuế suất VAT">
-              <option value="8" {% if (initial_doc.vat_rate|float) == 8 %}selected{% endif %}>VAT 8%</option>
               <option value="10" {% if (initial_doc.vat_rate|float) == 10 %}selected{% endif %}>VAT 10%</option>
+              <option value="8" {% if (initial_doc.vat_rate|float) == 8 %}selected{% endif %}>VAT 8%</option>
               <option value="5" {% if (initial_doc.vat_rate|float) == 5 %}selected{% endif %}>VAT 5%</option>
             </select>
           </div>
@@ -292,7 +292,7 @@
         <div class="doc-totals-summary" aria-live="polite">
           <div class="doc-sum-row"><span>Tạm tính (<strong id="sumTotalQty">0</strong> SP):</span><strong id="sumSubtotal">0 đ</strong></div>
           <div class="doc-sum-row" id="sumDiscountRow" hidden><span>Chiết khấu:</span><strong id="sumDiscount">-0 đ</strong></div>
-          <div class="doc-sum-row" id="sumVatRow"><span>Thuế VAT (<span id="sumVatPct">8</span>%):</span><strong id="sumVat">0 đ</strong></div>
+          <div class="doc-sum-row" id="sumVatRow"><span>Thuế VAT (<span id="sumVatPct">10</span>%):</span><strong id="sumVat">0 đ</strong></div>
           <div class="doc-sum-row is-grand"><span>TỔNG THANH TOÁN:</span><strong id="sumGrandTotal">0 đ</strong></div>
           <div class="doc-sum-words">Bằng chữ: <em id="sumAmountWords">Không đồng.</em></div>
         </div>
@@ -1080,7 +1080,7 @@
     const discAmt = discManual > 0 ? discManual : (discPct > 0 ? Math.round(subtotal * discPct / 100) : 0);
 
     const incVat = Boolean(document.getElementById('docIncludeVat')?.checked);
-    const vatRate = incVat ? (parseFloat(document.getElementById('docVatRate')?.value || '8') || 0) : 0;
+    const vatRate = incVat ? (parseFloat(document.getElementById('docVatRate')?.value || '10') || 0) : 0;
     const taxable = Math.max(0, subtotal - discAmt);
     const vatAmt = incVat && vatRate > 0 ? Math.round(taxable * vatRate / 100) : 0;
     const grand = taxable + vatAmt;
@@ -2136,11 +2136,18 @@
     document.getElementById('docReceiverPhone').value = q.phone;
     document.getElementById('docSourceQuote').value = q.id;
     document.getElementById('docIncludeVat').checked = Boolean(q.include_vat);
-    document.getElementById('docVatRate').value = '8';
+    const qVatRate = q.include_vat ? (Number(q.vat_rate) || 10) : 10;
+    document.getElementById('docVatRate').value = String(qVatRate);
     tbody.replaceChildren();
     let uPrice = q.unit_price;
-    if (q.include_vat && q.total_price > 0 && Math.abs(Math.round(q.unit_price * q.quantity * 1.08) - q.total_price) > q.quantity) {
-      uPrice = Math.round((q.total_price / 1.08) / Math.max(1, q.quantity));
+    const vatFactor = 1 + (qVatRate / 100);
+    if (q.include_vat && Number(q.vat_amount) > 0 && q.total_price > Number(q.vat_amount)) {
+      const sub = q.total_price - Number(q.vat_amount);
+      if (Math.abs(q.unit_price * q.quantity - sub) > q.quantity) {
+        uPrice = Math.round(sub / Math.max(1, q.quantity));
+      }
+    } else if (q.include_vat && q.total_price > 0 && Math.abs(Math.round(q.unit_price * q.quantity * vatFactor) - q.total_price) > q.quantity) {
+      uPrice = Math.round((q.total_price / vatFactor) / Math.max(1, q.quantity));
     }
     const qAccLine = Array.isArray(q.accessories) && q.accessories.length ? `Phụ kiện: ${q.accessories.join(', ')}.` : '';
     createItemRow({
@@ -2170,7 +2177,7 @@
     document.getElementById('docSourceOrder').value = o.id;
     const vs = (o.vat_status || '').toLowerCase();
     document.getElementById('docIncludeVat').checked = vs.includes('vat') || vs.includes('8%') || vs.includes('10%');
-    document.getElementById('docVatRate').value = vs.includes('10%') ? '10' : '8';
+    document.getElementById('docVatRate').value = vs.includes('8%') ? '8' : '10';
     tbody.replaceChildren();
     const oAccLine = Array.isArray(o.accessories) && o.accessories.length ? `Phụ kiện: ${o.accessories.join(', ')}.` : '';
     createItemRow({

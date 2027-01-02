@@ -268,9 +268,9 @@ def normalize_document_payload(raw: dict, issuer_defaults: dict = None) -> dict:
 
     include_vat = bool(raw.get('include_vat', True))
     try:
-        vat_rate = max(0.0, min(30.0, float(raw.get('vat_rate', 8) if raw.get('vat_rate') not in (None, '') else 8)))
+        vat_rate = max(0.0, min(30.0, float(raw.get('vat_rate', 10) if raw.get('vat_rate') not in (None, '') else 10)))
     except (TypeError, ValueError):
-        vat_rate = 8.0
+        vat_rate = 10.0
     if not include_vat:
         vat_rate = 0.0
     vat_rate_label = f'{int(vat_rate)}' if vat_rate.is_integer() else f'{vat_rate:g}'

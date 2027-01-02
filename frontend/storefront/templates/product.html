@@ -3,7 +3,7 @@
 {% set main_image = (product.images[0] if product.images else product.get('image', '')) %}
 {% set unit_lbl = 'dây' if product.category == 'lanyard' else 'cái' %}
 {% block title %}{{ product.name }} — Bảng Giá Xưởng &amp; In Theo Yêu Cầu | TagLuxe{% endblock %}
-{% block meta_desc %}{{ product.description | truncate(125, True, '...') }} Nhận từ {{ product.min_order }} {{ unit_lbl }}, miễn phí demo 2D, có VAT 8%.{% endblock %}
+{% block meta_desc %}{{ product.description | truncate(125, True, '...') }} Nhận từ {{ product.min_order }} {{ unit_lbl }}, miễn phí demo 2D, có VAT 10%.{% endblock %}
 {% block canonical_path %}{{ product_path(product.id) }}{% endblock %}
 {% block og_type %}product{% endblock %}
 {% block og_url %}{{ product_path(product.id) }}{% endblock %}
@@ -312,7 +312,7 @@
                     <div class="spec-item"><i data-lucide="clock"></i> Thời gian sản xuất: <strong>2–4 ngày làm việc</strong></div>
                     <div class="spec-item"><i data-lucide="pen-tool"></i> Thiết kế demo: <strong>Hỗ trợ thiết kế cơ bản 2D miễn phí</strong></div>
                     <div class="spec-item"><i data-lucide="truck"></i> Giao hàng: <strong>Toàn quốc (TP.HCM &amp; Hà Nội giao nhanh)</strong></div>
-                    <div class="spec-item"><i data-lucide="file-text"></i> Hóa đơn: <strong>Hỗ trợ VAT 8% (xuất PDF báo giá cho đơn VAT từ 5tr)</strong></div>
+                    <div class="spec-item"><i data-lucide="file-text"></i> Hóa đơn: <strong>Hỗ trợ VAT 10% (xuất PDF báo giá cho đơn VAT từ 5tr)</strong></div>
                 {% endif %}
             </div>
 

@@ -1,5 +1,7 @@
 """Server-side admin identity, revocation and least-privilege role presets."""
+import os
 import secrets
+import time
 from flask import current_app, g, session, request, redirect, url_for, abort
 from werkzeug.security import check_password_hash
 from backend.database import db
@@ -15,7 +17,10 @@ OWNER_ONLY = {'admin_staff','admin_staff_edit','admin_notifications','admin_noti
               'admin_order_delete','admin_document_delete','admin_payments','admin_reminders',
               'admin_ai_company','admin_ai_company_config','admin_ai_company_run',
               'admin_ai_company_quote_preview','admin_ai_company_quote_create','admin_ai_company_quote_pdf',
-              'admin_ai_company_resolve','admin_ai_company_rotate_token'}
+              'admin_ai_company_resolve','admin_ai_company_rotate_token',
+              'admin_ai_company_create_token','admin_ai_company_revoke_token',
+              'admin_owner_2fa_setup','admin_owner_2fa_enable','admin_owner_2fa_disable',
+              'admin_owner_revoke_sessions'}
 
 
 def epoch_matches(value, expected):
@@ -37,6 +42,20 @@ def owner_epoch():
     return row.value_json
 
 
+def revoke_owner_sessions():
+    """Rotates the owner session epoch so all other owner browsers are logged out immediately."""
+    new_epoch = secrets.token_urlsafe(32)
+    row = db.session.get(SiteSetting, '_owner_session_epoch')
+    if row is None:
+        db.session.add(SiteSetting(key='_owner_session_epoch', value_json=new_epoch))
+    else:
+        row.value_json = new_epoch
+    db.session.commit()
+    if session.get('_auth_kind') == 'owner':
+        session['_auth_epoch'] = new_epoch
+    return new_epoch
+
+
 def staff_credentials(username, password):
     user = AdminUser.query.filter_by(username=username.casefold()).first()
     # Run a password hash even for unknown usernames to reduce account probing.
@@ -48,10 +67,17 @@ def staff_credentials(username, password):
     return user if user and valid and user.active and user.role in ROLE_PERMISSIONS else None
 
 
-import time
+try:
+    _max_hours = max(1, min(168, int(os.environ.get('ADMIN_SESSION_MAX_HOURS', '24'))))
+except ValueError:
+    _max_hours = 24
+try:
+    _idle_hours = max(1, min(_max_hours, int(os.environ.get('ADMIN_SESSION_IDLE_HOURS', '4'))))
+except ValueError:
+    _idle_hours = min(4, _max_hours)
 
-ADMIN_SESSION_MAX_AGE_SECONDS = 7 * 24 * 3600   # 7 days absolute lifetime
-ADMIN_SESSION_IDLE_SECONDS = 12 * 3600          # 12 hours inactivity timeout
+ADMIN_SESSION_MAX_AGE_SECONDS = _max_hours * 3600    # 24h absolute lifetime (was 7 days)
+ADMIN_SESSION_IDLE_SECONDS = _idle_hours * 3600      # 4h inactivity timeout (was 12 hours)
 
 
 def start_admin_session(user=None):
@@ -146,7 +172,7 @@ def enforce_admin_access():
     if request.endpoint == 'admin.static':
         return
     load_identity()
-    if request.endpoint == 'admin.admin_login':
+    if request.endpoint in ('admin.admin_login', 'admin.admin_login_2fa'):
         return
     if not g.admin_identity:
         return redirect(url_for('admin.admin_login'))

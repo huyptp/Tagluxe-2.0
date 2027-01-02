@@ -62,14 +62,14 @@
       </div>
       <div class="qs-box">
         <label>Thuế GTGT (VAT) &amp; Thời gian</label>
-        <strong>{{ 'Đã gồm VAT 8% (+' ~ '{:,.0f}'.format(quote.vat_amount or 0).replace(',', '.') ~ ' đ)' if quote.include_vat else 'Chưa bao gồm VAT 8%' }}</strong>
+        <strong>{{ 'Đã gồm VAT ' ~ (vat_rate or 10) ~ '% (+' ~ '{:,.0f}'.format(quote.vat_amount or 0).replace(',', '.') ~ ' đ)' if quote.include_vat else 'Chưa bao gồm VAT 10%' }}</strong>
         <div style="font-size:12.5px;color:#475569;margin-top:3px;">Sản xuất: 2–4 ngày làm việc sau khi duyệt mẫu 2D</div>
       </div>
     </div>
 
     <div class="qs-total">
       <div>
-        <div style="font-size:12px;text-transform:uppercase;letter-spacing:0.05em;opacity:0.8;">{{ 'Tổng thanh toán (đã gồm VAT 8%)' if quote.include_vat else 'Tổng chi phí tạm tính (chưa VAT)' }}</div>
+        <div style="font-size:12px;text-transform:uppercase;letter-spacing:0.05em;opacity:0.8;">{{ 'Tổng thanh toán (đã gồm VAT ' ~ (vat_rate or 10) ~ '%)' if quote.include_vat else 'Tổng chi phí tạm tính (chưa VAT)' }}</div>
         <div style="font-size:12.5px;opacity:0.82;margin-top:3px;">Cọc sản xuất 50% sau khi duyệt mockup 2D miễn phí: <strong>{{ '{:,.0f}'.format(deposit_50).replace(',', '.') }} đ</strong></div>
       </div>
       <div class="amount">{{ '{:,.0f}'.format(quote.total_price).replace(',', '.') }} đ</div>

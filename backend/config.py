@@ -86,7 +86,11 @@ ADMIN_NOTIFICATION_EMAIL = os.environ.get('ADMIN_NOTIFICATION_EMAIL', 'Dhuy5585@
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Lax'
 SESSION_COOKIE_SECURE = bool(IS_PRODUCTION)
-PERMANENT_SESSION_LIFETIME = timedelta(days=7)
+try:
+    _session_hours = max(1, min(168, int(os.environ.get('ADMIN_SESSION_MAX_HOURS', '24'))))
+except ValueError:
+    _session_hours = 24
+PERMANENT_SESSION_LIFETIME = timedelta(hours=_session_hours)
 
 
 def site_origin():

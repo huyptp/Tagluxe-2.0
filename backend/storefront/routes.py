@@ -27,12 +27,12 @@ PAGES = {
     'products': (
         '/san-pham',
         'Sản Phẩm In Dây Đeo Thẻ, Thẻ Nhựa PVC & Vỏ Đựng Thẻ',
-        'Khám phá dây đeo thẻ lụa satin, thẻ nhựa PVC 4 lớp & vỏ đựng thẻ ABS/Silicon in theo yêu cầu tại TagLuxe. Nhận từ 10 dây, có VAT 8%.',
+        'Khám phá dây đeo thẻ lụa satin, thẻ nhựa PVC 4 lớp & vỏ đựng thẻ ABS/Silicon in theo yêu cầu tại TagLuxe. Nhận từ 10 dây, có VAT 10%.',
     ),
     'calculator': (
         '/bao-gia',
-        'Bảng Giá In Dây Đeo Thẻ, Thẻ Nhựa PVC & Vỏ Đựng Thẻ 2026',
-        'Tra giá xưởng tức thì cho dây đeo thẻ (từ 12.000đ), thẻ nhựa PVC (từ 6.000đ) & vỏ đựng thẻ (từ 3.000đ). Tư vấn demo 2D qua Zalo, hỗ trợ xuất VAT 8%.',
+        'Bảng Giá In Dây Đeo Thẻ, Thẻ Nhựa PVC & Vỏ Đựng Thẻ',
+        'Tra giá xưởng tức thì cho dây đeo thẻ (từ 11.000đ), thẻ nhựa PVC (từ 6.000đ) & vỏ đựng thẻ (từ 3.000đ). Tư vấn demo 2D qua Zalo, hỗ trợ xuất VAT 10%.',
     ),
     'process': (
         '/quy-trinh',
@@ -42,7 +42,7 @@ PAGES = {
     'faq': (
         '/cau-hoi-thuong-gap',
         'Câu Hỏi Thường Gặp Khi Đặt In Dây Đeo Thẻ & Thẻ Nhân Viên',
-        'Giải đáp chi tiết số lượng tối thiểu từ 10 dây, miễn phí demo 2D, thời gian sản xuất gấp 24–48h, bảng giá bậc xưởng và hóa đơn VAT 8% tại TagLuxe.',
+        'Giải đáp chi tiết số lượng tối thiểu từ 10 dây, miễn phí demo 2D, thời gian sản xuất gấp 24–48h, bảng giá bậc xưởng và hóa đơn VAT 10% tại TagLuxe.',
     ),
     'contact': (
         '/lien-he',
@@ -207,6 +207,7 @@ def quote_share_view(quote_id):
     html = render_template(
         'quote_share.html',
         quote=q,
+        vat_rate=q_dict.get('vat_rate') or 10,
         masked_phone=masked_phone,
         accessories_list=q_dict.get('accessories') or [],
         deposit_50=deposit_50,
@@ -330,15 +331,15 @@ def llms_txt():
         '# TagLuxe — Xưởng In Dây Đeo Thẻ, Thẻ Nhựa PVC & Bao Đựng Thẻ Theo Yêu Cầu',
         '',
         f'> Website: {origin}',
-        '> Hỗ trợ xuất hóa đơn VAT 8% hợp lệ (xuất file PDF báo giá chính thức cho đơn VAT từ 5.000.000 đ trở lên).',
+        '> Hỗ trợ xuất hóa đơn VAT 10% hợp lệ (xuất file PDF báo giá chính thức cho đơn VAT từ 5.000.000 đ trở lên).',
         '> Cơ sở TP.HCM: 32 Đường số 2, P. Tăng Nhơn Phú, TP. Thủ Đức, TP.HCM',
         '> Cơ sở Hà Nội: Số 51, Ngõ 1, Đường Ngụy Như Kon Tum, P. Thanh Xuân, Hà Nội',
         '> Hotline / Zalo: 0343 019 097 (Quốc Huy) | 0355 314 012 (Thanh Thảo)',
         '',
         '## Sản phẩm & Bảng giá xưởng tham khảo (VNĐ)',
-        '- Dây đeo thẻ lụa satin in chuyển nhiệt 2 mặt (từ 10 sợi): 12.000đ – 28.000đ/sợi',
-        '- Thẻ nhựa PVC 4 lớp 0.76mm (5.4×8.6 / 7×11 / 9×12 cm, từ 10 thẻ): 6.000đ – 23.500đ/thẻ',
-        '- Vỏ / Bao đựng thẻ: Silicon từ 3.000đ, ABS trơn 7.000đ, ABS in UV từ 20.000đ – 35.000đ/cái',
+        '- Dây đeo thẻ lụa satin in chuyển nhiệt 2 mặt (từ 10 sợi): 11.000đ – 28.000đ/sợi',
+        '- Thẻ nhựa PVC 4 lớp 0.76mm (chuẩn ATM 5.4×8.6 cm, từ 10 thẻ): 6.000đ – 20.000đ/thẻ (khổ lớn 7×11 & 9×12 cm đến 30.000đ)',
+        '- Vỏ / Bao đựng thẻ: Silicon từ 3.000đ, ABS trơn 7.000đ, ABS in UV theo yêu cầu từ 18.000đ – 35.000đ/cái',
         '- Thiết kế Demo 2D miễn phí trước khi sản xuất · Giao hàng toàn quốc 2–4 ngày (hỗ trợ gấp 24–48h).',
         '',
         '## Công cụ & Trang chính',

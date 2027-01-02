@@ -122,11 +122,11 @@
       </span>
       <i data-lucide="arrow-up-right" aria-hidden="true"></i>
     </a>
-    <a href="{{ url_for('admin.admin_account_password') }}" class="sidebar-user-card" title="Tài khoản & đổi mật khẩu">
+    <a href="{{ url_for('admin.admin_account_password') }}" class="sidebar-user-card" title="{{ 'Bảo mật & 2FA' if admin_identity and admin_identity.owner else 'Tài khoản & đổi mật khẩu' }}">
       <span class="sidebar-user-avatar" aria-hidden="true">{{ admin_username[:1]|upper }}</span>
       <div class="sidebar-user-meta">
         <strong>{{ admin_identity.name if admin_identity else admin_username }}</strong>
-        <small>@{{ admin_username }} · Tài khoản</small>
+        <small>@{{ admin_username }} · {{ 'Bảo mật & 2FA' if admin_identity and admin_identity.owner else 'Tài khoản' }}</small>
       </div>
     </a>
   </div>

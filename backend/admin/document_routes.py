@@ -147,7 +147,7 @@ def _default_blank_doc(doc_type: str, issuer: dict) -> dict:
         'discount_pct': 0,
         'discount_amount': 0,
         'include_vat': True,
-        'vat_rate': 8,
+        'vat_rate': 10,
         'items': [{
             'name': 'Dây đeo thẻ',
             'unit': 'Cái',
@@ -175,22 +175,29 @@ def _prefill_from_quote(quote: Quote, doc_type: str, issuer: dict) -> dict:
     doc['delivery_address'] = addr
     doc['receiver_name'] = quote.customer_name or ''
     doc['receiver_phone'] = quote.phone or ''
+    q_dict = quote.to_dict()
+    inferred_rate = int(q_dict.get('vat_rate') or 10) if quote.include_vat else 0
     doc['include_vat'] = bool(quote.include_vat)
-    doc['vat_rate'] = 8 if quote.include_vat else 0
+    doc['vat_rate'] = inferred_rate
     doc['source_quote_id'] = quote.id
 
     qty = max(1, int(quote.quantity or 1))
     total_stored = int(quote.total_price or 0)
     unit_stored = int(quote.unit_price or 0)
-    if quote.include_vat and unit_stored > 0 and abs(round(unit_stored * qty * 1.08) - total_stored) <= qty:
+    vat_stored = int(getattr(quote, 'vat_amount', 0) or 0)
+    vat_factor = 1.0 + ((inferred_rate or 10) / 100.0)
+    if quote.include_vat and vat_stored > 0 and total_stored > vat_stored:
+        subtotal_stored = total_stored - vat_stored
+        unit_price = unit_stored if (unit_stored > 0 and abs(unit_stored * qty - subtotal_stored) <= qty) else int(round(subtotal_stored / qty))
+    elif quote.include_vat and unit_stored > 0 and abs(round(unit_stored * qty * vat_factor) - total_stored) <= qty:
         unit_price = unit_stored
     elif quote.include_vat and total_stored > 0:
-        unit_price = int(round((total_stored / 1.08) / qty))
+        unit_price = int(round((total_stored / vat_factor) / qty))
     else:
         unit_price = unit_stored or int(round(total_stored / qty))
 
     desc = _default_item_description(quote.category or 'Dây đeo thẻ', specs=quote.specs or '', notes=quote.notes or '')
-    accs = quote.to_dict().get('accessories') or []
+    accs = q_dict.get('accessories') or []
     if accs:
         desc = list(desc) + [f'Phụ kiện đi kèm: {", ".join(str(a) for a in accs)}']
 
@@ -220,10 +227,10 @@ def _prefill_from_order(order: CustomerOrder, doc_type: str, issuer: dict) -> di
     doc['receiver_name'] = order.customer_name or ''
     doc['receiver_phone'] = order.customer_phone or ''
     vat_str = (order.vat_status or '').lower()
-    if '10%' in vat_str:
-        doc['include_vat'], doc['vat_rate'] = True, 10
-    elif '8%' in vat_str or 'vat' in vat_str or 'hđ' in vat_str:
+    if '8%' in vat_str:
         doc['include_vat'], doc['vat_rate'] = True, 8
+    elif '10%' in vat_str or 'vat' in vat_str or 'hđ' in vat_str:
+        doc['include_vat'], doc['vat_rate'] = True, 10
     else:
         doc['include_vat'], doc['vat_rate'] = False, 0
     doc['source_order_id'] = order.id
@@ -339,6 +346,8 @@ def admin_documents():
             'unit_price': int(q.unit_price or 0),
             'total_price': int(q.total_price or 0),
             'include_vat': bool(q.include_vat),
+            'vat_amount': int(getattr(q, 'vat_amount', 0) or 0),
+            'vat_rate': int(q.to_dict().get('vat_rate') or 10) if q.include_vat else 0,
             'specs': q.specs or '',
             'accessories': q.to_dict().get('accessories') or [],
             'notes': q.notes or '',

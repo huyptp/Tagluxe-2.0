@@ -5,6 +5,7 @@ from backend.models import AgentActionLog
 from backend.admin.routes import admin_bp, login_required, record_audit, validate_csrf
 from backend.services.agent_company import (
     AGENT_ROLES,
+    AGENT_SCOPE_LABELS,
     DEFAULT_GEMINI_MODEL,
     GEMINI_MODEL_CATALOG,
     agent_create_quote,
@@ -13,10 +14,12 @@ from backend.services.agent_company import (
     agent_test_gemini_connection,
     agent_update_prospect_status,
     compute_revenue_briefing,
+    create_scoped_agent_token,
     get_company_config,
-    get_or_create_agent_token,
+    list_agent_tokens_safe,
     preview_smart_quote,
     resolve_agent_action,
+    revoke_agent_token,
     rotate_agent_token,
     run_margin_ops_sprint,
     run_sales_cskh_sprint,
@@ -31,7 +34,8 @@ def admin_ai_company():
     cfg = briefing['config']
     pending_actions = AgentActionLog.query.filter_by(status='pending_approval').order_by(AgentActionLog.created_at.desc()).limit(25).all()
     recent_logs = AgentActionLog.query.order_by(AgentActionLog.created_at.desc()).limit(30).all()
-    agent_token = get_or_create_agent_token()
+    tokens_safe = list_agent_tokens_safe()
+    new_token_once = session.pop('_new_agent_token_once', None)
     token_from_env = bool((os.environ.get('TAGLUXE_AGENT_TOKEN') or '').strip())
 
     return render_template(
@@ -40,10 +44,13 @@ def admin_ai_company():
         briefing=briefing,
         cfg=cfg,
         agent_roles=AGENT_ROLES,
+        agent_scope_labels=AGENT_SCOPE_LABELS,
         gemini_models=GEMINI_MODEL_CATALOG,
         pending_actions=pending_actions,
         recent_logs=recent_logs,
-        agent_token=agent_token,
+        env_tokens=tokens_safe['env_tokens'],
+        db_tokens=tokens_safe['db_tokens'],
+        new_token_once=new_token_once,
         token_from_env=token_from_env,
         site_origin_url=request.url_root.rstrip('/'),
     )
@@ -362,7 +369,7 @@ def admin_ai_company_quote_pdf():
         'recipient': recipient,
         'delivery_address': delivery_address,
         'include_vat': include_vat,
-        'vat_rate': 8,
+        'vat_rate': 10,
         'discount_pct': discount_pct,
         'items': [{
             'name': item_name,
@@ -389,9 +396,40 @@ def admin_ai_company_rotate_token():
     if (os.environ.get('TAGLUXE_AGENT_TOKEN') or '').strip():
         flash('Token đang được khóa qua biến môi trường TAGLUXE_AGENT_TOKEN trên Render.', 'error')
         return redirect(url_for('admin.admin_ai_company'))
-    rotate_agent_token()
-    record_audit('rotate_agent_token', 'setting', '_agent_company_token', 'Xoay vòng TAGLUXE Agent API Token')
-    flash('Đã tạo mã Agent API Token mới (mã cũ đã bị thu hồi ngay lập tức).', 'success')
+    new_raw = rotate_agent_token()
+    session['_new_agent_token_once'] = new_raw
+    record_audit('rotate_agent_token', 'setting', '_agent_company_tokens_v2', 'Xoay vòng toàn bộ TAGLUXE Agent API Token DB')
+    flash('Đã tạo token mới (chỉ hiện 1 lần bên dưới). Các token DB cũ đã bị thu hồi.', 'success')
+    return redirect(url_for('admin.admin_ai_company'))
+
+
+@admin_bp.route('/ai-company/tokens', methods=['POST'])
+@login_required
+def admin_ai_company_create_token():
+    if not validate_csrf():
+        abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
+    label = (request.form.get('label') or '').strip()[:80] or 'Agent Token'
+    scopes = request.form.getlist('scopes') or ['read']
+    try:
+        raw, meta = create_scoped_agent_token(label, scopes)
+        session['_new_agent_token_once'] = raw
+        record_audit('create_agent_token', 'setting', meta['id'], f"Tạo API token {meta['label']} ({','.join(meta['scopes'])})")
+        flash(f"Đã tạo token «{meta['label']}» (chỉ hiện 1 lần — sao chép ngay).", 'success')
+    except ValueError as err:
+        flash(str(err), 'error')
+    return redirect(url_for('admin.admin_ai_company'))
+
+
+@admin_bp.route('/ai-company/tokens/<token_id>/revoke', methods=['POST'])
+@login_required
+def admin_ai_company_revoke_token(token_id):
+    if not validate_csrf():
+        abort(400, 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.')
+    if revoke_agent_token(token_id):
+        record_audit('revoke_agent_token', 'setting', token_id[:32], 'Thu hồi API token')
+        flash('Đã thu hồi token.', 'success')
+    else:
+        flash('Không tìm thấy token cần thu hồi.', 'error')
     return redirect(url_for('admin.admin_ai_company'))
 
 

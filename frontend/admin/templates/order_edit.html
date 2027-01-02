@@ -110,10 +110,10 @@
       </div>
       <div class="form-group">
         <label for="editVatStatus">Xuất VAT</label>
-        <input id="editVatStatus" name="vat_status" list="vatStatusOptions" value="{{ order.vat_status or '' }}" class="form-control" maxlength="60" placeholder="VD: VAT 8%, VAT 10%, Đã xuất">
+        <input id="editVatStatus" name="vat_status" list="vatStatusOptions" value="{{ order.vat_status or '' }}" class="form-control" maxlength="60" placeholder="VD: VAT 10%, VAT 8%, Đã xuất">
         <datalist id="vatStatusOptions">
-          <option value="VAT 8%">
           <option value="VAT 10%">
+          <option value="VAT 8%">
           <option value="Đã xuất HĐ">
         </datalist>
       </div>

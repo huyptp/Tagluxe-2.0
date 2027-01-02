@@ -13,17 +13,25 @@ from backend.services.agent_company import (
     agent_send_prospect_now,
     agent_update_prospect_status,
     agent_update_quote,
+    authorize_agent_request,
     compute_revenue_briefing,
+    get_company_config,
     preview_smart_quote,
     run_margin_ops_sprint,
     run_sales_cskh_sprint,
-    verify_agent_token,
 )
 
 
 def _unauthorized():
     resp = jsonify(success=False, error='Unauthorized')
     resp.status_code = 401
+    resp.headers['Cache-Control'] = 'private, no-store'
+    return resp
+
+
+def _forbidden_scope(scope: str):
+    resp = jsonify(success=False, error=f'Insufficient scope: requires "{scope}"')
+    resp.status_code = 403
     resp.headers['Cache-Control'] = 'private, no-store'
     return resp
 
@@ -35,23 +43,30 @@ def _json_resp(payload: dict, status_code: int = 200):
     return resp
 
 
-def _check_auth():
-    return verify_agent_token(request.headers.get('Authorization', ''))
+def _require_scope(scope: str):
+    authed, allowed, _meta = authorize_agent_request(request.headers.get('Authorization', ''), required_scope=scope)
+    if not authed:
+        return _unauthorized()
+    if not allowed:
+        return _forbidden_scope(scope)
+    return None
 
 
 @api_bp.route('/agent/briefing', methods=['GET'])
 @rate_limit(limit=60, window_sec=60)
 def api_agent_briefing():
-    if not _check_auth():
-        return _unauthorized()
+    err = _require_scope('read')
+    if err:
+        return err
     return _json_resp({'success': True, 'data': compute_revenue_briefing()})
 
 
 @api_bp.route('/agent/quote/calculate', methods=['POST'])
 @rate_limit(limit=60, window_sec=60)
 def api_agent_quote_calculate():
-    if not _check_auth():
-        return _unauthorized()
+    err = _require_scope('read')
+    if err:
+        return err
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return _json_resp({'success': False, 'error': 'Payload phải là JSON object.'}, 400)
@@ -61,8 +76,9 @@ def api_agent_quote_calculate():
 @api_bp.route('/agent/quote/create', methods=['POST'])
 @rate_limit(limit=30, window_sec=60)
 def api_agent_quote_create():
-    if not _check_auth():
-        return _unauthorized()
+    err = _require_scope('sales')
+    if err:
+        return err
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return _json_resp({'success': False, 'error': 'Payload phải là JSON object.'}, 400)
@@ -75,8 +91,9 @@ def api_agent_quote_create():
 @api_bp.route('/agent/quote/<quote_id>/update', methods=['POST'])
 @rate_limit(limit=40, window_sec=60)
 def api_agent_quote_update(quote_id):
-    if not _check_auth():
-        return _unauthorized()
+    err = _require_scope('sales')
+    if err:
+        return err
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return _json_resp({'success': False, 'error': 'Payload phải là JSON object.'}, 400)
@@ -88,8 +105,9 @@ def api_agent_quote_update(quote_id):
 @api_bp.route('/agent/order/convert', methods=['POST'])
 @rate_limit(limit=30, window_sec=60)
 def api_agent_order_convert():
-    if not _check_auth():
-        return _unauthorized()
+    err = _require_scope('ops')
+    if err:
+        return err
     data = request.get_json(silent=True)
     if not isinstance(data, dict) or not data.get('quote_id'):
         return _json_resp({'success': False, 'error': 'Thiếu quote_id.'}, 400)
@@ -101,8 +119,9 @@ def api_agent_order_convert():
 @api_bp.route('/agent/sales/run', methods=['POST'])
 @rate_limit(limit=20, window_sec=60)
 def api_agent_sales_run():
-    if not _check_auth():
-        return _unauthorized()
+    err = _require_scope('sales')
+    if err:
+        return err
     data = request.get_json(silent=True) or {}
     actor = str(data.get('actor') or 'agent:sales')[:60]
     try:
@@ -115,8 +134,9 @@ def api_agent_sales_run():
 @api_bp.route('/agent/ops/reconcile', methods=['POST'])
 @rate_limit(limit=20, window_sec=60)
 def api_agent_ops_reconcile():
-    if not _check_auth():
-        return _unauthorized()
+    err = _require_scope('ops')
+    if err:
+        return err
     data = request.get_json(silent=True) or {}
     actor = str(data.get('actor') or 'agent:ops')[:60]
     return _json_resp(run_margin_ops_sprint(actor=actor))
@@ -128,8 +148,9 @@ def api_agent_quote_pdf():
     from flask import Response
     from backend.services.quote_pdf import generate_quote_pdf_bytes
 
-    if not _check_auth():
-        return _unauthorized()
+    err = _require_scope('read')
+    if err:
+        return err
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return _json_resp({'success': False, 'error': 'Payload phải là JSON object.'}, 400)
@@ -171,8 +192,9 @@ def api_agent_quote_id_pdf(quote_id):
     from backend.models import CustomerProfile, Quote
     from backend.services.quote_pdf import generate_quote_pdf_from_model
 
-    if not _check_auth():
-        return _unauthorized()
+    err = _require_scope('read')
+    if err:
+        return err
     quote = db.session.get(Quote, quote_id)
     if not quote:
         return _json_resp({'success': False, 'error': 'Không tìm thấy báo giá.'}, 404)
@@ -192,9 +214,10 @@ def api_agent_quote_id_pdf(quote_id):
 @api_bp.route('/agent/hunter/prospects', methods=['GET', 'POST'])
 @rate_limit(limit=40, window_sec=60)
 def api_agent_hunter_prospects():
-    if not _check_auth():
-        return _unauthorized()
     if request.method == 'GET':
+        err = _require_scope('read')
+        if err:
+            return err
         status = request.args.get('status', '').strip()
         try:
             limit = max(1, min(100, int(request.args.get('limit', 30))))
@@ -202,6 +225,9 @@ def api_agent_hunter_prospects():
             limit = 30
         return _json_resp(agent_list_prospects(status=status, limit=limit))
 
+    err = _require_scope('outreach')
+    if err:
+        return err
     data = request.get_json(silent=True)
     if not isinstance(data, (dict, list)):
         return _json_resp({'success': False, 'error': 'Payload phải là JSON object hoặc mảng prospects.'}, 400)
@@ -215,8 +241,9 @@ def api_agent_hunter_prospects():
 @api_bp.route('/agent/hunter/prospects/<int:prospect_id>/sent', methods=['POST'])
 @rate_limit(limit=40, window_sec=60)
 def api_agent_hunter_prospect_sent(prospect_id):
-    if not _check_auth():
-        return _unauthorized()
+    err = _require_scope('outreach')
+    if err:
+        return err
     data = request.get_json(silent=True) or {}
     actor = str(data.get('actor') or 'agent:hunter')[:60]
     gmail_id = str(data.get('gmail_message_id') or '').strip()
@@ -227,8 +254,9 @@ def api_agent_hunter_prospect_sent(prospect_id):
 @api_bp.route('/agent/hunter/prospects/<int:prospect_id>/replied', methods=['POST'])
 @rate_limit(limit=40, window_sec=60)
 def api_agent_hunter_prospect_replied(prospect_id):
-    if not _check_auth():
-        return _unauthorized()
+    err = _require_scope('outreach')
+    if err:
+        return err
     data = request.get_json(silent=True) or {}
     actor = str(data.get('actor') or 'agent:reply-monitor')[:60]
     reply_note = str(data.get('reply_note') or data.get('snippet') or '').strip()[:300]
@@ -239,8 +267,9 @@ def api_agent_hunter_prospect_replied(prospect_id):
 @api_bp.route('/agent/hunter/prospects/<int:prospect_id>/opt-out', methods=['POST'])
 @rate_limit(limit=40, window_sec=60)
 def api_agent_hunter_prospect_opt_out(prospect_id):
-    if not _check_auth():
-        return _unauthorized()
+    err = _require_scope('outreach')
+    if err:
+        return err
     data = request.get_json(silent=True) or {}
     actor = str(data.get('actor') or 'agent:hunter')[:60]
     res = agent_update_prospect_status(prospect_id, 'opt_out', actor=actor)
@@ -250,8 +279,9 @@ def api_agent_hunter_prospect_opt_out(prospect_id):
 @api_bp.route('/agent/hunter/opt-out', methods=['POST'])
 @rate_limit(limit=40, window_sec=60)
 def api_agent_hunter_opt_out_email():
-    if not _check_auth():
-        return _unauthorized()
+    err = _require_scope('outreach')
+    if err:
+        return err
     data = request.get_json(silent=True) or {}
     actor = str(data.get('actor') or 'agent:hunter')[:60]
     res = agent_opt_out_email(str(data.get('email') or ''), actor=actor)
@@ -261,19 +291,23 @@ def api_agent_hunter_opt_out_email():
 @api_bp.route('/agent/hunter/prospects/<int:prospect_id>/send-now', methods=['POST'])
 @rate_limit(limit=30, window_sec=60)
 def api_agent_hunter_prospect_send_now(prospect_id):
-    if not _check_auth():
-        return _unauthorized()
+    err = _require_scope('outreach')
+    if err:
+        return err
     data = request.get_json(silent=True) or {}
     actor = str(data.get('actor') or 'agent:hunter')[:60]
-    res = agent_send_prospect_now(prospect_id, actor=actor, auto_approve=bool(data.get('auto_approve', False)))
+    cfg = get_company_config()
+    can_auto = not bool(cfg.get('require_outreach_approval', True))
+    res = agent_send_prospect_now(prospect_id, actor=actor, auto_approve=(can_auto and bool(data.get('auto_approve', False))))
     return _json_resp(res, 200 if res.get('success') else 400)
 
 
 @api_bp.route('/agent/hunter/prospects/refresh-drafts', methods=['POST'])
 @rate_limit(limit=15, window_sec=60)
 def api_agent_hunter_refresh_drafts():
-    if not _check_auth():
-        return _unauthorized()
+    err = _require_scope('outreach')
+    if err:
+        return err
     data = request.get_json(silent=True) or {}
     actor = str(data.get('actor') or 'agent:hunter')[:60]
     origin = request.url_root.rstrip('/') if request.url_root.startswith('https://') else 'https://tagluxe.store'
@@ -286,8 +320,9 @@ def api_agent_hunter_refresh_drafts():
 def api_agent_hunter_hunt():
     from backend.services.lead_hunter import run_live_hunt_step
 
-    if not _check_auth():
-        return _unauthorized()
+    err = _require_scope('outreach')
+    if err:
+        return err
     data = request.get_json(silent=True) or {}
     actor = str(data.get('actor') or 'agent:hunter')[:60]
     icp = str(data.get('icp_segment') or 'all').strip()
@@ -299,7 +334,8 @@ def api_agent_hunter_hunt():
         max_seconds = max(6, min(40, int(data.get('max_seconds', 18))))
     except (TypeError, ValueError):
         max_seconds = 18
-    auto_send = bool(data.get('auto_send', False))
+    cfg = get_company_config()
+    auto_send = (not bool(cfg.get('require_outreach_approval', True))) and bool(data.get('auto_send', False))
     origin = request.url_root.rstrip('/') if request.url_root.startswith('https://') else 'https://tagluxe.store'
     res = run_live_hunt_step(
         icp_filter=icp,
@@ -317,8 +353,9 @@ def api_agent_hunter_hunt():
 def api_agent_hunter_test_email():
     from backend.services.agent_company import agent_send_test_email
 
-    if not _check_auth():
-        return _unauthorized()
+    err = _require_scope('outreach')
+    if err:
+        return err
     data = request.get_json(silent=True) or {}
     to_email = str(data.get('to') or os.environ.get('SMTP_USER') or 'Dhuy5585@gmail.com').strip()
     res = agent_send_test_email(to_email, actor=str(data.get('actor') or 'agent:test')[:60])
@@ -330,8 +367,9 @@ def api_agent_hunter_test_email():
 def api_agent_test_gemini():
     from backend.services.agent_company import agent_test_gemini_connection
 
-    if not _check_auth():
-        return _unauthorized()
+    err = _require_scope('read')
+    if err:
+        return err
     data = request.get_json(silent=True) or {}
     res = agent_test_gemini_connection(
         model_override=str(data.get('model') or '').strip(),
@@ -345,8 +383,9 @@ def api_agent_test_gemini():
 def api_agent_company_lookup():
     from backend.services.company_lookup import lookup_vietnam_company
 
-    if not _check_auth():
-        return _unauthorized()
+    err = _require_scope('read')
+    if err:
+        return err
     data = request.get_json(silent=True) or {}
     company_name = str(data.get('customer_name') or data.get('company_name') or '').strip()[:200]
     tax_code = str(data.get('customer_tax_code') or data.get('tax_code') or '').strip()[:40]

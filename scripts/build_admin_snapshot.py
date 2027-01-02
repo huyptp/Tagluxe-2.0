@@ -45,7 +45,7 @@ def build(root, output, local_backup):
             'customer_name':row['Tên Khách Hàng'],'phone':row['Số Điện Thoại'].lstrip("'"),'category':row['Dòng Sản Phẩm'],
             'specs':row['Quy Cách / Kích Thước'],'punched_hole':{'Lỗ tròn':'round','Lỗ con nhộng':'capsule'}.get(row['Đục Lỗ'],'none'),
             'accessories':row['Phụ Kiện Kèm Theo'],'quantity':int(row['Số Lượng']),'unit_price':int(row['Đơn Giá (VNĐ)']),
-            'include_vat':row['VAT 8%']=='Có (8%)','vat_amount':int(row['Tiền VAT (VNĐ)']),
+            'include_vat':(row.get('VAT') or row.get('VAT 8%') or '').startswith('Có'),'vat_amount':int(row['Tiền VAT (VNĐ)']),
             'total_price':int(row['Tổng Thành Tiền (VNĐ)']),'status':row['Trạng Thái Xử Lý'],
             'sync_status':row['Đồng Bộ Google Sheets'],'notes':row['Ghi Chú'],'retry_count':0})
     workflows=[]
