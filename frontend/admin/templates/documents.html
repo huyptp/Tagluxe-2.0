@@ -4,7 +4,6 @@
   <div>
     <div class="eyebrow">CHỨNG TỪ &amp; HỒ SƠ BÁN HÀNG</div>
     <h1>Báo giá · Hợp đồng · Bàn giao</h1>
-    <p>Tạo, lưu và xuất file PDF / Word (.docx) chuẩn mẫu Công ty Đức Anh — chuyển đổi 1 chạm từ Báo giá → Hợp đồng → Biên bản bàn giao.</p>
   </div>
   <div class="heading-actions">
     <a class="btn btn-secondary" href="{{ url_for('admin.admin_documents', tab=active_tab) }}">
@@ -190,7 +189,7 @@
 
       <div class="doc-grid-3">
         <div class="form-group">
-          <label for="docNumber">Số chứng từ <small class="muted">(để trống tự đánh số)</small></label>
+          <label for="docNumber">Số chứng từ</label>
           <div class="doc-inline-input">
             <input id="docNumber" name="doc_number" class="form-control" maxlength="80" autocorrect="off" spellcheck="false" value="{{ initial_doc.doc_number }}" placeholder="VD: 0401/2027/HĐKT/ĐA-DS">
             <button type="button" id="btnSuggestNumber" class="btn btn-secondary btn-sm" title="Tự gợi ý số chứng từ theo ngày &amp; tên công ty">Tự đánh số</button>
@@ -258,7 +257,6 @@
     <fieldset class="doc-fieldset">
       <legend>Danh mục sản phẩm / hạng mục &amp; Mô tả quy cách</legend>
       <div class="doc-items-toolbar">
-        <span class="muted">Chọn mẫu sản phẩm nhanh hoặc bấm trực tiếp các nút <strong>Chất liệu · Kích thước · In · Phụ kiện</strong> để ghép quy cách trong 1 chạm.</span>
         <button type="button" id="btnAddDocItem" class="btn btn-secondary btn-sm">
           <i data-lucide="plus" aria-hidden="true"></i>
           <span>Thêm dòng sản phẩm</span>
@@ -514,7 +512,6 @@
   <div class="doc-history-head">
     <div>
       <h2>Hồ sơ chứng từ đã lưu ({{ doc_counts.all }})</h2>
-      <p class="muted">Mở sửa lại bất cứ lúc nào, tải PDF/Word hoặc chuyển thẳng Báo giá → Hợp đồng → Biên bản bàn giao.</p>
     </div>
     <div class="doc-filter-pills">
       <a class="doc-pill {% if filter_type == 'all' %}is-active{% endif %}" href="{{ url_for('admin.admin_documents', type='all', q=search_q) }}">Tất cả ({{ doc_counts.all }})</a>
@@ -1720,7 +1717,7 @@
     spin.className = 'doc-ai-spinner';
     spin.setAttribute('aria-hidden', 'true');
     const txt = document.createElement('span');
-    txt.textContent = `AI Agent Read đang tìm kiếm & đọc trang uy tín (Google Search · gdt.gov.vn · masothue · tracuumst) cho «${queryLabel}»…`;
+    txt.textContent = `Đang tra cứu «${queryLabel}»…`;
     aiStatusBox.append(spin, txt);
   }
 

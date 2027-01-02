@@ -57,7 +57,6 @@
   <div class="panel-title">
     <div>
       <h2>Đơn hàng &amp; ảnh mockup thiết kế</h2>
-      <p class="muted">Lưu ảnh mockup để dò lại, số lượng in, giá bán và tự động gom cụm tuần (01–08 · 09–16 · 17–24 · 25–cuối tháng) để tính giá nhập NCC.</p>
     </div>
     {% if admin_can('admin.admin_supplier_batches') %}
     <a href="{{ url_for('admin.admin_supplier_batches') }}">Mở bảng đối soát NCC &amp; xuất Excel →</a>
@@ -124,7 +123,7 @@
       </div>
 
       <div class="form-group order-acc-box" data-form-acc-section {% if sel_pt not in lanyard_types %}hidden{% endif %}>
-        <label>Phụ kiện kèm dây <small class="muted">(tự cộng giá phụ kiện xưởng vào Giá nhập &amp; giá phụ kiện web vào Giá bán)</small></label>
+        <label>Phụ kiện kèm dây</label>
         <div class="sheet-acc-chips" role="group" aria-label="Chọn phụ kiện kèm dây">
           {% for acc in lanyard_accessories %}
           <label class="sheet-acc-chip" title="{{ acc.name }} · Xưởng +{{ '{:,.0f}'.format(acc.supplier_price) }} đ · Web +{{ '{:,.0f}'.format(acc.web_price) }} đ">
@@ -150,7 +149,7 @@
           <input id="orderQty" name="quantity" type="number" min="1" step="1" required class="form-control" value="{{ prefill_order.quantity if prefill_order else 50 }}" data-calc-qty>
         </div>
         <div class="form-group">
-          <label for="orderSellUnit">Đơn giá bán khách (đ) <small class="muted">(tự điền từ web)</small></label>
+          <label for="orderSellUnit">Đơn giá bán khách (đ)</label>
           <input id="orderSellUnit" name="sell_unit_price" type="number" min="0" step="1" class="form-control" value="{{ prefill_order.sell_unit_price if prefill_order else '' }}" placeholder="Tự điền từ bảng giá web" data-calc-sell-unit data-auto-sell="{{ '0' if prefill_order else '1' }}" data-last-acc-sell="{{ prefill_order.accessory_sell_unit if prefill_order else 0 }}">
         </div>
         <div class="form-group">
@@ -171,7 +170,6 @@
         <div class="form-group">
           <label for="orderCostUnit">Đơn giá nhập tay (tùy chọn)</label>
           <input id="orderCostUnit" name="cost_unit_price" type="number" min="0" step="1" class="form-control" placeholder="Để trống = tự tính theo tổng SL cụm">
-          <small class="muted">Để trống để hệ thống tự áp bảng giá nhập theo tổng SL trong cụm tuần (+ phụ kiện xưởng nếu có).</small>
         </div>
         <div class="form-group">
           <label for="orderCostExtra">Phụ phí xưởng (đ)</label>
@@ -299,7 +297,6 @@
   {% else %}
   <div class="empty-state">
     <h3>Khách chưa có đơn hàng nào</h3>
-    <p>Bấm <strong>Ghi đơn hàng mới</strong> ở trên để tải ảnh mockup, nhập số lượng in và giá bán. Đơn sẽ tự động gom vào cụm tuần để tính giá nhập NCC.</p>
   </div>
   {% endif %}
   </div>
@@ -383,7 +380,6 @@
         <tr>
           <td colspan="5" class="empty-state">
             <h3>Khách chưa gửi báo giá trên web</h3>
-            <p>Khách đặt qua Zalo / gọi trực tiếp có thể ghi đơn hàng ngay ở phần trên.</p>
           </td>
         </tr>
         {% endfor %}

@@ -220,7 +220,6 @@
   <div>
     <div class="eyebrow">SẢN PHẨM & HIỂN THỊ</div>
     <h1>Sản phẩm & thông số</h1>
-    <p>Quản lý danh mục sản phẩm hiển thị trên website và cấu hình thông số kỹ thuật chi tiết.</p>
   </div>
   <div class="heading-actions">
     <a href="/admin/products/add" class="btn btn-primary">
@@ -390,7 +389,6 @@
           <div>
             <label class="specs-label" for="badgeInput_{{ p.id }}">
               <span>Nhãn phụ (Badge trên cùng)</span>
-              <span class="specs-hint">Hiển thị phía trên tiêu đề</span>
             </label>
             <input type="text" name="badge" id="badgeInput_{{ p.id }}" class="specs-input"
                    value="{{ p.badge or p.display_badge }}"
@@ -404,7 +402,6 @@
           <div>
             <label class="specs-label" for="prodNameInput_{{ p.id }}">
               <span>Tên sản phẩm hiển thị (H1)</span>
-              <span class="specs-hint">Đồng bộ với trang chi tiết</span>
             </label>
             <input type="text" id="prodNameInput_{{ p.id }}" name="name" class="specs-input" value="{{ p.name }}" required>
             <div style="font-size:12px;color:var(--ad-accent);margin-top:8px;font-weight:600;display:flex;align-items:center;gap:5px;">
@@ -418,7 +415,6 @@
           <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:12px;">
             <div>
               <h3 style="margin:0;font-size:15px;font-weight:800;color:var(--ad-ink);">Bảng thông số kỹ thuật</h3>
-              <p class="muted" style="margin:3px 0 0;">Các dòng thông số hiển thị kèm biểu tượng trên trang sản phẩm.</p>
             </div>
             <button type="button" class="btn btn-secondary btn-sm" onclick="addSpecRow('specsTbody_{{ p.id }}')">
               <i data-lucide="plus" aria-hidden="true"></i>
@@ -475,7 +471,6 @@
         <div style="margin-top:22px;">
           <label class="specs-label" for="descTextarea_{{ p.id }}">
             <span>Thông tin sản phẩm (Mô tả chi tiết)</span>
-            <span class="specs-hint">Giới thiệu chất liệu, công nghệ in và đối tượng phù hợp</span>
           </label>
           <textarea id="descTextarea_{{ p.id }}" name="description" class="desc-textarea">{{ p.description }}</textarea>
         </div>

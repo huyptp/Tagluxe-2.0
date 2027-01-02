@@ -275,7 +275,6 @@
             <div class="lg-gallery-rail-head">
                 <div class="lg-rail-title-group">
                     <h3>Bộ sưu tập {{ lanyard_photos|length }} mẫu dây đeo đã sản xuất</h3>
-                    <span class="lg-rail-hint">Tự động chạy • Rê chuột để tạm dừng</span>
                 </div>
                 <a href="{{ product_path(lanyards[0].id if lanyards else 'lan-1') }}" style="font-size:13px; font-weight:700; color:#050506; text-decoration:none;">Xem chi tiết →</a>
             </div>
@@ -306,7 +305,6 @@
             <div class="lg-gallery-rail-head">
                 <div class="lg-rail-title-group">
                     <h3>Mẫu thẻ nhựa PVC &amp; vỏ đựng thẻ thực tế</h3>
-                    <span class="lg-rail-hint">Tự động chạy • Rê chuột để tạm dừng</span>
                 </div>
                 <a href="/bao-gia?cat=pvc" style="font-size:13px; font-weight:700; color:#050506; text-decoration:none;">Tính giá thẻ &amp; vỏ →</a>
             </div>
@@ -409,7 +407,6 @@
         {% if all_lanyard_accs %}
         <div class="lg-craft-subhead" style="margin-top:36px;">
             <span>Trọn bộ {{ all_lanyard_accs|length }} phụ kiện phối kèm dây đeo</span>
-            <span>Đồng bộ trực tiếp từ hệ thống báo giá</span>
         </div>
         <div class="lg-craft-grid lg-craft-accs-grid">
             {% for acc in all_lanyard_accs %}
@@ -558,7 +555,7 @@
             <div>
                 <div class="lg-sec-kicker">Minh bạch giá xưởng 2026</div>
                 <h2 class="lg-sec-h2">Bảng Giá Niêm Yết Theo Bậc Số Lượng</h2>
-                <p class="lg-sec-sub">Đơn giá đồng bộ trực tiếp từ hệ thống xưởng TagLuxe (chưa gồm VAT 8%). Bấm <strong>Tính nhanh</strong> ở bất kỳ mốc nào để áp dụng ngay lên bảng tính &amp; nhận tư vấn Zalo nhanh.</p>
+                <p class="lg-sec-sub">Đơn giá chưa gồm VAT.</p>
             </div>
         </div>
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap:18px;">
@@ -747,7 +744,7 @@
 
                 <div class="lg-field">
                     <label for="cNotes">Ghi chú quy cách &amp; ngày cần hàng</label>
-                    <textarea id="cNotes" name="notes" rows="3" placeholder="VD: In logo 2 mặt, móc cua đen nhám, cần nhận hàng trước thứ 6... (File logo AI/PDF/PNG bạn gửi thẳng qua Zalo sau khi gửi form để giữ nguyên độ nét gốc)"></textarea>
+                    <textarea id="cNotes" name="notes" rows="3" placeholder="VD: In logo 2 mặt, móc cua đen, cần hàng trước thứ 6"></textarea>
                 </div>
 
                 <button type="submit" id="contactSubmitBtn" class="btn-lg-black" style="width:100%; padding:15px 24px;" data-magnetic>

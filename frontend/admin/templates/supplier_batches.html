@@ -263,7 +263,6 @@
       <div class="exec-panel-head">
         <div>
           <h2>Tiền nhập, doanh thu và lãi gộp</h2>
-          <p class="muted">VNĐ · So sánh tiền nhập xưởng, doanh thu bán và đường lãi gộp</p>
         </div>
         <div class="period-tabs" role="tablist" aria-label="Chế độ xem biểu đồ">
           <button type="button" data-combo-mode="clusters" aria-pressed="true">4 cụm tháng</button>
@@ -370,7 +369,6 @@
       <div class="exec-panel-head">
         <div>
           <h2>Hạng mục nhập lớn nhất</h2>
-          <p class="muted">Top 5 đơn có tiền nhập NCC cao nhất · VNĐ</p>
         </div>
         <a href="#supplierSheetSection" class="exec-panel-link">Tất cả ({{ k.total_orders }}) ↓</a>
       </div>
@@ -405,7 +403,6 @@
     <div>
       <div class="eyebrow">BẢNG KÊ NHẬP HÀNG &amp; LÃI GỘP DẠNG LIST · {{ month_label|upper }}</div>
       <h2>Danh sách đơn hàng {{ period_title }}</h2>
-      <p class="muted">Chọn <strong>Loại SP</strong> để tự gom tổng SL từng loại trong tuần dò <strong>Giá nhập</strong>; nhập <strong>Giá bán</strong> riêng cho từng khách để tự động tính <strong>Doanh thu &amp; Lãi gộp</strong>. Nhấn <strong>Enter</strong> hoặc <strong>✓</strong> để lưu tại chỗ.</p>
     </div>
 
     <!-- Clickable 4-cluster color legend pills -->
@@ -958,7 +955,6 @@
       <input type="hidden" name="return_to" value="{{ request.full_path }}">
       <div class="add-type-head">
         <strong>+ Thêm loại sản phẩm vào bảng giá xưởng</strong>
-        <span class="muted">Thêm xong sẽ hiện ngay bảng giá nhập riêng bên dưới và tự đồng bộ vào nút phân loại khi nhập đơn (VD: Vỏ silicon dẻo, Dây satin 1.5cm, Thẻ PVC 7×11…)</span>
       </div>
       <div class="add-type-fields add-type-fields-6">
         <div class="add-type-field is-name">
@@ -1000,10 +996,6 @@
       </form>
       {% endif %}
     {% endfor %}
-
-    <p class="muted" style="margin:0 0 14px">
-      <strong>Quy tắc tính giá nhập tự động (KHÔNG tính giá bộ):</strong> Phân loại riêng từng món (<strong>Dây đeo</strong>, <strong>Thẻ nhựa</strong>, <strong>Vỏ thẻ</strong>, <strong>Dây trơn</strong>, <strong>Vỏ trơn</strong> hoặc loại SP bạn vừa thêm) — hệ thống cộng tổng SL cùng 1 loại trong cụm tuần rồi dò bảng dưới đây. Bấm <strong>Lưu &amp; tính lại</strong> sẽ tự động cập nhật ngay các đơn cùng nhóm.
-    </p>
     <div class="tier-config-grid">
       {% for cat in tier_categories %}
       <form method="POST" action="{{ url_for('admin.admin_supplier_tiers_update') }}" class="tier-config-card" style="--ptype-color: {{ product_type_colors.get(cat, '#64748B') }}">
@@ -1071,7 +1063,6 @@
       <div class="acc-cost-head">
         <div>
           <h3>Bảng giá phụ kiện kèm dây (Giá nhập xưởng &amp; Giá bán web)</h3>
-          <p class="muted">Khi đơn dây đeo chọn phụ kiện, hệ thống tự cộng <strong>Giá nhập xưởng</strong> vào giá nhập NCC và cộng <strong>Giá bán web</strong> vào giá bán khách. Chênh lệch tự động cộng vào Lãi gộp.</p>
         </div>
         {% if admin_can('admin.admin_accessories') %}
         <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin_accessories', tab='accessories') }}">Chỉnh giá bán web →</a>
@@ -1134,7 +1125,6 @@
           </table>
         </div>
         <div class="tier-card-footer">
-          <span class="muted" style="font-size:12px">Lưu giá xưởng phụ kiện sẽ tự tính lại tiền nhập cho tất cả đơn dây đang gắn phụ kiện đó.</span>
           <button type="submit" class="btn btn-primary btn-sm">Lưu giá phụ kiện &amp; tính lại đơn</button>
         </div>
       </form>
@@ -1225,7 +1215,7 @@
         </div>
 
         <div id="quickOrderAccWrap" class="form-group order-acc-box" data-form-acc-section>
-          <label>Phụ kiện kèm dây <small class="muted">(tự cộng giá nhập xưởng vào Giá nhập &amp; giá web vào Giá bán)</small></label>
+          <label>Phụ kiện kèm dây</label>
           <div class="sheet-acc-chips" id="qoAccChips" role="group" aria-label="Chọn phụ kiện kèm dây">
             {% for acc in lanyard_accessories %}
             <label class="sheet-acc-chip" title="{{ acc.name }} · Xưởng +{{ '{:,.0f}'.format(acc.supplier_price) }} đ · Web +{{ '{:,.0f}'.format(acc.web_price) }} đ">
@@ -1266,7 +1256,7 @@
             <input id="qoQty" name="quantity" type="number" min="1" value="50" required class="form-control" data-calc-qty>
           </div>
           <div class="form-group">
-            <label for="qoSellUnit">Đơn giá bán khách (đ) <small class="muted">(tự điền web)</small></label>
+            <label for="qoSellUnit">Đơn giá bán khách (đ)</label>
             <input id="qoSellUnit" name="sell_unit_price" type="number" min="0" step="1" class="form-control" placeholder="Tự điền bảng giá web" data-calc-sell-unit data-auto-sell="1" data-last-acc-sell="0">
           </div>
           <div class="form-group">

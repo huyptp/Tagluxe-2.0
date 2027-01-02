@@ -4,7 +4,6 @@
   <div>
     <div class="eyebrow">BÁN HÀNG &amp; XƯỞNG IN</div>
     <h1>Khách hàng</h1>
-    <p>Quản lý danh bạ khách hàng (Zalo, Website, Facebook…), mở từng khách để ghi đơn hàng kèm ảnh mockup, số lượng in và giá bán.</p>
   </div>
   <div class="heading-actions">
     {% if admin_can('admin.admin_supplier_batches') %}
@@ -70,7 +69,6 @@
 
   <div class="directory-caption">
     <strong>{{ total }} khách hàng phù hợp</strong>
-    <span class="muted">Bấm vào tên khách để xem hồ sơ, tải ảnh mockup và ghi đơn hàng mới</span>
   </div>
 
   <div class="table-scroll">
@@ -133,7 +131,6 @@
         <tr>
           <td colspan="5" class="empty-state">
             <h3>Chưa có khách hàng phù hợp</h3>
-            <p>Thử bỏ bộ lọc hoặc thêm khách mới vừa nhắn Zalo để bắt đầu ghi đơn hàng và lưu ảnh mockup.</p>
             <a class="btn btn-primary" href="{{ url_for('admin.admin_customer_new') }}">Thêm khách hàng</a>
           </td>
         </tr>

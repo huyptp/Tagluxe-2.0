@@ -4,7 +4,6 @@
   <div>
     <div class="eyebrow">BÁN HÀNG &amp; XƯỞNG IN</div>
     <h1>Báo giá từ web</h1>
-    <p>Hộp thư tiếp nhận các yêu cầu tính giá từ khách trên website. Bấm <strong>Tạo đơn</strong> để chuyển nhanh sang hồ sơ khách và ghi đơn hàng kèm ảnh mockup.</p>
   </div>
   <div class="heading-actions">
     {% if admin_can('admin.admin_export_quotes') %}
@@ -193,7 +192,6 @@
   {% else %}
   <div class="empty-state">
     <h3>Chưa có báo giá phù hợp</h3>
-    <p>Thử thay đổi bộ lọc. Yêu cầu tư vấn từ website sẽ được hiển thị tại đây.</p>
     <a class="btn btn-secondary" href="{{ url_for('admin.admin_quotes') }}">Xem tất cả báo giá</a>
   </div>
   {% endif %}

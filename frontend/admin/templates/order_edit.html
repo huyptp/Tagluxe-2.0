@@ -51,7 +51,7 @@
     <input type="hidden" name="accessories_submitted" value="1">
     {% set edit_acc_ids = order.accessory_ids %}
     <div class="form-group order-acc-box" data-form-acc-section {% if order.product_type not in lanyard_types %}hidden{% endif %}>
-      <label>Phụ kiện kèm dây <small class="muted">(tick hoặc bỏ tick sẽ tự cộng/trừ chênh lệch phụ phí xưởng vào Giá nhập &amp; phụ phí web vào Giá bán khi lưu)</small></label>
+      <label>Phụ kiện kèm dây</label>
       <div class="sheet-acc-chips" role="group" aria-label="Chọn phụ kiện kèm dây cho đơn hàng">
         {% for acc in lanyard_accessories %}
         <label class="sheet-acc-chip" title="{{ acc.name }} · Xưởng +{{ '{:,.0f}'.format(acc.supplier_price) }} đ · Web +{{ '{:,.0f}'.format(acc.web_price) }} đ">
@@ -150,7 +150,6 @@
         </button>
         <div>
           <strong>Ảnh mockup hiện tại</strong>
-          <div class="muted">Bấm vào ảnh để phóng to dò thiết kế, hoặc chọn tệp mới bên dưới để thay thế.</div>
           <label class="team-checkbox" style="margin-top:6px;font-size:12.5px">
             <input type="checkbox" name="remove_mockup" value="1"> Xóa ảnh mockup hiện tại
           </label>

@@ -1138,7 +1138,6 @@
                             <label for="qtyDirectInput" class="qty-label-prompt">
                                 Nhập trực tiếp số lượng bạn cần in:
                             </label>
-                            <span class="qty-hint-text">Gõ số lượng bất kỳ (VD: 35, 75, 120, 450, 1.500, 5.000...)</span>
                         </div>
 
                         <div class="qty-main-control-row">
@@ -1213,7 +1212,6 @@
                         <div class="step-heading">
                             <div class="step-num-pill">3</div>
                             <h3>Phụ Kiện Kèm Theo Dây</h3>
-                            <span class="step-heading-hint">Giá theo từng phụ kiện</span>
                         </div>
                         <div class="options-grid-2" id="lanyardAccessoryOptions">
                             {% for key, item in accessory_catalog.get('lanyard_accs', {}).items() %}
@@ -1232,7 +1230,6 @@
                         <div class="step-heading">
                             <div class="step-num-pill">2</div>
                             <h3>Kích Thước Thẻ PVC</h3>
-                            <span class="step-heading-hint">Đa dạng kích cỡ theo nhu cầu</span>
                         </div>
                         <div class="options-grid-2">
                             <label class="opt-card selected" id="pvcSize_standard" onclick="setPvcSize('5.4x8.6')">
@@ -1517,7 +1514,7 @@
                         <div id="calcPreviewGridWrap" style="display: none;">
                             <div class="calc-acc-grid" id="calcAccGrid"></div>
                             <div class="calc-acc-grid-footer" id="calcAccGridFooter">
-                                <span id="calcAccGridNote">Đã chọn các phụ kiện • Bấm từng ảnh để phóng to chi tiết</span>
+                                <span id="calcAccGridNote">Phụ kiện đã chọn</span>
                             </div>
                         </div>
                     </div>
@@ -2206,13 +2203,13 @@
                 hintEl.style.background = '#ecfdf5';
                 hintEl.style.border = '1px solid #a7f3d0';
                 hintEl.style.color = '#065f46';
-                hintEl.textContent = '✓ Đủ điều kiện xuất file PDF báo giá chính thức (đơn có VAT từ 5.000.000 đ). Bấm gửi để tải ngay!';
+                hintEl.textContent = '✓ Đủ điều kiện xuất PDF báo giá.';
             } else {
                 hintEl.style.display = 'block';
                 hintEl.style.background = '#fffbeb';
                 hintEl.style.border = '1px solid #fde68a';
                 hintEl.style.color = '#92400e';
-                hintEl.textContent = 'Lưu ý: Xuất file PDF báo giá áp dụng cho đơn có hóa đơn VAT từ 5.000.000 đ trở lên. Với đơn dưới 5 triệu, bạn cứ gửi yêu cầu và nhắn Zalo 0343 019 097 để xưởng tư vấn & dựng Demo 2D nhanh nhất!';
+                hintEl.textContent = 'PDF báo giá áp dụng cho đơn VAT từ 5.000.000 đ.';
             }
         }
     }

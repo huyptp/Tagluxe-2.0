@@ -21,7 +21,6 @@
       </span>
     </div>
     <h1>Mục tiêu tối thượng: Doanh thu</h1>
-    <p>Hệ thống 5 phòng ban AI tự chủ: Săn khách MXH bằng Agent Reach &amp; gửi email chào hàng, tự tạo báo giá chuẩn DB, bám đuổi CSKH và bảo vệ biên lãi xưởng trong ngưỡng an toàn bạn quy định.</p>
 
     <div class="ai-revenue-meter">
       <div class="ai-revenue-meter-head">
@@ -224,9 +223,6 @@
         <strong style="font-size:13.5px">🧪 Chế độ Test Gửi Email Trang Admin</strong>
         <span class="badge badge-neutral">Cổng: {{ (mail_tx.provider or 'none')|upper }}</span>
       </div>
-      <p class="muted" style="margin:0 0 10px;font-size:12px;line-height:1.45">
-        Gửi thử 1 email chẩn đoán tới chính hộp thư của bạn để xác minh cổng gửi hoạt động thật hay bị Render chặn cổng SMTP (không ảnh hưởng khách hàng hay hạn mức ngày).
-      </p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <input id="adminTestEmailInput" type="email" class="form-control" style="flex:1 1 190px;min-height:36px;padding:6px 10px;font-size:12.5px" value="{{ mail_tx.sender or 'Dhuy5585@gmail.com' }}" placeholder="Nhập email nhận thư test...">
         <button type="button" id="btnRunAdminMailTest" class="btn btn-secondary btn-sm">🧪 Test gửi mail ngay</button>
@@ -477,7 +473,6 @@
   <div class="panel-title">
     <div>
       <h2>Lưu lượng truy cập &amp; Phễu chuyển đổi ({{ tf.period_days or 7 }} ngày)</h2>
-      <p class="muted">Đo tự động không dùng cookie từ storefront, UTM chiến dịch (Facebook · Zalo · TikTok · Google) &amp; các trang SEO đích</p>
     </div>
     <span class="badge badge-live">CVR Khách → Lead: {{ tf.visitor_to_lead_pct or 0 }}%</span>
   </div>
@@ -520,7 +515,7 @@
         {% endfor %}
       </div>
       {% else %}
-      <span class="muted">Đang thu thập dữ liệu truy cập thực tế…</span>
+      <span class="muted">Chưa có dữ liệu.</span>
       {% endif %}
     </div>
     <div style="padding:12px 14px;border-radius:14px;background:rgba(255,255,255,0.52);border:1px solid rgba(15,23,42,0.07)">
@@ -535,7 +530,7 @@
         {% endfor %}
       </div>
       {% else %}
-      <span class="muted">Đang chờ lượt truy cập đầu tiên sau khi deploy…</span>
+      <span class="muted">Chưa có dữ liệu.</span>
       {% endif %}
     </div>
   </div>
@@ -548,7 +543,6 @@
     <div class="panel-title">
       <div>
         <h2>Tạo báo giá tự động &amp; Gợi ý tối ưu số lượng</h2>
-        <p class="muted">Nối thẳng bảng giá thật của TAGLUXE, tự tính biên lãi xưởng, gợi ý mốc số lượng tiết kiệm và soạn sẵn kịch bản chốt Zalo + Email.</p>
       </div>
       <span class="badge badge-live">Nối DB giá thật</span>
     </div>
@@ -671,7 +665,6 @@
       <div class="panel-title">
         <div>
           <h2>Hàng chờ duyệt 1 chạm</h2>
-          <p class="muted">Các đề xuất vượt giới hạn an toàn (giá trị lớn, chiết khấu sâu hoặc biên lãi thấp)</p>
         </div>
         <span class="badge {{ 'badge-live' if not pending_actions else '' }}">{{ pending_actions|length }} chờ duyệt</span>
       </div>
@@ -720,7 +713,6 @@
       <div class="panel-title">
         <div>
           <h2>Lead nóng cần chốt doanh thu</h2>
-          <p class="muted">Tự động chấm điểm (0–100) theo giá trị đơn, số lượng và độ mới</p>
         </div>
         <a href="{{ url_for('admin.admin_quotes') }}">Tất cả báo giá →</a>
       </div>
@@ -754,7 +746,6 @@
     <div class="panel-title">
       <div>
         <h2>Giới hạn an toàn &amp; Quyền tự chủ</h2>
-        <p class="muted">Agent được phép tự thực thi toàn phần trong các ngưỡng này; vượt ngưỡng sẽ tự chuyển vào hàng chờ duyệt.</p>
       </div>
     </div>
 
@@ -837,9 +828,9 @@
       <div style="margin:6px 0 12px;padding:10px 12px;border-radius:12px;background:rgba(15,23,42,0.04);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">
         <div class="muted" style="font-size:12px;line-height:1.45;flex:1;min-width:240px">
           {% if cfg.gemini_configured %}
-          <strong style="color:#065f46">✓ Đã kết nối GEMINI_API_KEY:</strong> Web đang dùng <code>{{ cfg.gemini_model }}</code> để viết kịch bản chốt đơn, soạn mail chào hàng &amp; thẩm định khách B2B.
+          <strong style="color:#065f46">✓ Gemini</strong> · <code>{{ cfg.gemini_model }}</code>
           {% else %}
-          <strong>Chưa gắn GEMINI_API_KEY trên Render:</strong> Lấy key <strong>miễn phí</strong> cho <code>gemini-helium</code> tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> → dán vào <strong>Render → Environment → <code>GEMINI_API_KEY</code></strong>.
+          <strong>Chưa kết nối Gemini</strong> · thiếu <code>GEMINI_API_KEY</code>
           {% endif %}
         </div>
         <button type="button" id="btnTestGeminiAI" class="btn btn-secondary btn-sm">✦ Test kết nối Gemini AI</button>
@@ -866,7 +857,6 @@
     <div class="panel-title">
       <div>
         <h2>Cầu nối Antigravity Agents &amp; API Token</h2>
-        <p class="muted">Dùng token này để các Skill &amp; lịch chạy tự động trong Antigravity gọi thẳng vào dữ liệu sống của TAGLUXE.</p>
       </div>
     </div>
 
@@ -900,9 +890,6 @@
         <li><code>POST /api/agent/order/convert</code> — Chuyển báo giá đã chốt thành đơn cụm tuần</li>
         <li><code>POST /api/agent/ops/reconcile</code> — Đối soát cụm tuần &amp; biên lãi xưởng</li>
       </ul>
-      <p class="muted" style="font-size:12px;margin:8px 0 0">
-        Muốn bật viết kịch bản bằng Gemini ngay trên server Render: vào <strong>Render → Environment → thêm biến <code>GEMINI_API_KEY</code></strong> (không cần sửa code).
-      </p>
     </div>
   </section>
 </div>
@@ -912,7 +899,6 @@
   <div class="panel-title">
     <div>
       <h2>Nhật ký thực thi của Công ty AI</h2>
-      <p class="muted">Mọi quyết định tạo báo giá, phân loại lead, đặt lịch CSKH và đối soát xưởng đều được ghi nhận minh bạch.</p>
     </div>
     <span class="badge badge-neutral">{{ recent_logs|length }} bản ghi gần nhất</span>
   </div>
@@ -948,7 +934,7 @@
     </table>
   </div>
   {% else %}
-  <div class="muted" style="font-size:13px">Chưa có hoạt động nào. Bấm <strong>Chạy toàn công ty ngay</strong> hoặc tạo 1 báo giá thử nghiệm ở trên.</div>
+  <div class="muted" style="font-size:13px">Chưa có hoạt động nào.</div>
   {% endif %}
 </section>
 
