@@ -433,6 +433,17 @@ def run_migrations(app, db):
                     ("business_documents", None, "CREATE INDEX IF NOT EXISTS ix_business_documents_customer_phone ON business_documents (customer_phone)"),
                 ]
             ),
+            (
+                "v017_vong2_copy_cleanup",
+                [
+                    ("accessories", None, "UPDATE accessories SET description = REPLACE(description, 'tiện thoại', 'điện thoại') WHERE description LIKE '%tiện thoại%'"),
+                    ("accessories", None, "UPDATE accessories SET name = REPLACE(name, 'tiện thoại', 'điện thoại') WHERE name LIKE '%tiện thoại%'"),
+                    ("accessories", None, "UPDATE accessories SET title = REPLACE(title, 'tiện thoại', 'điện thoại') WHERE title LIKE '%tiện thoại%'"),
+                    ("site_settings", None, "UPDATE site_settings SET value_json = REPLACE(REPLACE(value_json, 'Demo 3D', 'Demo 2D'), 'demo 3D', 'demo 2D') WHERE key = 'demo_images' AND (value_json LIKE '%Demo 3D%' OR value_json LIKE '%demo 3D%')"),
+                    ("products", None, "UPDATE products SET specs_json = REPLACE(REPLACE(specs_json, '4-6 ngày', '2–4 ngày'), '4–6 ngày', '2–4 ngày') WHERE id = 'acc-2' AND (specs_json LIKE '%4-6 ngày%' OR specs_json LIKE '%4–6 ngày%')"),
+                    ("products", None, "UPDATE products SET description = REPLACE(REPLACE(description, '4-6 ngày', '2–4 ngày'), '4–6 ngày', '2–4 ngày') WHERE id = 'acc-2' AND (description LIKE '%4-6 ngày%' OR description LIKE '%4–6 ngày%')"),
+                ]
+            ),
         ]
 
         for version, tasks in migrations:

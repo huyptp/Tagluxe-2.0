@@ -206,13 +206,14 @@
         <div class="product-gallery">
             {% set images = product.images if product.images else ([product.get('image','')] if product.get('image','') else []) %}
 
+            {% set alt_ctx = 'dây đeo thẻ lụa satin in logo doanh nghiệp, sự kiện' if product.category == 'lanyard' else ('thẻ nhựa PVC 4 lớp in 2 mặt nhân viên, hội nghị' if ('pvc' in (product.name|lower) or product.id == 'acc-1') else 'vỏ đựng thẻ nhựa ABS in UV logo thương hiệu') %}
             <!-- Main Image -->
             <div class="gallery-main">
                 <div class="gallery-main-inner" id="galleryMain">
                     {% for img in images %}
                     <div class="gallery-slide {% if loop.first %}active{% endif %}" data-index="{{ loop.index0 }}">
                         <img src="{{ url_for('static', filename='uploads/' + img) }}?v={{ asset_v }}"
-                             alt="{{ product.name }} - Mẫu {{ loop.index }} | TagLuxe"
+                             alt="{{ product.name }} ({{ alt_ctx }}) — Mẫu thực tế #{{ loop.index }} | TagLuxe"
                              loading="{% if loop.first %}eager{% else %}lazy{% endif %}">
                     </div>
                     {% endfor %}
@@ -238,7 +239,7 @@
                         onclick="goToSlide({{ loop.index0 }})"
                         aria-label="Xem ảnh {{ loop.index }}">
                     <img src="{{ url_for('static', filename='uploads/' + img) }}?v={{ asset_v }}"
-                         alt="{{ product.name }} thumbnail {{ loop.index }}"
+                         alt="Ảnh thu nhỏ {{ alt_ctx }} — Mẫu #{{ loop.index }} | TagLuxe"
                          loading="lazy">
                 </button>
                 {% endfor %}
@@ -347,7 +348,7 @@
     <section class="lg-surface" style="margin-top:30px; padding:24px; border-radius:22px;" aria-label="Bảng giá xưởng theo số lượng">
         <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px;">
             <div>
-                <div class="lg-sec-kicker">Giá xưởng công khai 2026</div>
+                <div class="lg-sec-kicker">Giá xưởng công khai 2027</div>
                 <h2 style="font-size:20px; font-weight:800; color:#050506; margin:4px 0 0 0;">Bảng Giá {{ product.name }} Theo Bậc Số Lượng</h2>
             </div>
             <a href="/bao-gia?cat={{ product_price_cat }}&qty=100" style="font-size:13px; font-weight:700; color:#065f46; text-decoration:underline;">Mở bảng tính chi tiết →</a>
@@ -402,7 +403,7 @@
             <a href="{{ product_path(item.id) }}" class="lg-surface lg-related-card" data-glare>
                 <div class="lg-related-img">
                     {% if item_img %}
-                    <img src="{{ url_for('static', filename='uploads/' + item_img) }}?v={{ asset_v }}" alt="{{ item.name }} - TagLuxe" loading="lazy">
+                    <img src="{{ url_for('static', filename='uploads/' + item_img) }}?v={{ asset_v }}" alt="{{ item.name }} in theo yêu cầu cho doanh nghiệp, sự kiện — TagLuxe" loading="lazy">
                     {% endif %}
                 </div>
                 <div class="lg-related-body">

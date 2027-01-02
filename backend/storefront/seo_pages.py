@@ -5,7 +5,7 @@ Structured SEO Registry for TAGLUXE Organic Traffic Engine:
 - 6 Evergreen SEO Knowledge Base Guides (/kien-thuc & /kien-thuc/<slug>)
 """
 
-LASTMOD_DATE = '2026-12-25'
+LASTMOD_DATE = '2027-01-02'
 
 HOME_FAQS = [
     {
@@ -361,8 +361,8 @@ GUIDES = [
         'slug': 'bang-kich-thuoc-day-deo-the-va-the-nhua-pvc-chuan',
         'category': 'Thông số kỹ thuật',
         'read_time': '4 phút đọc',
-        'published': '2026-12-25',
-        'title': 'Bảng Kích Thước Dây Đeo Thẻ (1.5 / 2.0 / 2.5cm) & Thẻ Nhựa PVC Chuẩn Nhất 2026',
+        'published': '2027-01-02',
+        'title': 'Bảng Kích Thước Dây Đeo Thẻ (1.5 / 2.0 / 2.5cm) & Thẻ Nhựa PVC Chuẩn Nhất 2027',
         'meta_desc': 'Tổng hợp kích thước chuẩn khi đặt in dây đeo thẻ nhân viên (1.5cm, 2.0cm, 2.5cm x 90cm) và 3 khổ thẻ nhựa PVC phổ biến (5.4x8.6, 7x11, 9x12 cm).',
         'excerpt': 'Hướng dẫn chọn đúng bản rộng dây đeo thẻ và khổ thẻ nhựa PVC cho nhân viên văn phòng, hội nghị, triển lãm để không bị lệch kích thước vỏ đựng thẻ.',
         'cta_cat': 'pvc',

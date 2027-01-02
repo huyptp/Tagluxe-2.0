@@ -282,10 +282,10 @@
                 <div class="lg-rail-track" style="--rail-duration: {{ [lanyard_photos|length * 2.2, 34]|max }}s;">
                     {% for copy_idx in range(2) %}
                     {% for photo in lanyard_photos %}
-                    <a href="{{ product_path(photo.product_id) }}" class="lg-rail-card" {% if copy_idx == 1 %}aria-hidden="true" tabindex="-1"{% else %}aria-label="Mẫu dây đeo số {{ loop.index }}"{% endif %}>
+                    <a href="{{ product_path(photo.product_id) }}" class="lg-rail-card" {% if copy_idx == 1 %}aria-hidden="true" tabindex="-1"{% else %}aria-label="Mẫu dây đeo thẻ doanh nghiệp, sự kiện số {{ loop.index }}"{% endif %}>
                         <div class="lg-rail-media">
                             <img src="{{ url_for('static', filename='uploads/' + photo.img) }}?v={{ asset_v }}"
-                                 alt="Mẫu dây đeo thẻ số {{ loop.index }} - TagLuxe" loading="lazy">
+                                 alt="Mẫu dây đeo thẻ lụa satin in chuyển nhiệt 2 mặt cho doanh nghiệp và sự kiện số {{ loop.index }} - TagLuxe" loading="lazy">
                         </div>
                         <div class="lg-rail-cap">
                             <span>Mẫu #{{ '%02d'|format(loop.index) }}</span>
@@ -314,7 +314,7 @@
                     {% for img in pvc_imgs %}
                     <a href="{{ product_path(pvc_product.id if pvc_product else 'acc-1') }}" class="lg-rail-card" {% if copy_idx == 1 %}aria-hidden="true" tabindex="-1"{% endif %}>
                         <div class="lg-rail-media">
-                            <img src="{{ url_for('static', filename='uploads/' + img) }}?v={{ asset_v }}" alt="Mẫu thẻ PVC {{ loop.index }}" loading="lazy">
+                            <img src="{{ url_for('static', filename='uploads/' + img) }}?v={{ asset_v }}" alt="Mẫu thẻ nhân viên, thẻ sự kiện nhựa PVC 4 lớp chuẩn ISO số {{ loop.index }} - TagLuxe" loading="lazy">
                         </div>
                         <div class="lg-rail-cap"><span>Thẻ PVC #{{ '%02d'|format(loop.index) }}</span><span>→</span></div>
                     </a>
@@ -322,7 +322,7 @@
                     {% for card in holder_demo_cards %}
                     <a href="{{ product_path(holder_product.id if holder_product else 'acc-2') }}" class="lg-rail-card" {% if copy_idx == 1 %}aria-hidden="true" tabindex="-1"{% endif %}>
                         <div class="lg-rail-media">
-                            <img src="{{ card.image_url }}?v={{ asset_v }}" alt="{{ card.name }}" loading="lazy">
+                            <img src="{{ card.image_url }}?v={{ asset_v }}" alt="{{ card.name }} dùng cho thẻ nhân viên, sinh viên và sự kiện - TagLuxe" loading="lazy">
                         </div>
                         <div class="lg-rail-cap"><span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ card.name }}</span><span>→</span></div>
                     </a>
@@ -373,7 +373,7 @@
         <div class="lg-craft-widths-grid">
             <div class="lg-surface lg-craft-card" data-glare>
                 <div class="lg-craft-thumb">
-                    <img src="{{ img_w15 }}?v={{ asset_v }}" alt="Dây đeo thẻ bản 1.5 cm TagLuxe" loading="lazy">
+                    <img src="{{ img_w15 }}?v={{ asset_v }}" alt="Mẫu dây đeo thẻ lụa satin bản 1.5 cm thanh mảnh cho sự kiện và sinh viên - TagLuxe" loading="lazy">
                     <span class="lg-craft-num">1.5 cm</span>
                 </div>
                 <div class="lg-craft-copy">
@@ -383,7 +383,7 @@
             </div>
             <div class="lg-surface lg-craft-card" data-glare>
                 <div class="lg-craft-thumb">
-                    <img src="{{ img_w20 }}?v={{ asset_v }}" alt="Dây đeo thẻ bản 2.0 cm chuẩn TagLuxe" loading="lazy">
+                    <img src="{{ img_w20 }}?v={{ asset_v }}" alt="Mẫu dây đeo thẻ lụa satin bản 2.0 cm chuẩn phổ biến cho doanh nghiệp, ngân hàng và CLB - TagLuxe" loading="lazy">
                     <span class="lg-craft-num">2.0 cm • Chuẩn</span>
                 </div>
                 <div class="lg-craft-copy">
@@ -393,7 +393,7 @@
             </div>
             <div class="lg-surface lg-craft-card" data-glare>
                 <div class="lg-craft-thumb">
-                    <img src="{{ img_w25 }}?v={{ asset_v }}" alt="Dây đeo thẻ bản 2.5 cm to bản TagLuxe" loading="lazy">
+                    <img src="{{ img_w25 }}?v={{ asset_v }}" alt="Mẫu dây đeo thẻ lụa satin bản 2.5 cm to bản in họa tiết nổi bật cho hội nghị và giải chạy - TagLuxe" loading="lazy">
                     <span class="lg-craft-num">2.5 cm</span>
                 </div>
                 <div class="lg-craft-copy">
@@ -415,7 +415,7 @@
             <div class="lg-surface lg-craft-card" data-glare>
                 <div class="lg-craft-thumb contain square">
                     {% if acc_img %}
-                    <img src="{{ acc_img }}{% if '?' not in acc_img %}?v={{ asset_v }}{% endif %}" alt="{{ acc.get('title') or acc.get('name') }}" loading="lazy">
+                    <img src="{{ acc_img }}{% if '?' not in acc_img %}?v={{ asset_v }}{% endif %}" alt="Phụ kiện dây đeo thẻ {{ acc.get('name') or acc.get('title') }} phối dây doanh nghiệp, sự kiện - TagLuxe" loading="lazy">
                     {% endif %}
                     <span class="lg-craft-num">{{ '%02d'|format(loop.index) }}</span>
                     <span class="lg-craft-price tabular">{% if acc_price > 0 %}+{{ '{:,}'.format(acc_price).replace(',', '.') }}đ{% else %}Miễn phí{% endif %}</span>
@@ -503,16 +503,15 @@
     <div class="container">
         <div class="lg-sec-head">
             <div>
-                <div class="lg-sec-kicker">Phản hồi thực tế</div>
+                <div class="lg-sec-kicker">Phản hồi khách hàng</div>
                 <h2 class="lg-sec-h2">Khách Hàng Nói Về TagLuxe</h2>
-                <p class="lg-sec-sub">Hơn 500+ đơn hàng hoàn thành cho doanh nghiệp, trường học, câu lạc bộ và cộng đồng sự kiện.</p>
+                <p class="lg-sec-sub">Đồng hành cùng doanh nghiệp, trường học, câu lạc bộ và sự kiện tại TP.HCM, Hà Nội và toàn quốc.</p>
             </div>
         </div>
         <div class="lg-testimonial-grid">
             <div class="lg-surface lg-testimonial-card" data-glare>
                 <div>
-                    <div class="lg-stars">★★★★★</div>
-                    <p class="lg-t-text" style="margin-top:12px;">"In lụa satin rất đẹp, màu sắc chuẩn y bản demo. Giao hàng nhanh, đóng gói cẩn thận. Shop rất nhiệt tình tư vấn. Sẽ quay lại lần sau!"</p>
+                    <p class="lg-t-text">"In lụa satin rất đẹp, màu sắc chuẩn y bản demo. Giao hàng nhanh, đóng gói cẩn thận. Shop rất nhiệt tình tư vấn. Sẽ quay lại lần sau!"</p>
                 </div>
                 <div class="lg-t-author">
                     <strong>Chị Minh Thư</strong>
@@ -521,8 +520,7 @@
             </div>
             <div class="lg-surface lg-testimonial-card" data-glare>
                 <div>
-                    <div class="lg-stars">★★★★★</div>
-                    <p class="lg-t-text" style="margin-top:12px;">"Đặt 200 dây đeo cho sự kiện hội nghị, sản xuất đúng hẹn, chất lượng vượt kỳ vọng. Màu logo chuẩn, không bị lem hay phai. Rất hài lòng."</p>
+                    <p class="lg-t-text">"Đặt 200 dây đeo cho sự kiện hội nghị, sản xuất đúng hẹn, chất lượng vượt kỳ vọng. Màu logo chuẩn, không bị lem hay phai. Rất hài lòng."</p>
                 </div>
                 <div class="lg-t-author">
                     <strong>Anh Quốc Hùng</strong>
@@ -531,8 +529,7 @@
             </div>
             <div class="lg-surface lg-testimonial-card" data-glare>
                 <div>
-                    <div class="lg-stars">★★★★★</div>
-                    <p class="lg-t-text" style="margin-top:12px;">"Mình đặt dây đeo cho fanclub, shop tư vấn nhiệt tình từ chất liệu đến màu sắc. Ảnh demo cực đẹp, sản phẩm thật y hệt. Cả nhóm đều thích!"</p>
+                    <p class="lg-t-text">"Mình đặt dây đeo cho fanclub, shop tư vấn nhiệt tình từ chất liệu đến màu sắc. Ảnh demo cực đẹp, sản phẩm thật y hệt. Cả nhóm đều thích!"</p>
                 </div>
                 <div class="lg-t-author">
                     <strong>Bạn Ngọc Linh</strong>
@@ -548,12 +545,12 @@
 {% if page_section in ['home','calculator'] %}{% include 'components/price_calculator.html' %}{% endif %}
 
 {% if page_section == 'calculator' and pricing_tables %}
-<section id="bang-gia-niem-yet" class="lg-stage lg-grain lg-sec" style="padding-top:12px;" aria-label="Bảng giá xưởng niêm yết 2026">
+<section id="bang-gia-niem-yet" class="lg-stage lg-grain lg-sec" style="padding-top:12px;" aria-label="Bảng giá xưởng niêm yết 2027">
     <div class="lg-bg-light"></div>
     <div class="container">
         <div class="lg-sec-head" style="margin-bottom:22px;">
             <div>
-                <div class="lg-sec-kicker">Minh bạch giá xưởng 2026</div>
+                <div class="lg-sec-kicker">Minh bạch giá xưởng 2027</div>
                 <h2 class="lg-sec-h2">Bảng Giá Niêm Yết Theo Bậc Số Lượng</h2>
                 <p class="lg-sec-sub">Đơn giá chưa gồm VAT.</p>
             </div>

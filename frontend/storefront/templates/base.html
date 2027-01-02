@@ -158,7 +158,6 @@
     <!-- Performance: DNS prefetch & preconnect -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="dns-prefetch" href="https://unpkg.com">
     <link rel="dns-prefetch" href="https://connect.facebook.net">
     <link rel="dns-prefetch" href="https://www.googletagmanager.com">
 
@@ -355,7 +354,7 @@
         </div>
         {% endif %}
         <div class="footer-bottom">
-            <p>&copy; 2026 TagLuxe. Chuyên in dây đeo thẻ theo yêu cầu tại TP.HCM &amp; Hà Nội.
+            <p>&copy; 2027 TagLuxe. Chuyên in dây đeo thẻ theo yêu cầu tại TP.HCM &amp; Hà Nội.
                | <a href="/sitemap.xml" style="color:var(--lg-muted);">Sitemap</a>
                | <a href="/rss.xml" style="color:var(--lg-muted);">RSS</a>
                | <a href="/llms.txt" style="color:var(--lg-muted);">LLMs.txt</a>
@@ -544,8 +543,8 @@
         });
     </script>
 
-    <!-- Lucide Icons (Pinned version for stability) -->
-    <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js" crossorigin="anonymous"></script>
+    <!-- Lucide Icons (Self-hosted v0.469.0, no third-party CDN) -->
+    <script src="{{ url_for('static', filename='js/lucide.min.js') }}?v=0.469.0"></script>
     <script>
         if (window.lucide && lucide.createIcons) lucide.createIcons();
 

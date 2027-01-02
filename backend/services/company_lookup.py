@@ -433,14 +433,19 @@ def score_company_match(
     return max(0, min(100, int(best_score)))
 
 
+from backend.services.net_guard import safe_request as _safe_http
+
+
 def _fetch_esgoo_gdt(tax_code: str) -> dict | None:
     """Backup open GDT-backed MST lookup (`esgoo.net/api-mst/{mst}.htm`) when VietQR rate-limits."""
     mst = normalize_tax_code(tax_code)
     if not mst:
         return None
     try:
-        resp = requests.get(
+        resp = _safe_http(
+            'GET',
             f'https://esgoo.net/api-mst/{mst}.htm',
+            allowed_hosts=('esgoo.net',),
             headers={'Accept': 'application/json', 'User-Agent': REQUEST_HEADERS['User-Agent']},
             timeout=(3, 5.5),
         )
@@ -488,8 +493,10 @@ def _fetch_vietqr_gdt(tax_code: str) -> dict | None:
     parsed = None
     vietqr_transient_error = False
     try:
-        resp = requests.get(
+        resp = _safe_http(
+            'GET',
             url,
+            allowed_hosts=('api.vietqr.io',),
             headers={'Accept': 'application/json', 'User-Agent': REQUEST_HEADERS['User-Agent']},
             timeout=(3, 5.5),
         )
@@ -588,8 +595,10 @@ def _search_tracuumst(query: str) -> list[dict]:
     if len(q) < 3:
         return []
     try:
-        resp = requests.get(
+        resp = _safe_http(
+            'GET',
             'https://tracuumst.com/tim-kiem',
+            allowed_hosts=('tracuumst.com',),
             params={'q': q},
             headers=REQUEST_HEADERS,
             timeout=(3.5, 6),
@@ -646,8 +655,11 @@ def _get_dkkd_session(*, force_refresh: bool = False) -> tuple[requests.Session 
 
     try:
         sess = requests.Session()
-        resp = sess.get(
+        resp = _safe_http(
+            'GET',
             'https://dichvuthongtin.dkkd.gov.vn/inf/default.aspx',
+            session=sess,
+            allowed_hosts=('dichvuthongtin.dkkd.gov.vn',),
             headers=REQUEST_HEADERS,
             timeout=(3.0, 5.5),
         )
@@ -683,8 +695,11 @@ def _search_dkkd(query: str, *, target_mst: str = '') -> list[dict]:
         if not sess or not hval:
             return []
         try:
-            resp = sess.post(
+            resp = _safe_http(
+                'POST',
                 'https://dichvuthongtin.dkkd.gov.vn/inf/Public/Srv.aspx/GetSearch',
+                session=sess,
+                allowed_hosts=('dichvuthongtin.dkkd.gov.vn',),
                 headers={
                     **REQUEST_HEADERS,
                     'Content-Type': 'application/json; charset=utf-8',
@@ -882,8 +897,10 @@ def _fetch_wikipedia_vi_company(company_name: str) -> dict | None:
         'Accept': 'application/json',
     }
     try:
-        r_search = requests.get(
+        r_search = _safe_http(
+            'GET',
             'https://vi.wikipedia.org/w/api.php',
+            allowed_hosts=('vi.wikipedia.org',),
             params={'action': 'query', 'list': 'search', 'srsearch': q, 'srlimit': 2, 'format': 'json'},
             headers=wiki_headers,
             timeout=(2.5, 4.5),
@@ -897,8 +914,10 @@ def _fetch_wikipedia_vi_company(company_name: str) -> dict | None:
         if not title:
             return None
 
-        r_page = requests.get(
+        r_page = _safe_http(
+            'GET',
             'https://vi.wikipedia.org/w/api.php',
+            allowed_hosts=('vi.wikipedia.org',),
             params={
                 'action': 'query',
                 'titles': title,
@@ -1018,7 +1037,13 @@ def _fetch_tracuumst_detail(url: str) -> dict | None:
     if not is_trusted_url(url) or 'tracuumst.com' not in url:
         return None
     try:
-        resp = requests.get(url, headers=REQUEST_HEADERS, timeout=(3, 5.5))
+        resp = _safe_http(
+            'GET',
+            url,
+            allowed_hosts=('tracuumst.com',),
+            headers=REQUEST_HEADERS,
+            timeout=(3, 5.5),
+        )
         if resp.status_code != 200:
             return None
         return _parse_tracuumst_detail(resp.text, url)
@@ -1039,7 +1064,13 @@ def _search_infodoanhnghiep(query: str, *, by_mst: bool = False) -> list[dict]:
     else:
         search_url = f'https://infodoanhnghiep.com/tim-kiem/ten-cong-ty/{quote_plus(q)}/'
     try:
-        resp = requests.get(search_url, headers=REQUEST_HEADERS, timeout=(3.5, 6))
+        resp = _safe_http(
+            'GET',
+            search_url,
+            allowed_hosts=('infodoanhnghiep.com',),
+            headers=REQUEST_HEADERS,
+            timeout=(3.5, 6),
+        )
         if resp.status_code != 200:
             return []
         links = list(dict.fromkeys(
@@ -1051,7 +1082,13 @@ def _search_infodoanhnghiep(query: str, *, by_mst: bool = False) -> list[dict]:
         for detail_url in links[:2]:
             if not is_trusted_url(detail_url):
                 continue
-            d_resp = requests.get(detail_url, headers=REQUEST_HEADERS, timeout=(3, 5.5))
+            d_resp = _safe_http(
+                'GET',
+                detail_url,
+                allowed_hosts=('infodoanhnghiep.com',),
+                headers=REQUEST_HEADERS,
+                timeout=(3, 5.5),
+            )
             if d_resp.status_code != 200:
                 continue
             text = _strip_html(d_resp.text)

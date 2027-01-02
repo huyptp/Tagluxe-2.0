@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script defer src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js" crossorigin="anonymous"></script>
+<script defer src="{{ url_for('static', filename='js/lucide.min.js') }}?v=0.469.0"></script>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 <link rel="stylesheet" href="{{ url_for('admin.static', filename='admin.css', v='20261231_ux2') }}">
 <script defer src="{{ url_for('admin.static', filename='admin.js', v='20261231_ux2') }}"></script>

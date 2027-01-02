@@ -1397,12 +1397,6 @@ function positionRowAccPopover(pop) {
   pop.style.left = `${Math.round(left)}px`;
   pop.style.top = `${Math.round(top)}px`;
 }
-if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
-  const poly = document.createElement('script');
-  poly.type = 'module';
-  poly.src = 'https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js';
-  document.head.appendChild(poly);
-}
 function lookupTierListPrice(list, qty) {
   if (!Array.isArray(list) || !list.length || qty <= 0) return 0;
   for (const t of list) {

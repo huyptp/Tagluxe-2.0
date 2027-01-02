@@ -159,33 +159,15 @@ def _save_hunter_state(state: dict) -> None:
     db.session.commit()
 
 
-def _is_safe_public_url(url: str) -> bool:
-    """SSRF guard: allows only public http/https hostnames resolving to globally routable IPs."""
-    try:
-        parsed = urlsplit(str(url or '').strip())
-        if parsed.scheme not in ('http', 'https') or not parsed.hostname:
-            return False
-        host = parsed.hostname.lower().strip('.')
-        if host in ('localhost', '127.0.0.1', '0.0.0.0', '::1') or host.endswith(('.local', '.internal', '.localhost')):
-            return False
-        infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == 'https' else 80), type=socket.SOCK_STREAM)
-        if not infos:
-            return False
-        for info in infos[:4]:
-            ip = ipaddress.ip_address(info[4][0])
-            if not ip.is_global:
-                return False
-        return True
-    except Exception:
-        return False
+from backend.services.net_guard import is_safe_public_url as _is_safe_public_url, safe_request as _net_safe_request
 
 
 def _safe_fetch_html(url: str, max_bytes: int = 260_000, timeout: tuple = (3.5, 6.0)) -> tuple:
-    """Fetches an HTML page safely (SSRF-checked, size-capped). Returns (final_url, html_text)."""
+    """Fetches an HTML page safely (SSRF-checked on initial URL & every redirect hop, size-capped)."""
     if not _is_safe_public_url(url):
         return '', ''
     try:
-        with requests.get(url, headers=_BROWSER_HEADERS, timeout=timeout, stream=True, allow_redirects=True) as resp:
+        with _net_safe_request('GET', url, headers=_BROWSER_HEADERS, timeout=timeout, stream=True, max_redirects=3) as resp:
             if resp.status_code >= 400:
                 return '', ''
             if resp.url and not _is_safe_public_url(resp.url):
@@ -315,8 +297,10 @@ def _fetch_github_org_candidates(stream: dict, offset: int, limit: int = 8) -> t
         gh_headers['Authorization'] = f'Bearer {gh_token}'
 
     try:
-        resp = requests.get(
+        resp = _net_safe_request(
+            'GET',
             'https://api.github.com/search/users',
+            allowed_hosts=('api.github.com',),
             params={'q': stream['query'], 'sort': 'followers', 'per_page': limit, 'page': page},
             headers=gh_headers,
             timeout=(4, 8),
@@ -332,7 +316,13 @@ def _fetch_github_org_candidates(stream: dict, offset: int, limit: int = 8) -> t
             if not u_url:
                 continue
             try:
-                ur = requests.get(u_url, headers=gh_headers, timeout=(3, 6))
+                ur = _net_safe_request(
+                    'GET',
+                    u_url,
+                    allowed_hosts=('api.github.com',),
+                    headers=gh_headers,
+                    timeout=(3, 6),
+                )
                 if ur.status_code != 200:
                     continue
                 u = ur.json()
@@ -379,8 +369,10 @@ def _fetch_wikidata_candidates(stream: dict, offset: int, limit: int = 12) -> tu
         f'}} LIMIT {int(limit)} OFFSET {int(offset)}'
     )
     try:
-        resp = requests.get(
+        resp = _net_safe_request(
+            'GET',
             'https://query.wikidata.org/sparql',
+            allowed_hosts=('query.wikidata.org',),
             params={'query': sparql, 'format': 'json'},
             headers=_API_HEADERS,
             timeout=(5, 12),

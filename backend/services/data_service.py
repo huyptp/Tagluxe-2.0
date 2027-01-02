@@ -2231,7 +2231,7 @@ DEFAULT_DEMO_IMAGES = {
         'image': '/static/images/demo/demo_the_pvc_khong_duc_lo.jpg',
         'pill': 'Thẻ Nguyên Bản (Không Đục Lỗ)',
         'caption': 'Thẻ nguyên khối bo góc tiêu chuẩn, phù hợp lồng trong vỏ hoặc bao đựng thẻ.',
-        'modal_title': 'Thẻ nhựa PVC nguyên bản không đục lỗ — Demo 3D'
+        'modal_title': 'Thẻ nhựa PVC nguyên bản không đục lỗ — Demo 2D'
     },
     'pvc_oval_hole': {
         'id': 'pvc_oval_hole',
@@ -2241,7 +2241,7 @@ DEFAULT_DEMO_IMAGES = {
         'image': '/static/uploads/demo_pvc_oval_hole_a3f23833.jpg',
         'pill': 'Đục Lỗ Con Nhộng (Oval)',
         'caption': 'Lỗ dẹt 3x15mm chuẩn cơ khí dập giữa đỉnh thẻ, giúp móc cài giữ thẻ luôn thẳng đứng khi đeo.',
-        'modal_title': 'Gia công đục lỗ con nhộng Oval chống xoay — Demo 3D'
+        'modal_title': 'Gia công đục lỗ con nhộng Oval chống xoay — Demo 2D'
     },
     'pvc_round_hole': {
         'id': 'pvc_round_hole',
@@ -2251,7 +2251,7 @@ DEFAULT_DEMO_IMAGES = {
         'image': '/static/images/demo/demo_the_pvc_lo_tron.jpg',
         'pill': 'Đục Lỗ Tròn (5mm)',
         'caption': 'Đục lỗ tròn chuẩn xác, mép cắt sắc gọn không nứt vỡ thẻ, tương thích nhiều loại móc kẹp.',
-        'modal_title': 'Gia công đục lỗ tròn tiêu chuẩn 5mm — Demo 3D'
+        'modal_title': 'Gia công đục lỗ tròn tiêu chuẩn 5mm — Demo 2D'
     },
     'holder_silicone_vertical': {
         'id': 'holder_silicone_vertical',
@@ -2261,7 +2261,7 @@ DEFAULT_DEMO_IMAGES = {
         'image': '/static/uploads/demo_holder_silicone_vertical_38aecbf6.jpg',
         'pill': 'Vỏ Silicon Dọc (Khóa Zip Chống Nước)',
         'caption': 'Vỏ silicon dẻo trong suốt dáng đứng dọc có khóa zip chống nước bảo vệ thẻ tối ưu.',
-        'modal_title': 'Vỏ Silicon Dẻo Dáng Đứng Dọc — Demo 3D'
+        'modal_title': 'Vỏ Silicon Dẻo Dáng Đứng Dọc — Demo 2D'
     },
     'holder_silicone_horizontal': {
         'id': 'holder_silicone_horizontal',
@@ -2271,7 +2271,7 @@ DEFAULT_DEMO_IMAGES = {
         'image': '/static/uploads/demo_holder_silicone_horizontal_54f008a3.jpg',
         'pill': 'Vỏ Silicon Ngang (Khóa Zip Chống Nước)',
         'caption': 'Vỏ silicon dẻo trong suốt dáng nằm ngang có khóa zip chống nước bảo vệ thẻ tối ưu.',
-        'modal_title': 'Vỏ Silicon Dẻo Dáng Nằm Ngang — Demo 3D'
+        'modal_title': 'Vỏ Silicon Dẻo Dáng Nằm Ngang — Demo 2D'
     },
     'holder_plain_vertical': {
         'id': 'holder_plain_vertical',
@@ -2282,7 +2282,7 @@ DEFAULT_DEMO_IMAGES = {
         'image': '/static/uploads/demo_holder_plain_vertical_fe8789f4.jpg',
         'pill': 'Vỏ ABS Trơn Dọc (Chuẩn ATM)',
         'caption': 'Vỏ nhựa ABS màu trơn không in dáng đứng dọc chuẩn thẻ ATM, bảo vệ thẻ chống gãy gập.',
-        'modal_title': 'Vỏ nhựa ABS trơn dáng đứng dọc — Demo 3D'
+        'modal_title': 'Vỏ nhựa ABS trơn dáng đứng dọc — Demo 2D'
     },
     'holder_plain_horizontal': {
         'id': 'holder_plain_horizontal',
@@ -2293,7 +2293,7 @@ DEFAULT_DEMO_IMAGES = {
         'image': '/static/uploads/demo_holder_plain_horizontal_f01763d7.jpg',
         'pill': 'Vỏ ABS Trơn Ngang (Chuẩn ATM)',
         'caption': 'Vỏ nhựa ABS màu trơn không in dáng nằm ngang sang trọng, bảo vệ thẻ tối ưu.',
-        'modal_title': 'Vỏ nhựa ABS trơn dáng nằm ngang — Demo 3D'
+        'modal_title': 'Vỏ nhựa ABS trơn dáng nằm ngang — Demo 2D'
     },
     'holder_custom_vertical': {
         'id': 'holder_custom_vertical',
@@ -2304,7 +2304,7 @@ DEFAULT_DEMO_IMAGES = {
         'image': '/static/uploads/demo_holder_custom_vertical_66db4e63.jpg',
         'pill': 'Vỏ ABS In UV Dọc (Theo Yêu Cầu)',
         'caption': 'Vỏ nhựa ABS in UV sắc nét logo và nhận diện thương hiệu dáng đứng dọc theo thiết kế riêng.',
-        'modal_title': 'Vỏ nhựa ABS in UV dáng đứng dọc — Demo 3D'
+        'modal_title': 'Vỏ nhựa ABS in UV dáng đứng dọc — Demo 2D'
     },
     'holder_custom_horizontal': {
         'id': 'holder_custom_horizontal',
@@ -2315,7 +2315,7 @@ DEFAULT_DEMO_IMAGES = {
         'image': '/static/uploads/demo_holder_custom_horizontal_b989d184.jpg',
         'pill': 'Vỏ ABS In UV Ngang (Theo Yêu Cầu)',
         'caption': 'Vỏ nhựa ABS in UV sắc nét logo và nhận diện thương hiệu dáng nằm ngang theo thiết kế riêng.',
-        'modal_title': 'Vỏ nhựa ABS in UV dáng nằm ngang — Demo 3D'
+        'modal_title': 'Vỏ nhựa ABS in UV dáng nằm ngang — Demo 2D'
     },
     'holder_vertical': {
         'id': 'holder_vertical',
@@ -2325,7 +2325,7 @@ DEFAULT_DEMO_IMAGES = {
         'image': '/static/images/demo/demo_vo_abs_tron_doc.jpg',
         'pill': 'Vỏ Nhựa ABS Dọc (Chuẩn ATM)',
         'caption': 'Vỏ thẻ dáng đứng dọc chuẩn thẻ học sinh, sinh viên, nhân viên. Chống gãy gập thẻ tối ưu.',
-        'modal_title': 'Vỏ đựng thẻ nhựa ABS dáng đứng dọc — Demo 3D'
+        'modal_title': 'Vỏ đựng thẻ nhựa ABS dáng đứng dọc — Demo 2D'
     },
     'holder_horizontal': {
         'id': 'holder_horizontal',
@@ -2335,7 +2335,7 @@ DEFAULT_DEMO_IMAGES = {
         'image': '/static/images/demo/demo_vo_abs_tron_ngang.jpg',
         'pill': 'Vỏ Nhựa ABS Ngang (Chuẩn ATM)',
         'caption': 'Vỏ thẻ dáng nằm ngang sang trọng, mở rộng diện tích thể hiện logo công ty.',
-        'modal_title': 'Vỏ đựng thẻ nhựa ABS dáng nằm ngang — Demo 3D'
+        'modal_title': 'Vỏ đựng thẻ nhựa ABS dáng nằm ngang — Demo 2D'
     },
     'lanyard_default': {
         'id': 'lanyard_default',
@@ -2345,7 +2345,7 @@ DEFAULT_DEMO_IMAGES = {
         'image': '/static/uploads/demo_lanyard_20_71df0b6c.jpg',
         'pill': 'Dây Đeo Thẻ In Chuyển Nhiệt',
         'caption': 'Dây lụa satin 2.0cm tiêu chuẩn sắc nét, phối móc kim loại cao cấp.',
-        'modal_title': 'Mẫu Dây Đeo Thẻ In Chuyển Nhiệt — Demo 3D'
+        'modal_title': 'Mẫu Dây Đeo Thẻ In Chuyển Nhiệt — Demo 2D'
     },
     'lanyard_15': {
         'id': 'lanyard_15',
@@ -2355,7 +2355,7 @@ DEFAULT_DEMO_IMAGES = {
         'image': '/static/uploads/demo_lanyard_15_014e18b7.jpg',
         'pill': 'Dây Đeo Thẻ Bản 1.5 cm',
         'caption': 'Dây in nhiệt lụa satin 1.5cm nhỏ gọn, tinh tế, phối móc kim loại cao cấp.',
-        'modal_title': 'Mẫu Dây Đeo Thẻ Bản 1.5cm — Demo 3D'
+        'modal_title': 'Mẫu Dây Đeo Thẻ Bản 1.5cm — Demo 2D'
     },
     'lanyard_20': {
         'id': 'lanyard_20',
@@ -2365,7 +2365,7 @@ DEFAULT_DEMO_IMAGES = {
         'image': '/static/uploads/demo_lanyard_20_71df0b6c.jpg',
         'pill': 'Dây Đeo Thẻ Bản 2.0 cm (Chuẩn)',
         'caption': 'Dây lụa satin 2.0cm tiêu chuẩn sắc nét, phối móc kim loại cao cấp.',
-        'modal_title': 'Mẫu Dây Đeo Thẻ Bản 2.0cm — Demo 3D'
+        'modal_title': 'Mẫu Dây Đeo Thẻ Bản 2.0cm — Demo 2D'
     },
     'lanyard_25': {
         'id': 'lanyard_25',
@@ -2375,7 +2375,7 @@ DEFAULT_DEMO_IMAGES = {
         'image': '/static/uploads/demo_lanyard_25_efd92cb3.jpg',
         'pill': 'Dây Đeo Thẻ Bản 2.5 cm',
         'caption': 'Dây in nhiệt lụa satin 2.5cm to bản sang trọng, phối móc kim loại cao cấp.',
-        'modal_title': 'Mẫu Dây Đeo Thẻ Bản 2.5cm — Demo 3D'
+        'modal_title': 'Mẫu Dây Đeo Thẻ Bản 2.5cm — Demo 2D'
     }
 }
 

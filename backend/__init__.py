@@ -91,7 +91,7 @@ def create_app(test_config=None):
         from backend.services.data_service import get_campaign_banner_config
         return {
             'site_url': site_origin(),
-            'asset_v': '20261225_growth2',
+            'asset_v': '20270102_v2',
             'campaign_banner': get_campaign_banner_config()
         }
 
@@ -112,7 +112,7 @@ def create_app(test_config=None):
 
     ADMIN_CSP = (
         "default-src 'self'; "
-        "script-src 'self' 'unsafe-inline' https://unpkg.com; "
+        "script-src 'self' 'unsafe-inline'; "
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com data:; "
         "img-src 'self' data: blob: https:; "
@@ -124,7 +124,7 @@ def create_app(test_config=None):
     )
     STOREFRONT_CSP = (
         "default-src 'self'; "
-        "script-src 'self' 'unsafe-inline' https://unpkg.com https://www.googletagmanager.com https://www.google-analytics.com https://connect.facebook.net; "
+        "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com https://connect.facebook.net; "
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com data:; "
         "img-src 'self' data: blob: https:; "

@@ -272,10 +272,10 @@ def sitemap():
     ET.register_namespace('image', image_ns)
     root = ET.Element(f'{{{ns}}}urlset')
 
-    def _add_url(loc_path, priority='0.8', changefreq='weekly'):
+    def _add_url(loc_path, priority='0.8', changefreq='weekly', lastmod=None):
         entry = ET.SubElement(root, f'{{{ns}}}url')
         ET.SubElement(entry, f'{{{ns}}}loc').text = origin + loc_path
-        ET.SubElement(entry, f'{{{ns}}}lastmod').text = LASTMOD_DATE
+        ET.SubElement(entry, f'{{{ns}}}lastmod').text = lastmod or LASTMOD_DATE
         ET.SubElement(entry, f'{{{ns}}}changefreq').text = changefreq
         ET.SubElement(entry, f'{{{ns}}}priority').text = priority
         return entry
@@ -288,7 +288,7 @@ def sitemap():
     for lp in LANDING_PAGES:
         _add_url('/' + lp['slug'], priority='0.9', changefreq='weekly')
     for g in GUIDES:
-        _add_url('/kien-thuc/' + g['slug'], priority='0.8', changefreq='monthly')
+        _add_url('/kien-thuc/' + g['slug'], priority='0.8', changefreq='monthly', lastmod=g.get('published') or LASTMOD_DATE)
     for product in products:
         entry = _add_url(product_path(product), priority='0.9', changefreq='weekly')
         images = product.get('images') or ([product['image']] if product.get('image') else [])
